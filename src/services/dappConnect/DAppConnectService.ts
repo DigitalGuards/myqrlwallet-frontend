@@ -194,14 +194,25 @@ function validateBufferedMessages(
   return messages;
 }
 
+/**
+ * `last` is the in-memory mark the filter uses. `durable` is the highest number
+ * whose effects are stored; only it is claimed in a join or confirmed, so the
+ * relay never hears about a frame before its checkpoint has been written.
+ */
 interface DeliveryTracker extends DeliveryState {
+  durable: number;
   confirmed: number;
 }
 
 function newDeliveryTracker(stored?: DAppSession["delivery"]): DeliveryTracker {
   return stored
-    ? { epoch: stored.epoch, last: stored.last, confirmed: stored.last }
-    : { epoch: null, last: 0, confirmed: 0 };
+    ? {
+        epoch: stored.epoch,
+        last: stored.last,
+        durable: stored.last,
+        confirmed: stored.last,
+      }
+    : { epoch: null, last: 0, durable: 0, confirmed: 0 };
 }
 
 /**
@@ -219,16 +230,33 @@ export function applyDeliveryAck(
   if (ack === null) {
     tracker.epoch = null;
     tracker.last = 0;
+    tracker.durable = 0;
     tracker.confirmed = 0;
     return;
   }
   if (tracker.epoch !== ack.epoch) {
     tracker.epoch = ack.epoch;
     tracker.last = ack.through;
+    tracker.durable = ack.through;
   } else {
     tracker.last = Math.max(tracker.last, ack.through);
+    tracker.durable = Math.max(tracker.durable, ack.through);
   }
   tracker.confirmed = ack.through;
+}
+
+/** What a join claims: the durable number, never the in-memory mark. */
+function deliveryClaim(tracker: DeliveryTracker): DeliveryState {
+  return { epoch: tracker.epoch, last: tracker.durable };
+}
+
+function isValidBufferedList(list: RelayMessage[], channelId: string): boolean {
+  try {
+    validateBufferedMessages(list, channelId);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The relay's delivery stamp on an envelope, or null when it has none. */
@@ -409,6 +437,12 @@ interface ActiveConnection {
    * Lives and dies with the connection; restored from the stored session.
    */
   delivery: DeliveryTracker;
+  /**
+   * First pairing only: numbered live frames that arrived before the deferred
+   * join list was queued. They are queued right behind it, so a live frame
+   * can never be marked and confirmed ahead of a list frame it follows.
+   */
+  heldLive: RelayMessage[] | null;
   // Every wallet ciphertext for this channel (including TERMINATE) passes
   // through one encrypt -> checkpoint -> relay-send queue. This preserves
   // contiguous counter order even when UI/RPC callers send concurrently.
@@ -738,10 +772,11 @@ export class DAppConnectService {
 
     const delivery = newDeliveryTracker();
     const socketClient = new SocketClient(relayUrl, {
-      onMessage: (data) => {
-        this.enqueueRelayMessage(channelId, data);
+      onMessage: (data, fromList) => {
+        this.enqueueRelayMessage(channelId, data, fromList === true);
       },
-      getDeliveryState: () => delivery,
+      validateList: (list) => isValidBufferedList(list, channelId),
+      getDeliveryState: () => deliveryClaim(delivery),
       onDeliveryAck: (ack) => {
         applyDeliveryAck(delivery, ack);
       },
@@ -804,6 +839,7 @@ export class DAppConnectService {
       messageQueue: Promise.resolve(),
       persistenceQueue: Promise.resolve(),
       delivery,
+      heldLive: [],
       outboundQueue: Promise.resolve(),
       offlineOutbox: [],
       flushing: false,
@@ -882,8 +918,11 @@ export class DAppConnectService {
       this.assertEpochCurrent(operationEpoch);
 
       for (const msg of bufferedMessages) {
-        this.enqueueRelayMessage(channelId, msg);
+        this.enqueueRelayMessage(channelId, msg, joinResult.redelivery != null);
       }
+      const held = connection.heldLive ?? [];
+      connection.heldLive = null;
+      for (const msg of held) this.enqueueRelayMessage(channelId, msg);
 
       return { success: true };
     } catch (err) {
@@ -1090,14 +1129,28 @@ export class DAppConnectService {
     }
   }
 
-  private enqueueRelayMessage(channelId: string, data: unknown): void {
+  private enqueueRelayMessage(
+    channelId: string,
+    data: unknown,
+    fromList = false,
+  ): void {
     if (!isExpectedDappFrame(data, channelId)) return;
     const conn = this.connections.get(channelId);
     if (!conn || !conn.cryptoUsable || !this.isEpochCurrent(conn.walletEpoch))
       return;
-    // A numbered envelope may be a repeat the filter discards, so its presence
-    // effect waits behind that filter, in the handler.
-    if (readDeliveryStamp(data) === null) this.clearDappLeaveTimeout(channelId);
+    // A live frame shows the dApp is present. A frame listed by a redelivery
+    // join is old by definition and says nothing about presence: the roster
+    // that came with the same answer is the truth.
+    const redelivered = fromList && readDeliveryStamp(data) !== null;
+    if (!redelivered) this.clearDappLeaveTimeout(channelId);
+    if (
+      !fromList &&
+      conn.heldLive !== null &&
+      readDeliveryStamp(data) !== null
+    ) {
+      conn.heldLive.push(data);
+      return;
+    }
     // .catch keeps the queue alive: a single rejected handler (tag-fail,
     // bad JSON) must not starve every subsequent message on this channel.
     conn.messageQueue = conn.messageQueue
@@ -1134,7 +1187,6 @@ export class DAppConnectService {
       this.confirmDelivery(channelId, conn);
       return;
     }
-    if (stamp !== null) this.clearDappLeaveTimeout(channelId);
 
     const outcome = await this.processRelayMessage(
       channelId,
@@ -1147,6 +1199,7 @@ export class DAppConnectService {
       // the keys exist, failed open): rule C6 sets `last` when the handling
       // ends, and rule C8 confirms it at once.
       this.markDelivered(conn, tracked);
+      this.markDurable(conn, tracked);
       this.confirmDelivery(channelId, conn);
     }
   }
@@ -1163,13 +1216,24 @@ export class DAppConnectService {
     if (tracked.number > conn.delivery.last) conn.delivery.last = tracked.number;
   }
 
-  /** Rule C8: confirm `last` to the relay once it is safe to forget it. */
+  /** The effects of a numbered envelope are stored (or it has none to store). */
+  private markDurable(
+    conn: ActiveConnection,
+    tracked: { epoch: string; number: number } | null,
+  ): void {
+    if (tracked === null || conn.delivery.epoch !== tracked.epoch) return;
+    if (tracked.number > conn.delivery.durable) {
+      conn.delivery.durable = tracked.number;
+    }
+  }
+
+  /** Rule C8: confirm the durable number to the relay once it is safe to forget it. */
   private confirmDelivery(channelId: string, conn: ActiveConnection): void {
-    const { epoch, last, confirmed } = conn.delivery;
-    if (epoch === null || last <= confirmed) return;
+    const { epoch, durable, confirmed } = conn.delivery;
+    if (epoch === null || durable <= confirmed) return;
     if (!this.isCurrentConnection(channelId, conn) || !conn.cryptoUsable) return;
-    if (conn.socketClient.confirmDelivery(epoch, last)) {
-      conn.delivery.confirmed = last;
+    if (conn.socketClient.confirmDelivery(epoch, durable)) {
+      conn.delivery.confirmed = durable;
     }
   }
 
@@ -1248,6 +1312,8 @@ export class DAppConnectService {
           // otherwise a reload can restore the old counter and accept this
           // ciphertext as a replay.
           if (result.ok) await this.persistSessionNow(channelId, conn);
+          // Only now may a join claim or a confirmation name this number.
+          this.markDurable(conn, tracked);
           return result;
         });
       } catch (err) {
@@ -1936,6 +2002,9 @@ export class DAppConnectService {
     logger.warn(
       `[DAppConnect] relay will not take ${channelId} back for now; keeping the session for a later retry`,
     );
+    // The count belongs to the connection being dropped; a relisted frame must
+    // not meet a stale failure.
+    this.decryptFailures.delete(channelId);
     if (conn) {
       // Anything held was queued for this connection and cannot outlive it.
       conn.offlineOutbox = [];
@@ -2166,20 +2235,29 @@ export class DAppConnectService {
       for (const channelId of this.lastResumeCheckAt.keys()) {
         if (!storedIds.has(channelId)) this.lastResumeCheckAt.delete(channelId);
       }
-      for (const session of sessions) {
+      for (const listed of sessions) {
         this.assertEpochCurrent(operationEpoch);
-        const live = this.connections.get(session.id);
+        const live = this.connections.get(listed.id);
         if (live && (await this.resumeLiveConnection(live, operationEpoch))) {
           continue;
         }
 
         // A rebuilt connection learns whether the dApp is present from the
         // join roster below; a stale timer must not outlive the old socket.
-        this.clearDappLeaveTimeout(session.id);
-        if (!(await this.ownership.acquire(session.id))) {
+        this.clearDappLeaveTimeout(listed.id);
+        if (!(await this.ownership.acquire(listed.id))) {
           dlog(
-            `Skipping stored session ${session.id}; another wallet tab owns it`,
+            `Skipping stored session ${listed.id}; another wallet tab owns it`,
           );
+          continue;
+        }
+
+        // The list above was read before the awaits. A frame opened and saved
+        // since then moved both counters and `last`; rebuilding from the old
+        // copy would reopen that frame and reuse a send number.
+        const session = SessionStore.get(listed.id);
+        if (!session) {
+          this.ownership.release(listed.id);
           continue;
         }
 
@@ -2196,10 +2274,11 @@ export class DAppConnectService {
           const reconnectRelayUrl = session.relayUrl || DEFAULT_RELAY_URL;
           const restoredDelivery = newDeliveryTracker(session.delivery);
           const socketClient = new SocketClient(reconnectRelayUrl, {
-            onMessage: (data) => {
-              this.enqueueRelayMessage(session.id, data);
+            onMessage: (data, fromList) => {
+              this.enqueueRelayMessage(session.id, data, fromList === true);
             },
-            getDeliveryState: () => restoredDelivery,
+            validateList: (list) => isValidBufferedList(list, session.id),
+            getDeliveryState: () => deliveryClaim(restoredDelivery),
             onDeliveryAck: (ack) => {
               applyDeliveryAck(restoredDelivery, ack);
             },
@@ -2251,6 +2330,7 @@ export class DAppConnectService {
             messageQueue: Promise.resolve(),
             persistenceQueue: Promise.resolve(),
             delivery: restoredDelivery,
+            heldLive: null,
             outboundQueue: Promise.resolve(),
             offlineOutbox: [],
             flushing: false,

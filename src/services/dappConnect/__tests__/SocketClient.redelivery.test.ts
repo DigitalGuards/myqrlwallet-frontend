@@ -268,3 +268,64 @@ describe("wallet relay redelivery: deferred list", () => {
     expect(result.redelivery).toEqual({ epoch: EPOCH, through: 0 });
   });
 });
+
+describe("wallet relay redelivery: numbered frames before a join answer", () => {
+  const live = (n: number | undefined) => ({
+    id: "channel-1",
+    clientType: "dapp",
+    message: `live-${n ?? "plain"}`,
+    ...(n === undefined ? {} : { deliveryEpoch: EPOCH, deliveryNumber: n }),
+  });
+
+  // Fails without the code: the numbered frame is handled, marks last past a
+  // list this client never received, and the next claim releases that list.
+  it("drops a numbered message until a join answer is applied, and lets plain ones through", async () => {
+    const order: string[] = [];
+    const handlers = makeHandlers(order);
+    const { joining } = await startJoin(handlers);
+    listeners.get("message")?.(live(5));
+    listeners.get("message")?.(live(undefined));
+    expect(order).toEqual(["message:live-plain"]);
+    lastJoin()[2]?.({ ...base, redelivery: { v: 1, epoch: EPOCH, through: 0 } });
+    await joining;
+    listeners.get("message")?.(live(6));
+    expect(order).toEqual(["message:live-plain", "state:ack", "message:live-6"]);
+  });
+
+  // Fails without the code: a late answer is ignored but the numbered frames
+  // that follow it are handled anyway.
+  it("keeps dropping numbered messages after a join answer that came too late", async () => {
+    jest.useFakeTimers();
+    try {
+      const order: string[] = [];
+      const { joining } = await startJoin(makeHandlers(order));
+      const outcome = joining.then(
+        () => "joined",
+        () => "failed",
+      );
+      jest.advanceTimersByTime(10001);
+      await expect(outcome).resolves.toBe("failed");
+      lastJoin()[2]?.({ ...base, redelivery: { v: 1, epoch: EPOCH, through: 0 } });
+      listeners.get("message")?.(live(1));
+      expect(order).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // Fails without the code: a failing list is queued before it is checked.
+  it("queues nothing and applies no state when the list fails validation", async () => {
+    const order: string[] = [];
+    const handlers = { ...makeHandlers(order), validateList: jest.fn(() => false) };
+    const { joining } = await startJoin(handlers);
+    lastJoin()[2]?.({
+      ...base,
+      bufferedMessages: [frameOf(1)],
+      redelivery: { v: 1, epoch: EPOCH, through: 0 },
+    });
+    await expect(joining).rejects.toThrow(/malformed buffered message/);
+    expect(order).toEqual([]);
+    listeners.get("message")?.(live(2));
+    expect(order).toEqual([]);
+  });
+});

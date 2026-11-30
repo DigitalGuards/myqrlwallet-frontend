@@ -18,7 +18,9 @@ import type { RedeliveryAck, RelayMessage } from "../types";
 import { isArray, isRecord } from "@/utils/guards";
 
 interface MockHandlers {
-  onMessage: (data: RelayMessage) => void;
+  onMessage: (data: RelayMessage, fromList?: boolean) => void;
+  validateList?: (list: RelayMessage[]) => boolean;
+  onRejoinAbandoned?: () => void;
   getDeliveryState?: () => { epoch: string | null; last: number };
   onDeliveryAck?: (ack: RedeliveryAck | null) => void;
   onConnected: () => void;
@@ -41,6 +43,8 @@ interface MockSocket {
   confirms: Confirm[];
   connected: boolean;
   redeliveryActive: boolean;
+  /** When true the double refuses confirmations like the real client does. */
+  gate: boolean;
   sent: RelayMessage[];
   joinChannel: (id?: string, options?: { deferList?: boolean }) => Promise<unknown>;
 }
@@ -51,6 +55,9 @@ let mockRelayAnswer: { redelivery: RedeliveryAck | null; list: RelayMessage[] } 
   list: [],
 };
 let mockChannelPublicKey: string | null = null;
+let mockRoster: ("dapp" | "wallet")[] | null = null;
+/** Runs inside joinChannel right after the acknowledgement was applied. */
+let mockAfterJoin: ((handlers: MockHandlers) => void) | null = null;
 /** Reads the persisted record; set by the tests once storage exists. */
 let mockReadStored: () => Confirm["stored"] = () => null;
 
@@ -67,6 +74,7 @@ jest.mock("../SocketClient", () => {
       joinOptions: unknown[] = [];
       connected = true;
       redeliveryActive = false;
+      gate = false;
       sent: RelayMessage[] = [];
       constructor(_url: string, handlers: MockHandlers) {
         this.handlers = handlers;
@@ -89,23 +97,33 @@ jest.mock("../SocketClient", () => {
         options: { deferList?: boolean } = {},
       ): Promise<unknown> {
         this.joinOptions.push(options);
+        if (
+          mockRelayAnswer.redelivery !== null &&
+          this.handlers.validateList &&
+          !this.handlers.validateList(mockRelayAnswer.list)
+        ) {
+          return Promise.reject(new Error("malformed buffered message"));
+        }
         const state = this.handlers.getDeliveryState?.();
         this.joinStates.push(state ? { epoch: state.epoch, last: state.last } : undefined);
         this.redeliveryActive = mockRelayAnswer.redelivery !== null;
         this.handlers.onDeliveryAck?.(mockRelayAnswer.redelivery);
         if (mockRelayAnswer.redelivery !== null && options.deferList !== true) {
-          for (const msg of mockRelayAnswer.list) this.handlers.onMessage(msg);
+          for (const msg of mockRelayAnswer.list) {
+            this.handlers.onMessage(msg, true);
+          }
         }
+        mockAfterJoin?.(this.handlers);
         return Promise.resolve({
           bufferedMessages: [...mockRelayAnswer.list],
           channelPublicKey: mockChannelPublicKey,
           terminated: false,
-          participants: null,
+          participants: mockRoster,
           redelivery: mockRelayAnswer.redelivery,
         });
       }
       confirmDelivery(epoch: string, through: number): boolean {
-        if (!this.connected || !this.redeliveryActive) return false;
+        if (!this.connected || (this.gate && !this.redeliveryActive)) return false;
         this.confirms.push({ epoch, through, stored: mockReadStored() });
         return true;
       }
@@ -370,6 +388,8 @@ beforeEach(() => {
   mockRelayAnswer = { redelivery: null, list: [] };
   mockReadStored = () => null;
   mockChannelPublicKey = null;
+  mockRoster = null;
+  mockAfterJoin = null;
   errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
   logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
 });
@@ -638,6 +658,7 @@ describe("relay redelivery: confirmations and ordering", () => {
       list: [],
     });
     // The frame is processed while the socket is not confirming (rejoin gap).
+    socket.gate = true;
     socket.redeliveryActive = false;
     const first = await frame(pairing, { epoch: EPOCH_A, number: 1 });
     socket.handlers.onMessage(first);
@@ -713,6 +734,191 @@ describe("relay redelivery: confirmations and ordering", () => {
       type: "key_handshake_SYNACK",
     });
     expect(mockSockets[0]?.joinOptions).toEqual([{ deferList: true }]);
+  });
+});
+
+describe("relay redelivery: review fixes", () => {
+  // Fails without the code: the claim reads the in-memory mark, so a rejoin
+  // during the save tells the relay a frame is done that is not stored yet.
+  it("claims only the durable number while a save is in flight (C8)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const conn = service["connections"].get(pairing.session.id);
+    if (!conn) throw new Error("expected a connection");
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const kex = conn.keyExchange;
+    const exportOriginal = kex.exportPersisted.bind(kex);
+    kex.exportPersisted = async () => {
+      await gate;
+      return exportOriginal();
+    };
+    socket.handlers.onMessage(await frame(pairing, { epoch: EPOCH_A, number: 1 }));
+    await settle(3);
+    await socket.joinChannel();
+    expect(socket.joinStates[socket.joinStates.length - 1]).toEqual({
+      epoch: EPOCH_A,
+      last: 0,
+    });
+    expect(socket.confirms).toEqual([]);
+    release();
+    await settle();
+    expect(socket.confirms.map((c) => c.through)).toEqual([1]);
+    await socket.joinChannel();
+    expect(socket.joinStates[socket.joinStates.length - 1]).toEqual({
+      epoch: EPOCH_A,
+      last: 1,
+    });
+  });
+
+  // Fails without the code: each listed frame's handler clears the stale timer
+  // that the roster of the same answer armed.
+  it("keeps the dApp-left timer armed through listed frames, and a live frame clears it", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    mockRoster = [];
+    const first = await frame(pairing, { epoch: EPOCH_A, number: 1 });
+    const second = await frame(pairing, { epoch: EPOCH_A, number: 2 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [first, second],
+    });
+    await settle();
+    expect(storedRecvSeq(pairing.session.id)).toBe(3);
+    expect(service["dappLeaveTimers"].has(pairing.session.id)).toBe(true);
+    socket.handlers.onMessage(await frame(pairing, { epoch: EPOCH_A, number: 3 }));
+    expect(service["dappLeaveTimers"].has(pairing.session.id)).toBe(false);
+  });
+
+  // Fails without the code: the rebuild uses the copy read at loop start, so
+  // the frame saved since then opens a second time and the send number repeats.
+  it("rebuilds from the stored record: counters, last and send number (points 3, 4)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const other = await makePairing();
+    SessionStore.save(other.session);
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const id = pairing.session.id;
+    socket.handlers.onMessage(await frame(pairing, { epoch: EPOCH_A, number: 1 }));
+    await settle();
+    expect(storedRecvSeq(id)).toBe(2);
+
+    const second = await frame(pairing, { epoch: EPOCH_A, number: 2 });
+    const decrypt = jest.spyOn(KeyExchange.prototype, "decryptMessage");
+    // A save lands between the loop's read and the rebuild: the old connection
+    // opens frame 2 and seals one message, then is dropped like a dead socket.
+    service["resumeLiveConnection"] = async (conn) => {
+      socket.handlers.onMessage(second);
+      await settle();
+      decrypt.mockClear();
+      await service["sendEncrypted"](id, { type: MessageType.PING });
+      conn.socketClient.disconnect();
+      service["connections"].delete(id);
+      return false;
+    };
+    mockRelayAnswer = { redelivery: ACK_A(1), list: [second] };
+    await service.reconnectAll();
+    await settle();
+
+    const rebuilt = service["connections"].get(id);
+    expect(rebuilt?.delivery).toMatchObject({ epoch: EPOCH_A, last: 2 });
+    expect(decrypt).not.toHaveBeenCalled();
+    expect(mockSockets.length).toBeGreaterThanOrEqual(3);
+
+    await service["sendEncrypted"](id, { type: MessageType.PING });
+    const sentBefore = socket.sent[0];
+    const sentAfter = mockSockets.find((m) => m !== socket && m.sent.length > 0 && m !== undefined)?.sent[0];
+    if (!sentBefore || !sentAfter) throw new Error("expected two sealed frames");
+    // The dApp opens both in order, which only works when no number repeated.
+    await expect(
+      pairing.dapp.decryptMessage(String(sentBefore.message)),
+    ).resolves.toContain("ping");
+    await expect(
+      pairing.dapp.decryptMessage(String(sentAfter.message)),
+    ).resolves.toContain("ping");
+  });
+
+  // Fails without the code: the live frame is queued first, marks last 2, and
+  // the list frame 1 is then discarded as a repeat without ever being handled.
+  it("queues a first pairing's deferred list ahead of a live numbered frame (point 6)", async () => {
+    const cid = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    const { pk, sk } = kemKeygen();
+    const cap = globalThis.crypto.getRandomValues(new Uint8Array(32));
+    const fingerprint = await computeFingerprint(cid, pk, cap);
+    zeroize(sk);
+    const blob = new Uint8Array(4 + cid.length + fingerprint.length + cap.length);
+    blob.set([0x50, 0x51, 0x50, 0x33], 0);
+    blob.set(cid, 4);
+    blob.set(fingerprint, 4 + cid.length);
+    blob.set(cap, 4 + cid.length + fingerprint.length);
+    const uri = `qrlconnect://?${new URLSearchParams({ q: base45Encode(blob) }).toString()}`;
+    const channelId = cidToString(cid);
+    const numbered = (n: number): RelayMessage => ({
+      id: channelId,
+      clientType: "dapp",
+      message: { type: "key_handshake_SYNACK" },
+      deliveryEpoch: EPOCH_A,
+      deliveryNumber: n,
+    });
+    mockChannelPublicKey = toBase64(pk);
+    mockRelayAnswer = { redelivery: ACK_A(0), list: [numbered(1)] };
+    mockAfterJoin = (handlers) => {
+      handlers.onMessage(numbered(2));
+    };
+    const service = new DAppConnectService();
+    services.push(service);
+    const order: Array<number | undefined> = [];
+    const original = service["handleRelayMessage"].bind(service);
+    service["handleRelayMessage"] = (id, data) => {
+      order.push(data.deliveryNumber);
+      return original(id, data);
+    };
+    await service.handleConnectionURI(uri);
+    await settle();
+    expect(order).toEqual([1, 2]);
+  });
+
+  // Fails without the code: the list is handled and confirmed inside the
+  // acknowledgement before it is validated.
+  it("queues and confirms nothing from a list that fails validation (point 7)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const good = await frame(pairing, { epoch: EPOCH_A, number: 1 });
+    const bad: RelayMessage = {
+      id: "another-channel",
+      clientType: "dapp",
+      message: "x",
+      deliveryEpoch: EPOCH_A,
+      deliveryNumber: 2,
+    };
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [good, bad],
+    });
+    await settle();
+    expect(service["connections"].has(pairing.session.id)).toBe(false);
+    expect(socket.confirms).toEqual([]);
+    expect(storedRecvSeq(pairing.session.id)).toBe(1);
+  });
+
+  // Fails without the code: the stale count of 1 plus a relisted copy ends the
+  // session.
+  it("clears the failure count when the relay abandons the connection (point 8)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    socket.handlers.onMessage(garbage(pairing, { epoch: EPOCH_A, number: 1 }));
+    await settle();
+    expect(service["decryptFailures"].get(pairing.session.id)).toBe(1);
+    socket.handlers.onRejoinAbandoned?.();
+    expect(service["decryptFailures"].has(pairing.session.id)).toBe(false);
   });
 });
 

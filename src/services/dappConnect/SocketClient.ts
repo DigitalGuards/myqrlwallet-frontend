@@ -140,7 +140,13 @@ function parseJoinResponse(response: unknown): JoinChannelResult {
 }
 
 type SocketEventHandler = {
-  onMessage: (data: unknown) => void;
+  /** `fromList` is true for a frame taken from a redelivery join list. */
+  onMessage: (data: unknown, fromList?: boolean) => void;
+  /**
+   * Checks a redelivery join list before anything in the acknowledgement is
+   * applied. A list that fails queues nothing and the join fails.
+   */
+  validateList?: (list: RelayMessage[]) => boolean;
   /**
    * The receiver's redelivery state, sent with every join. Absent means this
    * client does not take part (the join carries no redelivery field).
@@ -300,6 +306,13 @@ export class SocketClient {
   private rejoinGeneration = 0;
   /** The latest join acknowledgement carried `redelivery`. */
   private redeliveryActive = false;
+  /**
+   * A join acknowledgement has been applied on the current transport. Until
+   * then a numbered `message` is dropped: the relay keeps it until confirmed
+   * and lists it at the next join, whereas handling it now could mark `last`
+   * past a list this client never received.
+   */
+  private joinApplied = false;
   private connectedAt: number | null = null;
   private relayUrl: string;
   private channelId: string | null = null;
@@ -378,6 +391,7 @@ export class SocketClient {
 
     socket.on('connect', () => {
       this.connectedAt = Date.now();
+      this.joinApplied = false;
       // The budget is NOT reset here. The relay refuses inside its own
       // connection handler, so a refused socket still sees `connect` first:
       // resetting on connect made the budget unreachable and turned the
@@ -422,6 +436,7 @@ export class SocketClient {
       // be held rather than handed to a socket the relay does not know.
       this.joined = false;
       this.redeliveryActive = false;
+      this.joinApplied = false;
       // The join that went out on this transport will never be acknowledged.
       // Retire its generation so its timeout, which lands ten seconds later on
       // whatever connection exists by then, changes nothing.
@@ -433,6 +448,14 @@ export class SocketClient {
     });
 
     socket.on('message', (data: unknown) => {
+      if (
+        !this.joinApplied &&
+        isRecord(data) &&
+        (data['deliveryEpoch'] !== undefined || data['deliveryNumber'] !== undefined)
+      ) {
+        logToNative('[SocketClient] dropped a numbered message before the join answer');
+        return;
+      }
       this.handlers.onMessage(data);
     });
 
@@ -720,6 +743,15 @@ export class SocketClient {
    * event that follows the acknowledgement.
    */
   private applyJoinAck(result: JoinChannelResult, deferList: boolean): void {
+    if (
+      !result.terminated &&
+      result.redelivery !== null &&
+      this.handlers.validateList &&
+      !this.handlers.validateList(result.bufferedMessages)
+    ) {
+      throw new Error('Relay returned a malformed buffered message');
+    }
+    this.joinApplied = true;
     if (result.terminated) {
       this.redeliveryActive = false;
       return;
@@ -728,7 +760,7 @@ export class SocketClient {
     this.handlers.onDeliveryAck?.(result.redelivery);
     if (result.redelivery !== null && !deferList) {
       for (const msg of result.bufferedMessages) {
-        this.handlers.onMessage(msg);
+        this.handlers.onMessage(msg, true);
       }
     }
   }
@@ -899,6 +931,7 @@ export class SocketClient {
     this.rejoinInFlight = false;
     this.rejoinGeneration += 1;
     this.joined = false;
+    this.joinApplied = false;
     for (const cancel of [...this.pendingConnectCancellations]) cancel();
     this.pendingConnectCancellations.clear();
     this.connectPromise = null;
