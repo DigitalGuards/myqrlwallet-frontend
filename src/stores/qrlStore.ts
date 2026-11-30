@@ -22,7 +22,6 @@ import { formatUnits, parseUnits } from "@/utils/web3/units";
 import {
   assertFeeQuoteWithinPolicy,
   assertSignedFeeWithinApproved,
-  assertUnsignedTxWithinApprovedFee,
   FEE_NOT_SHOWN,
   type ApprovedFeeInput,
 } from "@/utils/web3/feePolicy";
@@ -1136,20 +1135,12 @@ class QrlStore {
         const valuePlanck = BigInt(utils.toPlanck(value, "quanta")).toString();
         this.awaitSendApproval(attempt);
         assertSigningCurrent();
-        const desktopTx = {
+        const result: unknown = await desktopSigner.signAndSendTransaction({
           from,
           to,
           value: valuePlanck,
           feeLevel,
-        };
-        const result: unknown =
-          approvedFee !== undefined && approvedFee !== FEE_NOT_SHOWN
-            ? await desktopSigner.signAndSendTransaction(desktopTx, undefined, {
-                validateBuiltTransaction: (tx) => {
-                  assertUnsignedTxWithinApprovedFee(tx, approvedFee);
-                },
-              })
-            : await desktopSigner.signAndSendTransaction(desktopTx);
+        });
         if (!isRecord(result)) throw new Error('The desktop signer returned an invalid response.');
         this.recordSendBroadcast(attempt, result['transactionHash']);
       } catch (error) {

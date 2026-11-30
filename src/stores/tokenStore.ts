@@ -23,7 +23,6 @@ import { KNOWN_TOKEN_LIST } from "@/constants";
 import { customERC20ABI as CustomERC20ABI } from "@/abi/CustomERC20ABI";
 import {
   assertSignedFeeWithinApproved,
-  assertUnsignedTxWithinApprovedFee,
   FEE_NOT_SHOWN,
   type ApprovedFeeInput,
 } from "@/utils/web3/feePolicy";
@@ -467,15 +466,9 @@ class TokenStore {
         await this.qrlStore.assertLocalSeedAccount(from);
         assertSigningCurrent();
         this.qrlStore.awaitSendApproval(attempt);
-        const desktopTx = { from, to: token.address, value: '0', data, feeLevel };
-        const result: unknown =
-          approvedFee !== FEE_NOT_SHOWN
-            ? await desktopSigner.signAndSendTransaction(desktopTx, undefined, {
-                validateBuiltTransaction: (tx) => {
-                  assertUnsignedTxWithinApprovedFee(tx, approvedFee);
-                },
-              })
-            : await desktopSigner.signAndSendTransaction(desktopTx);
+        const result: unknown = await desktopSigner.signAndSendTransaction({
+          from, to: token.address, value: '0', data, feeLevel,
+        });
         if (!isRecord(result)) throw new Error('The desktop signer returned an invalid response.');
         this.qrlStore.recordSendBroadcast(attempt, result['transactionHash'], { onReceipt: refreshBalances });
         refreshBalances();

@@ -2,7 +2,6 @@ import { transferMessage } from "@/i18n/transferMessage";
 import { useTranslation } from "react-i18next";
 import { describeUnknown } from "@/utils/guards";
 import { unsignedQuantity } from "@/utils/transactionHistory";
-import { isDesktop, qrlWallet } from "@/desktop/bridge";
 import { useStore } from "@/stores/store";
 import { quoteFees, type FeeLevel } from "@/stores/qrlStore";
 import type { ApprovedFee } from "@/utils/web3/feePolicy";
@@ -99,34 +98,10 @@ export const GasFeeNotice = ({
     setGasFee(prev => ({ ...prev, isLoading: true, error: "" }));
     onQuoteRef.current?.(null);
     try {
-      const valuePlanck = utils.toPlanck(value, "quanta");
-      if (isDesktop) {
-        const built = await qrlWallet().buildTransaction({
-          from,
-          to,
-          value: valuePlanck,
-          feeLevel,
-        });
-        if (isCancelled()) return;
-        const gasLimit = unsignedQuantity(built.gas);
-        const maxFeePerGas = unsignedQuantity(built.maxFeePerGas);
-        const maxPriorityFeePerGas = unsignedQuantity(built.maxPriorityFeePerGas);
-        if (gasLimit === null || maxFeePerGas === null || maxPriorityFeePerGas === null) {
-          throw new Error("Invalid gas estimate");
-        }
-        const estimatedGasRaw = utils.fromPlanck(gasLimit * maxFeePerGas, "quanta");
-        const estimatedGas = getOptimalGasFee(estimatedGasRaw);
-        setGasFee(prev => ({ ...prev, estimatedGas, error: "", isLoading: false }));
-        onQuoteRef.current?.({
-          quote: { maxFeePerGas, maxPriorityFeePerGas },
-          gasLimit,
-        });
-        return;
-      }
       const transaction = {
         from,
         to,
-        value: valuePlanck,
+        value: utils.toPlanck(value, "quanta"),
       };
       if (!qrlInstance) throw new Error("Wallet not connected");
       const [estimate, fees] = await Promise.all([

@@ -498,9 +498,6 @@ export const desktopSigner = {
       gas?: string;
     },
     origin?: DAppOriginMeta,
-    options?: {
-      validateBuiltTransaction?: (tx: UnsignedTransaction) => void;
-    },
   ): Promise<{ transactionHash: string }> {
     const bridge = qrlWallet();
     const tx = await bridge.buildTransaction({
@@ -511,7 +508,6 @@ export const desktopSigner = {
       feeLevel: args.feeLevel,
       ...dappGasField(bridge, args.gas),
     });
-    options?.validateBuiltTransaction?.(tx);
     const signed = await bridge.requestSignature({
       kind: "transaction",
       tx,
@@ -540,9 +536,6 @@ export const desktopSigner = {
       gas?: string;
     },
     origin?: DAppOriginMeta,
-    options?: {
-      validateBuiltTransaction?: (tx: UnsignedTransaction) => void;
-    },
   ): Promise<string> {
     const bridge = qrlWallet();
     const tx = await bridge.buildTransaction({
@@ -553,7 +546,6 @@ export const desktopSigner = {
       feeLevel: args.feeLevel,
       ...dappGasField(bridge, args.gas),
     });
-    options?.validateBuiltTransaction?.(tx);
     const signed = await bridge.requestSignature({
       kind: "transaction",
       tx,
