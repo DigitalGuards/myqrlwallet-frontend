@@ -1153,8 +1153,13 @@ export class DAppConnectService {
     }
     // .catch keeps the queue alive: a single rejected handler (tag-fail,
     // bad JSON) must not starve every subsequent message on this channel.
+    // A numbered frame belongs to the connection whose socket received it: the
+    // relay still holds it unconfirmed and lists it at the next connection's
+    // join, in order. An unnumbered frame is looked up by channel id when it
+    // runs, as it always was.
+    const bound = readDeliveryStamp(data) !== null ? conn : undefined;
     conn.messageQueue = conn.messageQueue
-      .then(() => this.handleRelayMessage(channelId, data))
+      .then(() => this.handleRelayMessage(channelId, data, bound))
       .catch((err: unknown) => {
         dlog(
           `messageQueue error on ${channelId}: ${err instanceof Error ? err.message : String(err)}`,
@@ -1165,10 +1170,17 @@ export class DAppConnectService {
   private async handleRelayMessage(
     channelId: string,
     data: RelayMessage,
+    bound?: ActiveConnection,
   ): Promise<void> {
     const conn = this.connections.get(channelId);
     if (!conn || !conn.cryptoUsable || !this.isEpochCurrent(conn.walletEpoch)) {
       dlog(`handleRelayMessage: no connection for ${channelId}`);
+      return;
+    }
+    if (bound !== undefined && bound !== conn) {
+      // Queued on a connection that has since been replaced. No open, no mark,
+      // no confirmation, no failure: the relay lists it again at the new join.
+      dlog(`dropping a numbered frame queued on a replaced connection ${channelId}`);
       return;
     }
 
