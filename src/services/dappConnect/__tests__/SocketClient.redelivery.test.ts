@@ -4,6 +4,7 @@
  * The wallet's join request and acknowledgement handling for relay redelivery.
  */
 import { beforeEach, afterEach, describe, expect, it, jest } from "@jest/globals";
+import { isRecord } from "@/utils/guards";
 
 type Handler = (...args: unknown[]) => void;
 const listeners = new Map<string, Handler>();
@@ -57,7 +58,7 @@ const frameOf = (n: number) => ({
 function makeHandlers(order: string[]) {
   return {
     onMessage: jest.fn((data: unknown) => {
-      order.push(`message:${(data as { message: string }).message}`);
+      order.push(`message:${isRecord(data) ? String(data["message"]) : "?"}`);
     }),
     onConnected: jest.fn(),
     onDisconnected: jest.fn(),
@@ -66,7 +67,9 @@ function makeHandlers(order: string[]) {
     onRejoinAbandoned: jest.fn(),
     onParticipantsChanged: jest.fn(),
     onTerminated: jest.fn(),
-    getDeliveryState: jest.fn(() => ({ epoch: null as string | null, last: 0 })),
+    getDeliveryState: jest.fn(
+      (): { epoch: string | null; last: number } => ({ epoch: null, last: 0 }),
+    ),
     onDeliveryAck: jest.fn((ack: unknown) => {
       order.push(`state:${ack === null ? "legacy" : "ack"}`);
     }),

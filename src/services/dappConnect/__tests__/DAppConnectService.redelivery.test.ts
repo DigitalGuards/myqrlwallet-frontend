@@ -15,6 +15,7 @@ import {
   jest,
 } from "@jest/globals";
 import type { RedeliveryAck, RelayMessage } from "../types";
+import { isArray, isRecord } from "@/utils/guards";
 
 interface MockHandlers {
   onMessage: (data: RelayMessage) => void;
@@ -40,6 +41,7 @@ interface MockSocket {
   connected: boolean;
   redeliveryActive: boolean;
   sent: RelayMessage[];
+  joinChannel: () => Promise<unknown>;
 }
 
 const mockSockets: MockSocket[] = [];
@@ -478,10 +480,15 @@ describe("relay redelivery: wallet receiver", () => {
     expect(storage.writes.length).toBeGreaterThan(0);
     const pairs = new Set<string>();
     for (const raw of storage.writes) {
-      const records = JSON.parse(raw) as DAppSession[];
-      const record = records.find((r) => r.id === id);
-      if (!record) continue;
-      pairs.add(`${record.keyExchange.recvSeq}:${record.delivery?.last}`);
+      const records: unknown = JSON.parse(raw);
+      if (!isArray(records)) continue;
+      for (const record of records) {
+        if (!isRecord(record) || record["id"] !== id) continue;
+        const kex = record["keyExchange"];
+        const delivery = record["delivery"];
+        if (!isRecord(kex) || !isRecord(delivery)) continue;
+        pairs.add(`${String(kex["recvSeq"])}:${String(delivery["last"])}`);
+      }
     }
     // recvSeq is always last + 1 because the counter starts at 1.
     for (const pair of pairs) {
@@ -640,11 +647,12 @@ describe("stored delivery state (C9)", () => {
   ])("reads an invalid value as absent: %j", async (value) => {
     const pairing = await makePairing();
     SessionStore.save(pairing.session);
-    const key = Array.from(storage.values.keys())[0] as string;
-    const records = JSON.parse(storage.values.get(key) as string) as Array<
-      Record<string, unknown>
-    >;
-    for (const record of records) record["delivery"] = value;
+    const key = Array.from(storage.values.keys())[0] ?? "";
+    const records: unknown = JSON.parse(storage.values.get(key) ?? "[]");
+    if (!isArray(records)) throw new Error("expected a record array");
+    for (const record of records) {
+      if (isRecord(record)) record["delivery"] = value;
+    }
     storage.values.set(key, JSON.stringify(records));
     expect(SessionStore.get(pairing.session.id)).not.toBeNull();
     expect(readBack(pairing.session.id)).toBeUndefined();
