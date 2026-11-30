@@ -249,3 +249,37 @@ export function assertSignedFeeWithinApproved(
     throw new FeeCeilingExceededError(approvedTotal, signedTotal);
   }
 }
+
+function parseNonNegativeFeeField(value: number | string | undefined): bigint | null {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value >= 0 ? BigInt(value) : null;
+  }
+  if (typeof value === "string" && /^\d+$/.test(value)) {
+    return BigInt(value);
+  }
+  return null;
+}
+
+/**
+ * Enforce the user-approved fee ceiling against a desktop-built unsigned
+ * transaction before it is handed to the desktop confirmation/signing IPC.
+ */
+export function assertUnsignedTxWithinApprovedFee(
+  tx: {
+    gas?: number | string;
+    maxFeePerGas?: number | string;
+    maxPriorityFeePerGas?: number | string;
+  },
+  approved: ApprovedFee,
+): void {
+  const gasLimit = parseNonNegativeFeeField(tx.gas);
+  const maxFeePerGas = parseNonNegativeFeeField(tx.maxFeePerGas);
+  const maxPriorityFeePerGas = parseNonNegativeFeeField(tx.maxPriorityFeePerGas);
+  if (gasLimit === null || maxFeePerGas === null || maxPriorityFeePerGas === null) {
+    throw new FeeNotApprovedError();
+  }
+  assertSignedFeeWithinApproved(
+    { quote: { maxFeePerGas, maxPriorityFeePerGas }, gasLimit },
+    approved,
+  );
+}

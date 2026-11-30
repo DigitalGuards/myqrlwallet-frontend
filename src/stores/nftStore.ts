@@ -57,6 +57,7 @@ import { walletMutations } from "@/utils/nativeWalletMutation";
 import { captureSigningContext } from "@/utils/signing/signingContext";
 import {
   assertSignedFeeWithinApproved,
+  assertUnsignedTxWithinApprovedFee,
   FEE_NOT_SHOWN,
   type ApprovedFeeInput,
 } from "@/utils/web3/feePolicy";
@@ -666,14 +667,23 @@ class NftStore {
             .encodeABI();
         }
 
+        await this.qrlStore.assertLocalSeedAccount(from);
         assertSigningCurrent();
-        const { transactionHash } = await desktopSigner.signAndSendTransaction({
+        const desktopTx = {
           from,
           to: nft.contractAddress,
           value: "0",
           data,
           feeLevel,
-        });
+        };
+        const { transactionHash } =
+          approvedFee !== FEE_NOT_SHOWN
+            ? await desktopSigner.signAndSendTransaction(desktopTx, undefined, {
+                validateBuiltTransaction: (tx) => {
+                  assertUnsignedTxWithinApprovedFee(tx, approvedFee);
+                },
+              })
+            : await desktopSigner.signAndSendTransaction(desktopTx);
         runInAction(() => {
           this.qrlStore.transactionStatus = {
             state: "pending",

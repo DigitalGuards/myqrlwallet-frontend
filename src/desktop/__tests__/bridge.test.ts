@@ -103,6 +103,20 @@ describe('buildDappOrigin', () => {
       expect(origin?.name).toBe('x'.repeat(64));
     });
 
+    it('strips C1 controls, line/paragraph separators, and bidi controls to match desktop DAPP_NAME_SAFE', () => {
+      const hostile =
+        'Pay\u0085\u009f\u2028\u2029\u200e\u200f\u202a\u202e\u2066\u2069App';
+      expect(buildDappOrigin(hostile, undefined, CHANNEL)?.name).toBe('PayApp');
+      expect(buildDappOrigin('\u202e\u2066\u0085', undefined, CHANNEL)?.name).toBe('Unknown dApp');
+    });
+
+    it('clamps within 64 UTF-16 code units without splitting astral surrogate pairs', () => {
+      const name = `${'a'.repeat(63)}😀`;
+      const origin = buildDappOrigin(name, undefined, CHANNEL);
+      expect(origin?.name).toBe('a'.repeat(63));
+      expect(origin?.name.length).toBeLessThanOrEqual(64);
+    });
+
     it.each([
       ['undefined', undefined],
       ['empty', ''],
@@ -298,5 +312,22 @@ describe('composed desktop approval path', () => {
     const { gas: _dropped, ...noGas } = DAPP_PARAMS;
     await desktopSigner.signAndSendTransaction(desktopTransactionArgs(noGas, ACTIVE));
     expect(shell.builds[0]).not.toHaveProperty('gas');
+  });
+
+  it('aborts before requestSignature when validateBuiltTransaction rejects the built transaction', async () => {
+    const shell = installFakeShell({ supportsGas: true });
+    const requestSpy = jest.spyOn(shell.bridge, 'requestSignature');
+    await expect(
+      desktopSigner.signAndSendTransaction(
+        desktopTransactionArgs(DAPP_PARAMS, ACTIVE),
+        undefined,
+        {
+          validateBuiltTransaction: () => {
+            throw new Error('fee ceiling exceeded');
+          },
+        },
+      ),
+    ).rejects.toThrow('fee ceiling exceeded');
+    expect(requestSpy).not.toHaveBeenCalled();
   });
 });

@@ -23,6 +23,7 @@ import { KNOWN_TOKEN_LIST } from "@/constants";
 import { customERC20ABI as CustomERC20ABI } from "@/abi/CustomERC20ABI";
 import {
   assertSignedFeeWithinApproved,
+  assertUnsignedTxWithinApprovedFee,
   FEE_NOT_SHOWN,
   type ApprovedFeeInput,
 } from "@/utils/web3/feePolicy";
@@ -463,10 +464,18 @@ class TokenStore {
       assertSigningCurrent();
 
       if (isDesktop) {
+        await this.qrlStore.assertLocalSeedAccount(from);
+        assertSigningCurrent();
         this.qrlStore.awaitSendApproval(attempt);
-        const result: unknown = await desktopSigner.signAndSendTransaction({
-          from, to: token.address, value: '0', data, feeLevel,
-        });
+        const desktopTx = { from, to: token.address, value: '0', data, feeLevel };
+        const result: unknown =
+          approvedFee !== FEE_NOT_SHOWN
+            ? await desktopSigner.signAndSendTransaction(desktopTx, undefined, {
+                validateBuiltTransaction: (tx) => {
+                  assertUnsignedTxWithinApprovedFee(tx, approvedFee);
+                },
+              })
+            : await desktopSigner.signAndSendTransaction(desktopTx);
         if (!isRecord(result)) throw new Error('The desktop signer returned an invalid response.');
         this.qrlStore.recordSendBroadcast(attempt, result['transactionHash'], { onReceipt: refreshBalances });
         refreshBalances();
@@ -712,6 +721,7 @@ class TokenStore {
       // Desktop: build/sign/broadcast through the signer, then poll for the
       // receipt and run the same receiptHandler to extract the token address.
       if (isDesktop) {
+        await this.qrlStore.assertLocalSeedAccount(fromAddress);
         assertSigningCurrent();
         const { transactionHash } = await desktopSigner.signAndSendTransaction({
           from: fromAddress,
