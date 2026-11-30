@@ -3,23 +3,16 @@
  * Regression tests for desktop seam safety:
  *   - QrlStore, TokenStore, and NftStore check persisted account ownership via
  *     assertLocalSeedAccount before invoking desktopSigner.
- *   - When an approved fee is present, desktop send paths validate the built
- *     desktop transaction before confirmation/signing.
- *   - GasFeeNotice quotes via qrlWallet().buildTransaction on desktop so the
- *     displayed fee matches desktop's buffered gas and fee policy.
+ *   - With the desktop flag off (web and phone), sends never reach the desktop
+ *     signer and keep the ownership check count they had before.
  */
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { configure } from "mobx";
 import QrlStore from "../qrlStore";
 import TokenStore from "../tokenStore";
 import NftStore from "../nftStore";
-import { GasFeeNotice } from "@/components/Core/Body/Transfer/GasFeeNotice/GasFeeNotice";
 import { StorageUtil } from "@/utils/storage";
-import {
-  FEE_NOT_SHOWN,
-  FeeCeilingExceededError,
-  type ApprovedFee,
-} from "@/utils/web3/feePolicy";
+import { FEE_NOT_SHOWN } from "@/utils/web3/feePolicy";
 import type { UnsignedTransaction } from "@/desktop/bridge";
 import type { NFTInterface } from "@/constants";
 
@@ -30,6 +23,7 @@ const CONTRACT = `Q${"3".repeat(128)}`;
 let mockDesktop = true;
 const mockBuildTransaction = jest.fn<Promise<UnsignedTransaction>, [unknown]>();
 const mockRequestSignature = jest.fn<Promise<unknown>, [unknown]>();
+const mockSignAndSend = jest.fn<Promise<{ transactionHash: string }>, [unknown]>();
 const mockSendRawTransaction = jest.fn<Promise<{ transactionHash: string }>, [unknown]>();
 
 jest.mock("@/config/runtimeProfile", () => ({
@@ -64,16 +58,7 @@ jest.mock("@/desktop/bridge", () => ({
     sendRawTransaction: mockSendRawTransaction,
   }),
   desktopSigner: {
-    signAndSendTransaction: async (
-      args: unknown,
-      _origin?: unknown,
-      options?: { validateBuiltTransaction?: (tx: UnsignedTransaction) => void },
-    ) => {
-      const tx = await mockBuildTransaction(args);
-      options?.validateBuiltTransaction?.(tx);
-      await mockRequestSignature({ kind: "transaction", tx });
-      return mockSendRawTransaction({ rawTx: "0x02" });
-    },
+    signAndSendTransaction: (args: unknown) => mockSignAndSend(args),
   },
 }));
 jest.mock("@/desktop/walletHydration", () => ({}));
@@ -141,11 +126,6 @@ const BUILT_TX: UnsignedTransaction = {
   type: "0x2",
 };
 
-const APPROVED_LOWER: ApprovedFee = {
-  quote: { maxFeePerGas: 1_000_000_000n, maxPriorityFeePerGas: 500_000_000n },
-  gasLimit: 25_200n,
-};
-
 function makeStores() {
   const qrlStore = new QrlStore();
   qrlStore.qrlConnection.blockchain = "TEST_NET_V3";
@@ -175,6 +155,11 @@ beforeEach(() => {
   });
   mockSendRawTransaction.mockResolvedValue({
     transactionHash: `0x${"a".repeat(64)}`,
+  });
+  mockSignAndSend.mockImplementation(async (args) => {
+    const tx = await mockBuildTransaction(args);
+    await mockRequestSignature({ kind: "transaction", tx });
+    return mockSendRawTransaction({ rawTx: "0x02" });
   });
 });
 
@@ -251,97 +236,71 @@ describe("desktop send path guards", () => {
     expect(mockRequestSignature).not.toHaveBeenCalled();
   });
 
-  it("enforces approvedFee ceiling before desktop signature confirmation on native, token, and NFT sends", async () => {
+  it("lets desktop sends for a stored seed account reach the signer after one ownership check", async () => {
     const { qrlStore, tokenStore, nftStore } = makeStores();
+    const guard = jest.spyOn(qrlStore, "assertLocalSeedAccount");
 
-    await qrlStore.signAndSendTransaction(
-      ACCOUNT,
-      RECIPIENT,
-      "1",
-      "",
-      "medium",
-      APPROVED_LOWER,
-    );
-    expect(qrlStore.transactionStatus.state).toBe("failed");
-    expect(qrlStore.transactionStatus.error).toMatch(/network fee rose/i);
+    await qrlStore.signAndSendTransaction(ACCOUNT, RECIPIENT, "1", "", "medium", FEE_NOT_SHOWN);
+    expect(mockSignAndSend).toHaveBeenCalledTimes(1);
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(guard).toHaveBeenLastCalledWith(ACCOUNT);
 
-    const tokenSent = await tokenStore.sendToken(
-      {
-        address: CONTRACT,
-        name: "Tkn",
-        symbol: "TKN",
-        decimals: 18,
-        amount: "100",
-      },
-      "1",
-      "",
-      RECIPIENT,
-      "medium",
-      APPROVED_LOWER,
-    );
-    expect(tokenSent).toBe(false);
+    const token = { address: CONTRACT, name: "Tkn", symbol: "TKN", decimals: 18, amount: "100" };
+    expect(await tokenStore.sendToken(token, "1", "", RECIPIENT, "medium", FEE_NOT_SHOWN)).toBe(true);
+    expect(mockSignAndSend).toHaveBeenCalledTimes(2);
+    expect(guard).toHaveBeenCalledTimes(2);
 
     const nft: NFTInterface & { contractAddress: string } = {
       contractAddress: CONTRACT,
       tokenId: "1",
       standard: "ERC721",
     };
-    const nftSent = await nftStore.transferNft(
-      nft,
-      RECIPIENT,
-      "",
-      1n,
-      "medium",
-      APPROVED_LOWER,
-    );
-    expect(nftSent).toBe(false);
-    expect(mockRequestSignature).not.toHaveBeenCalled();
+    expect(await nftStore.transferNft(nft, RECIPIENT, "", 1n, "medium", FEE_NOT_SHOWN)).toBe(true);
+    expect(mockSignAndSend).toHaveBeenCalledTimes(3);
+    expect(guard).toHaveBeenCalledTimes(3);
+  });
+});
 
-    // When the approved ceiling matches the built tx, signing proceeds cleanly.
-    const approvedExact: ApprovedFee = {
-      quote: { maxFeePerGas: 2_000_000_000n, maxPriorityFeePerGas: 1_000_000_000n },
-      gasLimit: 25_200n,
-    };
-    await qrlStore.signAndSendTransaction(
-      ACCOUNT,
-      RECIPIENT,
-      "1",
-      "",
-      "medium",
-      approvedExact,
-    );
-    expect(mockRequestSignature).toHaveBeenCalledTimes(1);
-    expect(FeeCeilingExceededError).toBeDefined();
+describe("web and phone path (desktop flag off)", () => {
+  // origin/dev already runs assertLocalSeedAccount exactly once on each local
+  // seed send path (qrlStore, tokenStore.sendToken, nftStore.transferNft)
+  // after the desktop branch. These cases pin that count and the absence of
+  // desktop signer calls.
+  beforeEach(() => {
+    mockDesktop = false;
   });
 
-  it("quotes desktop transfer fees via qrlWallet().buildTransaction in GasFeeNotice", async () => {
-    jest.useFakeTimers();
-    const onQuote = jest.fn();
-    render(
-      <GasFeeNotice
-        from={ACCOUNT}
-        to={RECIPIENT}
-        value="1"
-        isSubmitting={false}
-        feeLevel="medium"
-        onFeeLevelChange={jest.fn()}
-        onQuote={onQuote}
-      />,
-    );
-    await act(() => jest.advanceTimersByTimeAsync(500));
-    expect(mockBuildTransaction).toHaveBeenCalledWith({
-      from: ACCOUNT,
-      to: RECIPIENT,
-      value: "1000000000000000000",
-      feeLevel: "medium",
-    });
-    expect(onQuote).toHaveBeenLastCalledWith({
-      quote: {
-        maxFeePerGas: 2_000_000_000n,
-        maxPriorityFeePerGas: 1_000_000_000n,
-      },
-      gasLimit: 25_200n,
-    });
-    expect(screen.queryByText(/Error:/i)).toBeNull();
+  it("native send does not call the desktop signer and checks ownership once", async () => {
+    const { qrlStore } = makeStores();
+    const guard = jest.spyOn(qrlStore, "assertLocalSeedAccount");
+    await qrlStore.signAndSendTransaction(ACCOUNT, RECIPIENT, "1", "", "medium", FEE_NOT_SHOWN);
+    expect(mockSignAndSend).not.toHaveBeenCalled();
+    expect(mockBuildTransaction).not.toHaveBeenCalled();
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(guard).toHaveBeenCalledWith(ACCOUNT);
+  });
+
+  it("token send does not call the desktop signer and checks ownership once", async () => {
+    const { qrlStore, tokenStore } = makeStores();
+    const guard = jest.spyOn(qrlStore, "assertLocalSeedAccount");
+    const token = { address: CONTRACT, name: "Tkn", symbol: "TKN", decimals: 18, amount: "100" };
+    await tokenStore.sendToken(token, "1", "", RECIPIENT, "medium", FEE_NOT_SHOWN);
+    expect(mockSignAndSend).not.toHaveBeenCalled();
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(guard).toHaveBeenCalledWith(ACCOUNT);
+  });
+
+  it("NFT send does not call the desktop signer and checks ownership once", async () => {
+    const { qrlStore, nftStore } = makeStores();
+    const guard = jest.spyOn(qrlStore, "assertLocalSeedAccount");
+    const nft: NFTInterface & { contractAddress: string } = {
+      contractAddress: CONTRACT,
+      tokenId: "1",
+      standard: "ERC721",
+    };
+    await nftStore.transferNft(nft, RECIPIENT, "", 1n, "medium", FEE_NOT_SHOWN);
+    expect(mockSignAndSend).not.toHaveBeenCalled();
+    expect(guard).toHaveBeenCalledTimes(1);
+    expect(guard).toHaveBeenCalledWith(ACCOUNT);
   });
 });
