@@ -1,0 +1,652 @@
+/**
+ * Relay redelivery, wallet receiver side (rules C1 to C9).
+ *
+ * The SocketClient is replaced by a double that behaves like the real one at
+ * the join acknowledgement: it asks the service for its state, hands it the
+ * relay's answer and queues the listed messages, all in one synchronous step.
+ */
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from "@jest/globals";
+import type { RedeliveryAck, RelayMessage } from "../types";
+
+interface MockHandlers {
+  onMessage: (data: RelayMessage) => void;
+  getDeliveryState?: () => { epoch: string | null; last: number };
+  onDeliveryAck?: (ack: RedeliveryAck | null) => void;
+  onConnected: () => void;
+  onDisconnected: (reason: string) => void;
+  onReconnected: (participants?: ("dapp" | "wallet")[] | null) => void;
+  onParticipantsChanged: (data: { event: string; clientType?: string }) => void;
+}
+
+interface Confirm {
+  epoch: string;
+  through: number;
+  /** The stored record at the moment the confirmation went out. */
+  stored: { recvSeq: number; delivery: unknown } | null;
+}
+
+interface MockSocket {
+  handlers: MockHandlers;
+  joinStates: Array<{ epoch: string | null; last: number } | undefined>;
+  confirms: Confirm[];
+  connected: boolean;
+  redeliveryActive: boolean;
+  sent: RelayMessage[];
+}
+
+const mockSockets: MockSocket[] = [];
+let mockRelayAnswer: { redelivery: RedeliveryAck | null; list: RelayMessage[] } = {
+  redelivery: null,
+  list: [],
+};
+/** Reads the persisted record; set by the tests once storage exists. */
+let mockReadStored: () => Confirm["stored"] = () => null;
+
+jest.mock("../SocketClient", () => {
+  class MockSocketNotConnectedError extends Error {}
+  class MockRelayChannelNotJoinedError extends MockSocketNotConnectedError {}
+  return {
+    SocketNotConnectedError: MockSocketNotConnectedError,
+    RelayChannelNotJoinedError: MockRelayChannelNotJoinedError,
+    SocketClient: class {
+      handlers: MockHandlers;
+      joinStates: MockSocket["joinStates"] = [];
+      confirms: Confirm[] = [];
+      connected = true;
+      redeliveryActive = false;
+      sent: RelayMessage[] = [];
+      constructor(_url: string, handlers: MockHandlers) {
+        this.handlers = handlers;
+        mockSockets.push(this);
+      }
+      isConnected(): boolean {
+        return this.connected;
+      }
+      isJoined(): boolean {
+        return this.connected;
+      }
+      willReconnect(): boolean {
+        return true;
+      }
+      connect(): Promise<void> {
+        return Promise.resolve();
+      }
+      joinChannel(): Promise<unknown> {
+        const state = this.handlers.getDeliveryState?.();
+        this.joinStates.push(state ? { epoch: state.epoch, last: state.last } : undefined);
+        this.redeliveryActive = mockRelayAnswer.redelivery !== null;
+        this.handlers.onDeliveryAck?.(mockRelayAnswer.redelivery);
+        if (mockRelayAnswer.redelivery !== null) {
+          for (const msg of mockRelayAnswer.list) this.handlers.onMessage(msg);
+        }
+        return Promise.resolve({
+          bufferedMessages: [...mockRelayAnswer.list],
+          channelPublicKey: null,
+          terminated: false,
+          participants: null,
+          redelivery: mockRelayAnswer.redelivery,
+        });
+      }
+      confirmDelivery(epoch: string, through: number): boolean {
+        if (!this.connected || !this.redeliveryActive) return false;
+        this.confirms.push({ epoch, through, stored: mockReadStored() });
+        return true;
+      }
+      sendMessage(data: RelayMessage): Promise<void> {
+        this.sent.push(data);
+        return Promise.resolve();
+      }
+      leaveChannel(): Promise<boolean> {
+        return Promise.resolve(true);
+      }
+      closeChannel(): Promise<boolean> {
+        return Promise.resolve(true);
+      }
+      disconnect(): void {
+        this.connected = false;
+      }
+    },
+  };
+});
+
+jest.mock("@/stores/store", () => ({
+  store: {
+    qrlStore: {
+      activeAccount: { accountAddress: `Q${"0".repeat(128)}` },
+      dappSessionNetworkError: () => null,
+      qrlInstance: {
+        currentProvider: {
+          request: jest.fn(() => Promise.resolve("0x539")),
+        },
+      },
+    },
+  },
+}));
+
+jest.mock("@/utils/nativeApp", () => ({
+  isInNativeApp: () => false,
+  parseExternalHttpUrl: (value: string) => {
+    try {
+      const parsed = new URL(value);
+      return parsed.protocol === "https:" ? parsed.toString() : null;
+    } catch {
+      return null;
+    }
+  },
+  sendToNative: () => true,
+  triggerHaptic: () => undefined,
+  logToNative: () => false,
+}));
+
+import { DAppConnectService } from "../DAppConnectService";
+import { KeyExchange, type Session } from "../KeyExchange";
+import {
+  DIR_DAPP_TX,
+  DIR_WALLET_TX,
+  importRawAeadKey,
+} from "../PQCrypto";
+import { cidToString } from "../qrUri";
+import { SessionStore } from "../SessionStore";
+import { type DAppSession, MessageType, SessionStatus } from "../types";
+
+class MemoryStorage implements Storage {
+  readonly values = new Map<string, string>();
+  failNextWrite: Error | null = null;
+  /** Every value written under any key, in order. */
+  readonly writes: string[] = [];
+  get length(): number {
+    return this.values.size;
+  }
+  clear(): void {
+    this.values.clear();
+  }
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+  key(index: number): string | null {
+    return Array.from(this.values.keys())[index] ?? null;
+  }
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+  setItem(key: string, value: string): void {
+    const failure = this.failNextWrite;
+    this.failNextWrite = null;
+    if (failure) throw failure;
+    this.writes.push(value);
+    this.values.set(key, value);
+  }
+}
+
+class FakeLockManager {
+  private readonly held = new Set<string>();
+  request(
+    name: string,
+    _options: unknown,
+    callback: (lock: unknown) => void | Promise<void>,
+  ): Promise<void> {
+    if (this.held.has(name)) {
+      return Promise.resolve(callback(null)).then(() => undefined);
+    }
+    this.held.add(name);
+    return Promise.resolve(callback({ name, mode: "exclusive" })).finally(() => {
+      this.held.delete(name);
+    });
+  }
+}
+
+interface Pairing {
+  session: DAppSession;
+  dapp: KeyExchange;
+}
+
+const EPOCH_A = "a".repeat(32);
+const EPOCH_B = "b".repeat(32);
+
+const originalLocalStorage = Object.getOwnPropertyDescriptor(
+  globalThis,
+  "localStorage",
+);
+const originalNavigator = Object.getOwnPropertyDescriptor(
+  globalThis,
+  "navigator",
+);
+let storage = new MemoryStorage();
+let services: DAppConnectService[] = [];
+let errorSpy: jest.SpiedFunction<typeof console.error> | null = null;
+let logSpy: jest.SpiedFunction<typeof console.log> | null = null;
+
+async function makePairing(
+  delivery?: { epoch: string; last: number },
+): Promise<Pairing> {
+  const rawKey = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  const key = await importRawAeadKey(rawKey);
+  const cid = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const htx = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  const walletSession: Session = {
+    cid,
+    key,
+    htx,
+    sendDir: DIR_WALLET_TX,
+    recvDir: DIR_DAPP_TX,
+    sendSeq: 1,
+    recvSeq: 1,
+  };
+  const dappSession: Session = {
+    cid,
+    key,
+    htx,
+    sendDir: DIR_DAPP_TX,
+    recvDir: DIR_WALLET_TX,
+    sendSeq: 1,
+    recvSeq: 1,
+  };
+  const keyExchange = await new KeyExchange(walletSession).exportPersisted();
+  if (!keyExchange) throw new Error("Expected wallet persistence material");
+  return {
+    dapp: new KeyExchange(dappSession),
+    session: {
+      version: 4,
+      id: cidToString(cid),
+      dappInfo: {
+        name: "Redelivery test dApp",
+        url: "https://dapp.example/",
+        chainId: "0x1",
+      },
+      originatorInfoReceived: true,
+      accountAuthorized: true,
+      connectedAccount: `Q${"0".repeat(128)}`,
+      keyExchange,
+      relayUrl: "https://relay.example",
+      status: SessionStatus.CONNECTED,
+      createdAt: Date.now(),
+      lastActivity: Date.now(),
+      ...(delivery ? { delivery } : {}),
+    },
+  };
+}
+
+async function settle(turns = 20): Promise<void> {
+  for (let turn = 0; turn < turns; turn++) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+async function reconnect(
+  pairing: Pairing,
+  answer: typeof mockRelayAnswer,
+): Promise<{ service: DAppConnectService; socket: MockSocket; disconnected: string[] }> {
+  SessionStore.save(pairing.session);
+  mockReadStored = () => {
+    const stored = SessionStore.get(pairing.session.id);
+    return stored
+      ? { recvSeq: stored.keyExchange.recvSeq, delivery: stored.delivery }
+      : null;
+  };
+  mockRelayAnswer = answer;
+  const disconnected: string[] = [];
+  const service = new DAppConnectService();
+  services.push(service);
+  service.setHandlers({
+    onSessionsChanged: () => undefined,
+    onPendingRequest: () => undefined,
+    onSessionConnected: () => undefined,
+    onSessionDisconnected: (id) => {
+      disconnected.push(id);
+    },
+    onReturnHandedBack: () => undefined,
+  });
+  await service.reconnectAll();
+  const socket = mockSockets[mockSockets.length - 1];
+  if (!socket) throw new Error("Expected a SocketClient");
+  return { service, socket, disconnected };
+}
+
+/** A dApp message as the relay would hand it over, optionally numbered. */
+async function frame(
+  pairing: Pairing,
+  stamp?: { epoch: string; number: number },
+  type: string = MessageType.PING,
+): Promise<RelayMessage> {
+  const message = await pairing.dapp.encryptMessage(JSON.stringify({ type }));
+  return {
+    id: pairing.session.id,
+    clientType: "dapp",
+    message,
+    ...(stamp
+      ? { deliveryEpoch: stamp.epoch, deliveryNumber: stamp.number }
+      : {}),
+  };
+}
+
+function garbage(
+  pairing: Pairing,
+  stamp: { epoch: string; number: number },
+): RelayMessage {
+  return {
+    id: pairing.session.id,
+    clientType: "dapp",
+    message: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    deliveryEpoch: stamp.epoch,
+    deliveryNumber: stamp.number,
+  };
+}
+
+const ACK_A = (through: number): RedeliveryAck => ({ epoch: EPOCH_A, through });
+
+beforeEach(() => {
+  storage = new MemoryStorage();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: storage,
+  });
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { locks: new FakeLockManager() },
+  });
+  services = [];
+  mockSockets.length = 0;
+  mockRelayAnswer = { redelivery: null, list: [] };
+  mockReadStored = () => null;
+  errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+  logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
+});
+
+afterEach(async () => {
+  await Promise.all(services.map((service) => service.disconnectAll()));
+  services.forEach((service) => {
+    service.dispose();
+  });
+  errorSpy?.mockRestore();
+  logSpy?.mockRestore();
+  jest.restoreAllMocks();
+});
+
+afterAll(() => {
+  if (originalLocalStorage) {
+    Object.defineProperty(globalThis, "localStorage", originalLocalStorage);
+  } else {
+    Reflect.deleteProperty(globalThis, "localStorage");
+  }
+  if (originalNavigator) {
+    Object.defineProperty(globalThis, "navigator", originalNavigator);
+  } else {
+    Reflect.deleteProperty(globalThis, "navigator");
+  }
+});
+
+function storedRecvSeq(id: string): number {
+  return SessionStore.get(id)?.keyExchange.recvSeq ?? -1;
+}
+
+describe("relay redelivery: wallet receiver", () => {
+  // Fails without the code: the join carries no state, so the relay can never
+  // learn what this wallet already processed.
+  it("sends its stored state with the join (C1, C9)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 7 });
+    const { socket } = await reconnect(pairing, {
+      redelivery: ACK_A(7),
+      list: [],
+    });
+    expect(socket.joinStates).toEqual([{ epoch: EPOCH_A, last: 7 }]);
+  });
+
+  it("sends (null, 0) when nothing is stored", async () => {
+    const pairing = await makePairing();
+    const { socket } = await reconnect(pairing, { redelivery: null, list: [] });
+    expect(socket.joinStates).toEqual([{ epoch: null, last: 0 }]);
+  });
+
+  // Fails without the code: the repeat is opened with a spent counter, fails
+  // the AEAD open and counts toward the two failures that end the session.
+  it("discards a redelivered duplicate before the open and keeps the failure count (C4)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket, disconnected } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const first = await frame(pairing, { epoch: EPOCH_A, number: 1 });
+    socket.handlers.onMessage(first);
+    await settle();
+    expect(storedRecvSeq(pairing.session.id)).toBe(2);
+
+    const decrypt = jest.spyOn(KeyExchange.prototype, "decryptMessage");
+    for (let repeat = 0; repeat < 5; repeat++) {
+      socket.handlers.onMessage(first);
+    }
+    await settle();
+    expect(decrypt).not.toHaveBeenCalled();
+    expect(service["decryptFailures"].get(pairing.session.id)).toBeUndefined();
+    expect(disconnected).toEqual([]);
+    expect(storedRecvSeq(pairing.session.id)).toBe(2);
+
+    // The next number still opens.
+    socket.handlers.onMessage(await frame(pairing, { epoch: EPOCH_A, number: 2 }));
+    await settle();
+    expect(storedRecvSeq(pairing.session.id)).toBe(3);
+  });
+
+  // Fails without the code: the listed frames are queued after the promise
+  // continuation, so a later same-tick frame could be handled first.
+  it("queues the listed frames and updates the state before the join resolves (C3)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const first = await frame(pairing, { epoch: EPOCH_A, number: 1 });
+    const second = await frame(pairing, { epoch: EPOCH_A, number: 2 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [first, second],
+    });
+    await settle();
+    expect(storedRecvSeq(pairing.session.id)).toBe(3);
+    expect(SessionStore.get(pairing.session.id)?.delivery).toEqual({
+      epoch: EPOCH_A,
+      last: 2,
+    });
+    expect(socket.confirms.map((c) => c.through)).toEqual([1, 2]);
+    expect(service["connections"].get(pairing.session.id)?.delivery.last).toBe(2);
+  });
+
+  // Fails without the code: the save and the open are separate steps, so an
+  // outbound save between them stores the advanced counter with the old last.
+  it("never stores a counter and last out of step when an outbound save races an open (C7)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const id = pairing.session.id;
+    storage.writes.length = 0;
+    const first = await frame(pairing, { epoch: EPOCH_A, number: 1 });
+    const second = await frame(pairing, { epoch: EPOCH_A, number: 2 });
+    socket.handlers.onMessage(first);
+    socket.handlers.onMessage(second);
+    const saves: Array<Promise<void>> = [];
+    for (let turn = 0; turn < 40; turn++) {
+      saves.push(service["persistSession"](id));
+      await Promise.resolve();
+    }
+    await Promise.all(saves);
+    await settle();
+    expect(storage.writes.length).toBeGreaterThan(0);
+    const pairs = new Set<string>();
+    for (const raw of storage.writes) {
+      const records = JSON.parse(raw) as DAppSession[];
+      const record = records.find((r) => r.id === id);
+      if (!record) continue;
+      pairs.add(`${record.keyExchange.recvSeq}:${record.delivery?.last}`);
+    }
+    // recvSeq is always last + 1 because the counter starts at 1.
+    for (const pair of pairs) {
+      const [recv, last] = pair.split(":").map(Number);
+      expect([recv, last]).toEqual([(last ?? 0) + 1, last]);
+    }
+    expect(pairs.has("3:2")).toBe(true);
+  });
+
+  // Fails without the code: nothing is ever confirmed, or the confirmation
+  // goes out before the record holds the advanced counter.
+  it("confirms only after the save has returned (C8)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    socket.handlers.onMessage(await frame(pairing, { epoch: EPOCH_A, number: 1 }));
+    await settle();
+    expect(socket.confirms).toHaveLength(1);
+    expect(socket.confirms[0]).toMatchObject({ epoch: EPOCH_A, through: 1 });
+    expect(socket.confirms[0]?.stored).toEqual({
+      recvSeq: 2,
+      delivery: { epoch: EPOCH_A, last: 1 },
+    });
+  });
+
+  // Fails without the code: the confirmation is sent although the checkpoint
+  // failed, so the relay forgets a frame the wallet never stored.
+  it("sends no confirmation after a failed save and fails closed as today (C8)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { socket, disconnected } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    storage.failNextWrite = new Error("disk full");
+    socket.handlers.onMessage(await frame(pairing, { epoch: EPOCH_A, number: 1 }));
+    await settle();
+    expect(socket.confirms).toEqual([]);
+    expect(disconnected).toContain(pairing.session.id);
+  });
+
+  // Fails without the code: the old epoch's number survives a relay restart
+  // and the filter discards every frame of the new epoch up to that number.
+  it("resets the state to the relay's through when the epoch changes (C3)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 9 });
+    const { service } = await reconnect(pairing, {
+      redelivery: { epoch: EPOCH_B, through: 2 },
+      list: [],
+    });
+    const conn = service["connections"].get(pairing.session.id);
+    expect(conn?.delivery).toMatchObject({ epoch: EPOCH_B, last: 2 });
+  });
+
+  // Fails without the code: the state is replaced by the relay's lower value
+  // and an old frame passes the filter again.
+  it("keeps the higher last inside the same epoch (C3)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 9 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(4),
+      list: [],
+    });
+    const conn = service["connections"].get(pairing.session.id);
+    expect(conn?.delivery.last).toBe(9);
+    mockRelayAnswer = { redelivery: ACK_A(12), list: [] };
+    await socket.joinChannel();
+    expect(conn?.delivery.last).toBe(12);
+  });
+
+  // Fails without the code: the wallet confirms to a relay that never offered
+  // the feature, or keeps a stale epoch and filters a legacy relay's frames.
+  it("treats an acknowledgement without redelivery as legacy (C2)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 3 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: null,
+      list: [],
+    });
+    const conn = service["connections"].get(pairing.session.id);
+    expect(conn?.delivery).toMatchObject({ epoch: null, last: 0 });
+    socket.handlers.onMessage(await frame(pairing));
+    await settle();
+    expect(socket.confirms).toEqual([]);
+    expect(storedRecvSeq(pairing.session.id)).toBe(2);
+    expect(SessionStore.get(pairing.session.id)?.delivery).toBeUndefined();
+  });
+
+  // Fails without the code: a failed open does not advance last, so the same
+  // bad frame is listed again at every join and ends the session.
+  it("advances last on a failed open and confirms it (C6, C8)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket, disconnected } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    socket.handlers.onMessage(garbage(pairing, { epoch: EPOCH_A, number: 1 }));
+    await settle();
+    const conn = service["connections"].get(pairing.session.id);
+    expect(conn?.delivery.last).toBe(1);
+    expect(socket.confirms.map((c) => c.through)).toEqual([1]);
+    expect(service["decryptFailures"].get(pairing.session.id)).toBe(1);
+    expect(disconnected).toEqual([]);
+    // The same frame listed again is a duplicate now: no second failure.
+    socket.handlers.onMessage(garbage(pairing, { epoch: EPOCH_A, number: 1 }));
+    await settle();
+    expect(service["decryptFailures"].get(pairing.session.id)).toBe(1);
+  });
+
+  // Fails without the code: a frame of an older epoch moves last in the new one.
+  it("never marks or confirms an envelope of another epoch or without a stamp (C5)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    socket.handlers.onMessage(await frame(pairing, { epoch: EPOCH_B, number: 5 }));
+    socket.handlers.onMessage(await frame(pairing));
+    await settle();
+    expect(storedRecvSeq(pairing.session.id)).toBe(3);
+    const conn = service["connections"].get(pairing.session.id);
+    expect(conn?.delivery.last).toBe(0);
+    expect(socket.confirms).toEqual([]);
+  });
+});
+
+describe("stored delivery state (C9)", () => {
+  const readBack = (id: string) => SessionStore.get(id)?.delivery;
+
+  // Fails without the code: the field is dropped on read or write.
+  it("round trips the field", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 41 });
+    SessionStore.save(pairing.session);
+    expect(readBack(pairing.session.id)).toEqual({ epoch: EPOCH_A, last: 41 });
+    expect(SessionStore.get(pairing.session.id)?.version).toBe(4);
+    SessionStore.updateStatus(pairing.session.id, SessionStatus.RECONNECTING);
+    expect(readBack(pairing.session.id)).toEqual({ epoch: EPOCH_A, last: 41 });
+  });
+
+  // Fails without the code: a record written before the field breaks or gains one.
+  it("reads a record without the field as absent", async () => {
+    const pairing = await makePairing();
+    SessionStore.save(pairing.session);
+    expect(readBack(pairing.session.id)).toBeUndefined();
+    expect(SessionStore.get(pairing.session.id)).not.toBeNull();
+  });
+
+  // Fails without the code: an invalid value is trusted and filters live frames.
+  it.each([
+    [{ epoch: "bad epoch!", last: 1 }],
+    [{ epoch: EPOCH_A, last: -1 }],
+    [{ epoch: EPOCH_A, last: 1.5 }],
+    [{ epoch: EPOCH_A, last: 2 ** 49 }],
+    [{ epoch: "", last: 0 }],
+    [{ epoch: EPOCH_A }],
+    ["text"],
+    [null],
+  ])("reads an invalid value as absent: %j", async (value) => {
+    const pairing = await makePairing();
+    SessionStore.save(pairing.session);
+    const key = Array.from(storage.values.keys())[0] as string;
+    const records = JSON.parse(storage.values.get(key) as string) as Array<
+      Record<string, unknown>
+    >;
+    for (const record of records) record["delivery"] = value;
+    storage.values.set(key, JSON.stringify(records));
+    expect(SessionStore.get(pairing.session.id)).not.toBeNull();
+    expect(readBack(pairing.session.id)).toBeUndefined();
+  });
+});

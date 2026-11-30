@@ -53,12 +53,16 @@ import {
 import {
   type DAppInfo,
   type DAppSession,
+  type DeliveryState,
   type PendingDAppRequest,
+  type RedeliveryAck,
   type RelayMessage,
   type JsonRpcResponse,
   KeyExchangeMessageType,
   MessageType,
   SessionStatus,
+  isDeliveryCount,
+  isDeliveryEpoch,
 } from "./types";
 import {
   isInNativeApp,
@@ -188,6 +192,51 @@ function validateBufferedMessages(
     messages.push(item);
   }
   return messages;
+}
+
+interface DeliveryTracker extends DeliveryState {
+  confirmed: number;
+}
+
+function newDeliveryTracker(stored?: DAppSession["delivery"]): DeliveryTracker {
+  return stored
+    ? { epoch: stored.epoch, last: stored.last, confirmed: stored.last }
+    : { epoch: null, last: 0, confirmed: 0 };
+}
+
+/**
+ * Rule C2 and C3, applied synchronously inside a join acknowledgement. No
+ * redelivery means legacy until the next join. A new epoch resets to the
+ * relay's `through`; the same epoch keeps the higher `last`. The relay holds
+ * everything up to the resulting `last` as confirmed.
+ */
+export function applyDeliveryAck(
+  tracker: DeliveryTracker,
+  ack: RedeliveryAck | null,
+): void {
+  if (ack === null) {
+    tracker.epoch = null;
+    tracker.last = 0;
+    tracker.confirmed = 0;
+    return;
+  }
+  if (tracker.epoch !== ack.epoch) {
+    tracker.epoch = ack.epoch;
+    tracker.last = ack.through;
+  } else {
+    tracker.last = Math.max(tracker.last, ack.through);
+  }
+  tracker.confirmed = tracker.last;
+}
+
+/** The relay's delivery stamp on an envelope, or null when it has none. */
+function readDeliveryStamp(
+  data: RelayMessage,
+): { epoch: string; number: number } | null {
+  const epoch = data.deliveryEpoch;
+  const number = data.deliveryNumber;
+  if (!isDeliveryEpoch(epoch) || !isDeliveryCount(number, 1)) return null;
+  return { epoch, number };
 }
 
 function decodeRelayPublicKey(value: unknown): Uint8Array {
@@ -351,6 +400,13 @@ interface ActiveConnection {
   // and outbound crypto can advance different counters concurrently; allowing
   // their async exports to write out of order could regress one on disk.
   persistenceQueue: Promise<void>;
+  /**
+   * Relay redelivery state (receiver rules C1 to C9): the relay's epoch and the
+   * highest delivery number processed in it, plus the highest number already
+   * confirmed to the relay. (null, 0, 0) while the relay does not run it.
+   * Lives and dies with the connection; restored from the stored session.
+   */
+  delivery: DeliveryTracker;
   // Every wallet ciphertext for this channel (including TERMINATE) passes
   // through one encrypt -> checkpoint -> relay-send queue. This preserves
   // contiguous counter order even when UI/RPC callers send concurrently.
@@ -678,9 +734,14 @@ export class DAppConnectService {
       onKeysExchanged: () => this.onKeysExchanged(channelId),
     });
 
+    const delivery = newDeliveryTracker();
     const socketClient = new SocketClient(relayUrl, {
       onMessage: (data) => {
         this.enqueueRelayMessage(channelId, data);
+      },
+      getDeliveryState: () => delivery,
+      onDeliveryAck: (ack) => {
+        applyDeliveryAck(delivery, ack);
       },
       onConnected: () => {
         dlog(`Socket connected to relay for channel ${channelId}`);
@@ -740,6 +801,7 @@ export class DAppConnectService {
       originatorInfoReceived: false,
       messageQueue: Promise.resolve(),
       persistenceQueue: Promise.resolve(),
+      delivery,
       outboundQueue: Promise.resolve(),
       offlineOutbox: [],
       flushing: false,
@@ -813,8 +875,11 @@ export class DAppConnectService {
       });
       this.assertEpochCurrent(operationEpoch);
 
-      for (const msg of bufferedMessages) {
-        this.enqueueRelayMessage(channelId, msg);
+      // With redelivery the list was queued inside the acknowledgement.
+      if (!joinResult.redelivery) {
+        for (const msg of bufferedMessages) {
+          this.enqueueRelayMessage(channelId, msg);
+        }
       }
 
       return { success: true };
@@ -928,9 +993,17 @@ export class DAppConnectService {
   ): Promise<void> {
     const conn = expectedConnection ?? this.connections.get(channelId);
     if (!conn) return;
-    const task = conn.persistenceQueue.then(() =>
+    return this.runOnPersistenceQueue(conn, () =>
       this.persistSessionNow(channelId, conn),
     );
+  }
+
+  /** One task at a time per connection, in call order; a failure does not stall the queue. */
+  private runOnPersistenceQueue<T>(
+    conn: ActiveConnection,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const task = conn.persistenceQueue.then(work);
     conn.persistenceQueue = task.then(
       () => undefined,
       () => undefined,
@@ -982,6 +1055,16 @@ export class DAppConnectService {
         lastActivity: Date.now(),
         walletEpoch: operationEpoch,
         ...(conn.chainId === null ? {} : { chainId: conn.chainId }),
+        // Read in the same synchronous step as the other fields, after the
+        // last await, so the pair written with the counters is one snapshot.
+        ...(conn.delivery.epoch === null
+          ? {}
+          : {
+              delivery: {
+                epoch: conn.delivery.epoch,
+                last: conn.delivery.last,
+              },
+            }),
       };
       if (
         !this.isCurrentConnection(channelId, conn) ||
@@ -1009,7 +1092,9 @@ export class DAppConnectService {
     const conn = this.connections.get(channelId);
     if (!conn || !conn.cryptoUsable || !this.isEpochCurrent(conn.walletEpoch))
       return;
-    this.clearDappLeaveTimeout(channelId);
+    // A numbered envelope may be a repeat the filter discards, so its presence
+    // effect waits behind that filter, in the handler.
+    if (readDeliveryStamp(data) === null) this.clearDappLeaveTimeout(channelId);
     // .catch keeps the queue alive: a single rejected handler (tag-fail,
     // bad JSON) must not starve every subsequent message on this channel.
     conn.messageQueue = conn.messageQueue
@@ -1031,6 +1116,69 @@ export class DAppConnectService {
       return;
     }
 
+    // Rule C4: the filter is the first step, before any presence effect and
+    // before any open, so a repeat costs no open and no failure count.
+    const stamp = readDeliveryStamp(data);
+    const tracked =
+      stamp !== null &&
+      conn.delivery.epoch !== null &&
+      stamp.epoch === conn.delivery.epoch
+        ? stamp
+        : null;
+    if (tracked !== null && tracked.number <= conn.delivery.last) {
+      dlog(`discarding repeated delivery ${tracked.number} on ${channelId}`);
+      return;
+    }
+    if (stamp !== null) this.clearDappLeaveTimeout(channelId);
+
+    const outcome = await this.processRelayMessage(
+      channelId,
+      conn,
+      data,
+      tracked,
+    );
+    if (outcome === "handled") {
+      // Handled without an open (handshake message, ciphertext ignored before
+      // the keys exist, failed open): rule C6 sets `last` when the handling
+      // ends, and rule C8 confirms it at once.
+      this.markDelivered(conn, tracked);
+      this.confirmDelivery(channelId, conn);
+    }
+  }
+
+  /** Rule C6: `last` follows a numbered envelope of the current epoch. */
+  private markDelivered(
+    conn: ActiveConnection,
+    tracked: { epoch: string; number: number } | null,
+  ): void {
+    if (tracked === null) return;
+    // The state can move to a new epoch while a handler is running; a number
+    // of the old epoch must not land in the new one.
+    if (conn.delivery.epoch !== tracked.epoch) return;
+    if (tracked.number > conn.delivery.last) conn.delivery.last = tracked.number;
+  }
+
+  /** Rule C8: confirm `last` to the relay once it is safe to forget it. */
+  private confirmDelivery(channelId: string, conn: ActiveConnection): void {
+    const { epoch, last, confirmed } = conn.delivery;
+    if (epoch === null || last <= confirmed) return;
+    if (!this.isCurrentConnection(channelId, conn) || !conn.cryptoUsable) return;
+    if (conn.socketClient.confirmDelivery(epoch, last)) {
+      conn.delivery.confirmed = last;
+    }
+  }
+
+  /**
+   * "handled": nothing is left to write for this envelope, the caller marks and
+   * confirms it. "settled": the open already marked and confirmed it. "abort":
+   * the session was torn down or failed closed; nothing is confirmed.
+   */
+  private async processRelayMessage(
+    channelId: string,
+    conn: ActiveConnection,
+    data: RelayMessage,
+    tracked: { epoch: string; number: number } | null,
+  ): Promise<"handled" | "settled" | "abort"> {
     const message = data.message;
 
     if (isRecord(message)) {
@@ -1055,27 +1203,60 @@ export class DAppConnectService {
               logger.error("[DAppConnect] disconnect-on-ack-fail failed:", err);
             },
           );
+          return "abort";
         }
-        return;
+        return "handled";
       }
       if (
         messageKind === KeyExchangeMessageType.SYN ||
         messageKind === KeyExchangeMessageType.SYNACK
       ) {
         dlog(`Unexpected ${messageKind} on wallet side, ignoring`);
-        return;
+        return "handled";
       }
     }
 
     if (typeof message === "string" && conn.keyExchange.areKeysExchanged()) {
-      // The failure counter is scoped STRICTLY to the AEAD open. JSON.parse
-      // or dispatch errors happen after recvSeq advanced and say nothing
-      // about stream health, so they must never count toward a teardown.
-      let decrypted: string;
+      // Rule C7: the open, the mark and the storage write are ONE task on the
+      // persistence queue, so no write can hold an advanced receive counter
+      // without the matching `last`, or the reverse. The failure counter is
+      // scoped STRICTLY to the AEAD open: JSON.parse or dispatch errors happen
+      // after recvSeq advanced and say nothing about stream health.
+      type Opened =
+        | { ok: true; plaintext: string }
+        | { ok: false; error: unknown };
+      let opened: Opened;
       try {
-        decrypted = await conn.keyExchange.decryptMessage(message);
+        opened = await this.runOnPersistenceQueue(conn, async () => {
+          let result: Opened;
+          try {
+            result = {
+              ok: true,
+              plaintext: await conn.keyExchange.decryptMessage(message),
+            };
+          } catch (error) {
+            result = { ok: false, error };
+          }
+          this.markDelivered(conn, tracked);
+          // decryptMessage() advanced recvSeq. Persist that advanced counter,
+          // with `last`, before JSON parsing or dispatching plaintext;
+          // otherwise a reload can restore the old counter and accept this
+          // ciphertext as a replay.
+          if (result.ok) await this.persistSessionNow(channelId, conn);
+          return result;
+        });
       } catch (err) {
-        logger.error("[DAppConnect] Failed to decrypt message:", err);
+        // A failed checkpoint already failed the connection closed (today's
+        // teardown). Nothing is confirmed for this frame.
+        logger.error(
+          "[DAppConnect] Failed to checkpoint received message:",
+          err,
+        );
+        return "abort";
+      }
+
+      if (!opened.ok) {
+        logger.error("[DAppConnect] Failed to decrypt message:", opened.error);
         const failures = (this.decryptFailures.get(channelId) ?? 0) + 1;
         this.decryptFailures.set(channelId, failures);
         if (failures >= MAX_DECRYPT_FAILURES) {
@@ -1083,26 +1264,19 @@ export class DAppConnectService {
           // explicit=true tombstones the channel (close_channel): an
           // encrypted TERMINATE would be undecipherable to a desynced dApp.
           await this.teardownSession(channelId, true, false, true, false);
+          return "abort";
         }
-        return;
+        // A failed open advances `last` (marked above) and is confirmed.
+        this.confirmDelivery(channelId, conn);
+        return "settled";
       }
       this.decryptFailures.delete(channelId);
 
-      // decryptMessage() advanced recvSeq. Persist that advanced counter
-      // before JSON parsing or dispatching plaintext; otherwise a reload can
-      // restore the old counter and accept this ciphertext as a replay.
-      try {
-        await this.persistSession(channelId, conn);
-      } catch (err) {
-        logger.error(
-          "[DAppConnect] Failed to checkpoint received message:",
-          err,
-        );
-        return;
-      }
+      // Rule C8: the write has returned. Confirm before dispatch.
+      this.confirmDelivery(channelId, conn);
 
       try {
-        const parsed: unknown = JSON.parse(decrypted);
+        const parsed: unknown = JSON.parse(opened.plaintext);
         if (!isRecord(parsed)) {
           throw new Error("decrypted message is not an object");
         }
@@ -1110,7 +1284,9 @@ export class DAppConnectService {
       } catch (err) {
         logger.error("[DAppConnect] Failed to handle decrypted message:", err);
       }
+      return "settled";
     }
+    return "handled";
   }
 
   private async handleDecryptedMessage(
@@ -2009,9 +2185,14 @@ export class DAppConnectService {
           });
 
           const reconnectRelayUrl = session.relayUrl || DEFAULT_RELAY_URL;
+          const restoredDelivery = newDeliveryTracker(session.delivery);
           const socketClient = new SocketClient(reconnectRelayUrl, {
             onMessage: (data) => {
               this.enqueueRelayMessage(session.id, data);
+            },
+            getDeliveryState: () => restoredDelivery,
+            onDeliveryAck: (ack) => {
+              applyDeliveryAck(restoredDelivery, ack);
             },
             onConnected: () =>
               {
@@ -2060,6 +2241,7 @@ export class DAppConnectService {
             originatorInfoReceived: session.originatorInfoReceived,
             messageQueue: Promise.resolve(),
             persistenceQueue: Promise.resolve(),
+            delivery: restoredDelivery,
             outboundQueue: Promise.resolve(),
             offlineOutbox: [],
             flushing: false,
@@ -2109,8 +2291,10 @@ export class DAppConnectService {
             continue;
           }
 
-          for (const msg of bufferedMessages) {
-            this.enqueueRelayMessage(session.id, msg);
+          if (!joinResult.redelivery) {
+            for (const msg of bufferedMessages) {
+              this.enqueueRelayMessage(session.id, msg);
+            }
           }
           this.applyJoinRoster(session.id, joinResult.participants);
 
