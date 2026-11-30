@@ -241,3 +241,30 @@ describe("wallet relay redelivery: socket", () => {
     expect(emits).toEqual([]);
   });
 });
+
+describe("wallet relay redelivery: deferred list", () => {
+  // Fails without the code: the list reaches onMessage inside the join even
+  // when the caller asked to queue it later.
+  it("updates the state but leaves the list to the caller when asked", async () => {
+    const order: string[] = [];
+    const handlers = makeHandlers(order);
+    const client = new SocketClient("https://relay.example", handlers);
+    clients.push(client);
+    const connecting = client.connect();
+    await settle();
+    mockSocket.connected = true;
+    fireConnect();
+    await connecting;
+    const joining = client.joinChannel("channel-1", { deferList: true });
+    await settle();
+    lastJoin()[2]?.({
+      ...base,
+      bufferedMessages: [frameOf(1)],
+      redelivery: { v: 1, epoch: EPOCH, through: 0 },
+    });
+    const result = await joining;
+    expect(order).toEqual(["state:ack"]);
+    expect(result.bufferedMessages).toHaveLength(1);
+    expect(result.redelivery).toEqual({ epoch: EPOCH, through: 0 });
+  });
+});

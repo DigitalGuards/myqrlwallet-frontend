@@ -459,8 +459,15 @@ export class SocketClient {
     this.assertLifecycleCurrent(generation);
   }
 
+  /**
+   * `deferList` keeps the listed messages out of `onMessage` even when the
+   * relay answered with redelivery, for a caller that queues them itself at a
+   * later point (a first pairing queues them after its SYNACK). The state
+   * update still happens inside the acknowledgement.
+   */
   async joinChannel(
-    channelId: string
+    channelId: string,
+    options: { deferList?: boolean } = {}
   ): Promise<JoinChannelResult> {
     if (this.joinPromise) {
       if (this.joiningChannelId !== channelId) {
@@ -469,7 +476,7 @@ export class SocketClient {
       return this.joinPromise;
     }
     this.joiningChannelId = channelId;
-    const task = this.joinChannelNow(channelId).finally(() => {
+    const task = this.joinChannelNow(channelId, options.deferList === true).finally(() => {
       if (this.joinPromise === task) {
         this.joinPromise = null;
         this.joiningChannelId = null;
@@ -593,7 +600,10 @@ export class SocketClient {
     }
   }
 
-  private async joinChannelNow(channelId: string): Promise<JoinChannelResult> {
+  private async joinChannelNow(
+    channelId: string,
+    deferList: boolean
+  ): Promise<JoinChannelResult> {
     this.channelId = channelId;
     const socket = this.socket;
     if (!socket) {
@@ -605,7 +615,7 @@ export class SocketClient {
       // trying to connect, corrupting our session state.
       await this.waitForConnect(socket, 20000, this.lifecycleGeneration);
     }
-    const result = await this.emitJoinChannel(socket, channelId);
+    const result = await this.emitJoinChannel(socket, channelId, undefined, deferList);
     this.hasJoinedOnce = true;
     // An explicit join supersedes any rejoin still on the wire.
     this.rejoinGeneration += 1;
@@ -657,7 +667,8 @@ export class SocketClient {
   private emitJoinChannel(
     socket: Socket,
     channelId: string,
-    isCurrent: () => boolean = () => true
+    isCurrent: () => boolean = () => true,
+    deferList = false
   ): Promise<JoinChannelResult> {
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -690,7 +701,7 @@ export class SocketClient {
               const parsed = parseJoinResponse(response);
               // A late acknowledgement (after the timeout) or one for a
               // superseded rejoin changes nothing.
-              if (!settled && isCurrent()) this.applyJoinAck(parsed);
+              if (!settled && isCurrent()) this.applyJoinAck(parsed, deferList);
               finish(parsed);
             } catch (error) {
               finish(toError(error));
@@ -708,14 +719,14 @@ export class SocketClient {
    * update and the queueing of the listed messages come before any `message`
    * event that follows the acknowledgement.
    */
-  private applyJoinAck(result: JoinChannelResult): void {
+  private applyJoinAck(result: JoinChannelResult, deferList: boolean): void {
     if (result.terminated) {
       this.redeliveryActive = false;
       return;
     }
     this.redeliveryActive = result.redelivery !== null;
     this.handlers.onDeliveryAck?.(result.redelivery);
-    if (result.redelivery !== null) {
+    if (result.redelivery !== null && !deferList) {
       for (const msg of result.bufferedMessages) {
         this.handlers.onMessage(msg);
       }

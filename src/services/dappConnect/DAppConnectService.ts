@@ -207,8 +207,10 @@ function newDeliveryTracker(stored?: DAppSession["delivery"]): DeliveryTracker {
 /**
  * Rule C2 and C3, applied synchronously inside a join acknowledgement. No
  * redelivery means legacy until the next join. A new epoch resets to the
- * relay's `through`; the same epoch keeps the higher `last`. The relay holds
- * everything up to the resulting `last` as confirmed.
+ * relay's `through`; the same epoch keeps the higher `last`. `confirmed` is
+ * what the relay says it holds as processed. A frame that finished between the
+ * join request and this answer is above it, so a later confirmation (or the
+ * discard of its re-listed copy) sends it.
  */
 export function applyDeliveryAck(
   tracker: DeliveryTracker,
@@ -226,7 +228,7 @@ export function applyDeliveryAck(
   } else {
     tracker.last = Math.max(tracker.last, ack.through);
   }
-  tracker.confirmed = tracker.last;
+  tracker.confirmed = ack.through;
 }
 
 /** The relay's delivery stamp on an envelope, or null when it has none. */
@@ -828,7 +830,11 @@ export class DAppConnectService {
       // MUST be awaited or joinChannel races it and throws on a null socket.
       await socketClient.connect();
       this.assertEpochCurrent(operationEpoch);
-      const joinResult = await socketClient.joinChannel(channelId);
+      // A first pairing queues the list itself, after the SYNACK has gone out,
+      // exactly where it always did: the keys do not exist before that.
+      const joinResult = await socketClient.joinChannel(channelId, {
+        deferList: true,
+      });
       this.assertEpochCurrent(operationEpoch);
       const bufferedMessages = validateBufferedMessages(
         joinResult.bufferedMessages,
@@ -875,11 +881,8 @@ export class DAppConnectService {
       });
       this.assertEpochCurrent(operationEpoch);
 
-      // With redelivery the list was queued inside the acknowledgement.
-      if (!joinResult.redelivery) {
-        for (const msg of bufferedMessages) {
-          this.enqueueRelayMessage(channelId, msg);
-        }
+      for (const msg of bufferedMessages) {
+        this.enqueueRelayMessage(channelId, msg);
       }
 
       return { success: true };
@@ -1127,6 +1130,8 @@ export class DAppConnectService {
         : null;
     if (tracked !== null && tracked.number <= conn.delivery.last) {
       dlog(`discarding repeated delivery ${tracked.number} on ${channelId}`);
+      // The relay listed it again because it never saw our confirmation.
+      this.confirmDelivery(channelId, conn);
       return;
     }
     if (stamp !== null) this.clearDappLeaveTimeout(channelId);
@@ -1874,6 +1879,10 @@ export class DAppConnectService {
   private async tombstoneStoredSession(session: DAppSession): Promise<boolean> {
     const socket = new SocketClient(session.relayUrl || DEFAULT_RELAY_URL, {
       onMessage: () => undefined,
+      getDeliveryState: () => ({
+        epoch: session.delivery?.epoch ?? null,
+        last: session.delivery?.last ?? 0,
+      }),
       onConnected: () => undefined,
       onDisconnected: () => undefined,
       onReconnected: () => undefined,
