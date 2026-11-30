@@ -666,6 +666,7 @@ class NftStore {
             .encodeABI();
         }
 
+        await this.qrlStore.assertLocalSeedAccount(from);
         assertSigningCurrent();
         const { transactionHash } = await desktopSigner.signAndSendTransaction({
           from,

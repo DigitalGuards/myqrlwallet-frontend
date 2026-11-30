@@ -463,6 +463,8 @@ class TokenStore {
       assertSigningCurrent();
 
       if (isDesktop) {
+        await this.qrlStore.assertLocalSeedAccount(from);
+        assertSigningCurrent();
         this.qrlStore.awaitSendApproval(attempt);
         const result: unknown = await desktopSigner.signAndSendTransaction({
           from, to: token.address, value: '0', data, feeLevel,
@@ -712,6 +714,7 @@ class TokenStore {
       // Desktop: build/sign/broadcast through the signer, then poll for the
       // receipt and run the same receiptHandler to extract the token address.
       if (isDesktop) {
+        await this.qrlStore.assertLocalSeedAccount(fromAddress);
         assertSigningCurrent();
         const { transactionHash } = await desktopSigner.signAndSendTransaction({
           from: fromAddress,
