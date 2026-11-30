@@ -847,6 +847,121 @@ describe("relay redelivery: review fixes", () => {
     );
   });
 
+  // Fails without the code: the duplicate's confirmation carries the filter's
+  // last, so it confirms frame 2 while frame 2's write is still awaiting.
+  it("confirms only the wire number when a duplicate arrives during a save (A)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    socket.handlers.onMessage(await frame(pairing, { epoch: EPOCH_A, number: 1 }));
+    await settle();
+    expect(socket.confirms.map((c) => c.through)).toEqual([1]);
+    const conn = service["connections"].get(pairing.session.id);
+    if (!conn) throw new Error("expected a connection");
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const kex = conn.keyExchange;
+    const exportOriginal = kex.exportPersisted.bind(kex);
+    kex.exportPersisted = async () => {
+      await gate;
+      return exportOriginal();
+    };
+    const second = await frame(pairing, { epoch: EPOCH_A, number: 2 });
+    socket.handlers.onMessage(second);
+    await settle(3);
+    // The message queue is serial, so the filter is driven directly to model a
+    // duplicate reaching it while frame 2's write is still awaiting.
+    await service["handleRelayMessage"](pairing.session.id, second);
+    expect(socket.confirms.map((c) => c.through)).toEqual([1]);
+    release();
+    await settle();
+    expect(socket.confirms.map((c) => c.through)).toEqual([1, 2]);
+  });
+
+  // Fails without the code: a failed open waits for a write, or is not
+  // confirmed, or writes a record of its own.
+  it("confirms a failed open at once and writes nothing (A)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const writesBefore = storage.writes.length;
+    socket.handlers.onMessage(garbage(pairing, { epoch: EPOCH_A, number: 1 }));
+    await settle();
+    expect(socket.confirms.map((c) => c.through)).toEqual([1]);
+    expect(storage.writes.length).toBe(writesBefore);
+  });
+
+  // Fails without the code: the dropped connection's checkpoint, still
+  // awaiting its export, lands after the rebuild and moves storage under it.
+  it("lets a dropped connection's pending checkpoint write nothing (B1)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const id = pairing.session.id;
+    socket.handlers.onMessage(await frame(pairing, { epoch: EPOCH_A, number: 1 }));
+    await settle();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    service["resumeLiveConnection"] = async (conn) => {
+      const kex = conn.keyExchange;
+      const exportOriginal = kex.exportPersisted.bind(kex);
+      kex.exportPersisted = async () => {
+        await gate;
+        return exportOriginal();
+      };
+      socket.handlers.onMessage(
+        await frame(pairing, { epoch: EPOCH_A, number: 2 }),
+      );
+      await settle(3);
+      conn.socketClient.disconnect();
+      service["connections"].delete(id);
+      return false;
+    };
+    mockRelayAnswer = { redelivery: ACK_A(1), list: [] };
+    await service.reconnectAll();
+    await settle();
+    const writesAfterRebuild = storage.writes.length;
+    const rebuilt = service["connections"].get(id);
+    release();
+    await settle();
+    expect(storage.writes.length).toBe(writesAfterRebuild);
+    expect(storedRecvSeq(id)).toBe(2);
+    expect(SessionStore.get(id)?.delivery).toEqual({ epoch: EPOCH_A, last: 1 });
+    expect(rebuilt?.delivery).toMatchObject({ epoch: EPOCH_A, last: 1 });
+  });
+
+  // Fails without the code: a record that is gone is rebuilt from the stale
+  // copy and joins the relay again.
+  it("skips a session whose record is gone at the re-read (B2)", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const id = pairing.session.id;
+    service["resumeLiveConnection"] = (conn) => {
+      conn.socketClient.disconnect();
+      service["connections"].delete(id);
+      SessionStore.remove(id);
+      return Promise.resolve(false);
+    };
+    const socketsBefore = mockSockets.length;
+    await service.reconnectAll();
+    await settle();
+    expect(mockSockets.length).toBe(socketsBefore);
+    expect(service["connections"].has(id)).toBe(false);
+  });
+
   // Fails without the code: the live frame is queued first, marks last 2, and
   // the list frame 1 is then discarded as a repeat without ever being handled.
   it("queues a first pairing's deferred list ahead of a live numbered frame (point 6)", async () => {
