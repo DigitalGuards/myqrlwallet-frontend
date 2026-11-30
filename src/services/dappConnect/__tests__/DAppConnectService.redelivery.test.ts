@@ -832,16 +832,19 @@ describe("relay redelivery: review fixes", () => {
     expect(mockSockets.length).toBeGreaterThanOrEqual(3);
 
     await service["sendEncrypted"](id, { type: MessageType.PING });
-    const sentBefore = socket.sent[0];
-    const sentAfter = mockSockets.find((m) => m !== socket && m.sent.length > 0 && m !== undefined)?.sent[0];
-    if (!sentBefore || !sentAfter) throw new Error("expected two sealed frames");
+    const sentBefore = socket.sent[0]?.message;
+    const sentAfter = mockSockets.find((m) => m !== socket && m.sent.length > 0)
+      ?.sent[0]?.message;
+    if (typeof sentBefore !== "string" || typeof sentAfter !== "string") {
+      throw new Error("expected two sealed frames");
+    }
     // The dApp opens both in order, which only works when no number repeated.
-    await expect(
-      pairing.dapp.decryptMessage(String(sentBefore.message)),
-    ).resolves.toContain("ping");
-    await expect(
-      pairing.dapp.decryptMessage(String(sentAfter.message)),
-    ).resolves.toContain("ping");
+    await expect(pairing.dapp.decryptMessage(sentBefore)).resolves.toContain(
+      "ping",
+    );
+    await expect(pairing.dapp.decryptMessage(sentAfter)).resolves.toContain(
+      "ping",
+    );
   });
 
   // Fails without the code: the live frame is queued first, marks last 2, and
