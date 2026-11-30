@@ -45,6 +45,12 @@ export interface DAppSession {
    * other chain. Records written before the wallet kept it have none.
    */
   chainId?: string;
+  /**
+   * Relay redelivery state for the receive direction: the relay's epoch and the
+   * highest delivery number this wallet has processed in it. Written in the same
+   * save as the receive counter. Records without it read as (null, 0).
+   */
+  delivery?: { epoch: string; last: number };
 }
 
 export enum SessionStatus {
@@ -88,6 +94,37 @@ export interface RelayMessage {
   id: string;
   clientType: "dapp" | "wallet";
   message: string | object;
+  /** Present only when the relay runs redelivery for this receiver. */
+  deliveryEpoch?: string;
+  deliveryNumber?: number;
+}
+
+/** The relay's redelivery answer in a join acknowledgement. */
+export interface RedeliveryAck {
+  epoch: string;
+  through: number;
+}
+
+/** Relay redelivery state per channel (receiver rules C1 to C9). */
+export interface DeliveryState {
+  epoch: string | null;
+  last: number;
+}
+
+const DELIVERY_EPOCH_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_DELIVERY_NUMBER = 2 ** 48;
+
+export function isDeliveryEpoch(value: unknown): value is string {
+  return typeof value === "string" && DELIVERY_EPOCH_PATTERN.test(value);
+}
+
+export function isDeliveryCount(value: unknown, min: number): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= min &&
+    value <= MAX_DELIVERY_NUMBER
+  );
 }
 
 /** JSON-RPC request */
