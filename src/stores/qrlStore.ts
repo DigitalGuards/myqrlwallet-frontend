@@ -1162,6 +1162,7 @@ class QrlStore {
     // it on desktop). The bridge wants the value in smallest units.
     if (isDesktop) {
       try {
+        await this.assertLocalSeedAccount(from);
         const utils = this._utils ?? (await getQrlWeb3()).utils;
         const valuePlanck = BigInt(utils.toPlanck(value, "quanta")).toString();
         this.awaitSendApproval(attempt);

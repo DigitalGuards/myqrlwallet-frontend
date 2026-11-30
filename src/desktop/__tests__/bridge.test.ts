@@ -103,6 +103,33 @@ describe('buildDappOrigin', () => {
       expect(origin?.name).toBe('x'.repeat(64));
     });
 
+    it('strips C1 controls, line/paragraph separators, and bidi controls to match desktop DAPP_NAME_SAFE', () => {
+      const hostile =
+        'Pay\u0085\u009f\u2028\u2029\u200e\u200f\u202a\u202e\u2066\u2069App';
+      expect(buildDappOrigin(hostile, undefined, CHANNEL)?.name).toBe('PayApp');
+      expect(buildDappOrigin('\u202e\u2066\u0085', undefined, CHANNEL)?.name).toBe('Unknown dApp');
+    });
+
+    it('returns the "Unknown dApp" placeholder, never an empty name, when stripping leaves nothing', () => {
+      expect(buildDappOrigin('\u202e\u2066\u0085\u2028 \u200f', undefined, CHANNEL)?.name).toBe(
+        'Unknown dApp',
+      );
+    });
+
+    it('drops a surrogate pair whose first half is the 64th UTF-16 unit', () => {
+      const origin = buildDappOrigin(`${'a'.repeat(63)}😀tail`, undefined, CHANNEL);
+      expect(origin?.name).toBe('a'.repeat(63));
+      expect(origin?.name.charCodeAt(62)).toBe(0x61);
+      expect(origin?.name).not.toMatch(/[\ud800-\udbff]$/);
+    });
+
+    it('clamps within 64 UTF-16 code units without splitting astral surrogate pairs', () => {
+      const name = `${'a'.repeat(63)}😀`;
+      const origin = buildDappOrigin(name, undefined, CHANNEL);
+      expect(origin?.name).toBe('a'.repeat(63));
+      expect(origin?.name.length).toBeLessThanOrEqual(64);
+    });
+
     it.each([
       ['undefined', undefined],
       ['empty', ''],
