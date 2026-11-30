@@ -6,7 +6,13 @@
  * sparse counters nor pre-PQP3 keys can be resumed after this upgrade.
  */
 
-import { type DAppInfo, type DAppSession, SessionStatus } from "./types";
+import {
+  type DAppInfo,
+  type DAppSession,
+  SessionStatus,
+  isDeliveryCount,
+  isDeliveryEpoch,
+} from "./types";
 import {
   isPersistedSessionEncodingValid,
   type PersistedSession,
@@ -190,6 +196,15 @@ function parseSessionTimestamps(
   return null;
 }
 
+/** Missing or invalid reads as absent, which the service treats as (null, 0). */
+function parseDelivery(value: unknown): DAppSession["delivery"] {
+  if (!isRecord(value)) return undefined;
+  const epoch = value["epoch"];
+  const last = value["last"];
+  if (!isDeliveryEpoch(epoch) || !isDeliveryCount(last, 0)) return undefined;
+  return { epoch, last };
+}
+
 function parseSession(
   value: unknown,
   expectedEpoch: WalletEpoch,
@@ -222,6 +237,7 @@ function parseSession(
   ) {
     return null;
   }
+  const delivery = parseDelivery(value["delivery"]);
   const storedEpoch = value["walletEpoch"];
   if (
     storedEpoch !== expectedEpoch &&
@@ -247,6 +263,7 @@ function parseSession(
     ...(typeof value["chainId"] === "string"
       ? { chainId: value["chainId"] }
       : {}),
+    ...(delivery ? { delivery } : {}),
   };
 }
 
@@ -401,10 +418,13 @@ export const SessionStore = {
     // fails closed to [] for the reconnect UI, but swallowing a storage read
     // error during a checkpoint could overwrite unrelated sessions.
     const { sessions } = readSessions(expectedEpoch);
-    const boundSession = {
-      ...session,
+    const { delivery: rawDelivery, ...sessionWithoutDelivery } = session;
+    const delivery = parseDelivery(rawDelivery);
+    const boundSession: DAppSession = {
+      ...sessionWithoutDelivery,
       dappInfo: normalizedDAppInfo,
       walletEpoch: expectedEpoch,
+      ...(delivery ? { delivery } : {}),
     };
     const index = sessions.findIndex((s) => s.id === session.id);
     if (index >= 0) {
