@@ -1,0 +1,240 @@
+/**
+ * @jest-environment jsdom
+ *
+ * The wallet's join request and acknowledgement handling for relay redelivery.
+ */
+import { beforeEach, afterEach, describe, expect, it, jest } from "@jest/globals";
+
+type Handler = (...args: unknown[]) => void;
+const listeners = new Map<string, Handler>();
+type Emit = [string, unknown, ((response: unknown) => void)?];
+const emits: Emit[] = [];
+const onceListeners = new Map<string, Set<Handler>>();
+const clients: SocketClient[] = [];
+const mockSocket = {
+  connected: false,
+  active: true,
+  on(event: string, handler: Handler) {
+    listeners.set(event, handler);
+    return this;
+  },
+  once(event: string, handler: Handler) {
+    const set = onceListeners.get(event) ?? new Set<Handler>();
+    set.add(handler);
+    onceListeners.set(event, set);
+    return this;
+  },
+  off(event: string, handler: Handler) {
+    onceListeners.get(event)?.delete(handler);
+    return this;
+  },
+  removeAllListeners: jest.fn(),
+  disconnect: jest.fn(),
+  connect: jest.fn(),
+  emit: (event: string, payload: unknown, ack?: (response: unknown) => void) => {
+    emits.push([event, payload, ack]);
+  },
+  io: { engine: { transport: { name: "websocket" } } },
+};
+
+jest.mock("@/utils/nativeApp", () => ({
+  logToNative: () => undefined,
+  isInNativeApp: () => false,
+}));
+jest.mock("socket.io-client", () => ({ io: () => mockSocket }));
+
+import { SocketClient } from "@/services/dappConnect/SocketClient";
+
+const EPOCH = "c".repeat(32);
+const frameOf = (n: number) => ({
+  id: "channel-1",
+  clientType: "dapp",
+  message: `ct-${n}`,
+  deliveryEpoch: EPOCH,
+  deliveryNumber: n,
+});
+
+function makeHandlers(order: string[]) {
+  return {
+    onMessage: jest.fn((data: unknown) => {
+      order.push(`message:${(data as { message: string }).message}`);
+    }),
+    onConnected: jest.fn(),
+    onDisconnected: jest.fn(),
+    onReconnected: jest.fn(),
+    onReconnectAbandoned: jest.fn(),
+    onRejoinAbandoned: jest.fn(),
+    onParticipantsChanged: jest.fn(),
+    onTerminated: jest.fn(),
+    getDeliveryState: jest.fn(() => ({ epoch: null as string | null, last: 0 })),
+    onDeliveryAck: jest.fn((ack: unknown) => {
+      order.push(`state:${ack === null ? "legacy" : "ack"}`);
+    }),
+  };
+}
+
+function fireConnect(): void {
+  listeners.get("connect")?.();
+  const waiting = [...(onceListeners.get("connect") ?? [])];
+  onceListeners.get("connect")?.clear();
+  for (const handler of waiting) handler();
+}
+
+function lastJoin(): Emit {
+  for (let i = emits.length - 1; i >= 0; i -= 1) {
+    const entry = emits[i];
+    if (entry && entry[0] === "join_channel") return entry;
+  }
+  throw new Error("no join emitted");
+}
+
+async function settle(turns = 12): Promise<void> {
+  for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
+}
+
+const base = {
+  success: true,
+  bufferedMessages: [],
+  channelPublicKey: null,
+  terminated: false,
+};
+
+async function startJoin(handlers: ReturnType<typeof makeHandlers>) {
+  const client = new SocketClient("https://relay.example", handlers);
+  clients.push(client);
+  const connecting = client.connect();
+  await settle();
+  mockSocket.connected = true;
+  fireConnect();
+  await connecting;
+  const joining = client.joinChannel("channel-1");
+  await settle();
+  return { client, joining };
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  listeners.clear();
+  onceListeners.clear();
+  emits.length = 0;
+  mockSocket.connected = false;
+});
+
+afterEach(() => {
+  for (const client of clients) client.disconnect();
+  clients.length = 0;
+});
+
+describe("wallet relay redelivery: socket", () => {
+  // Fails without the code: the join carries no redelivery field.
+  it("sends the state in the join, and again in a rejoin", async () => {
+    const order: string[] = [];
+    const handlers = makeHandlers(order);
+    handlers.getDeliveryState.mockReturnValue({ epoch: EPOCH, last: 4 });
+    const { client, joining } = await startJoin(handlers);
+    expect(lastJoin()[1]).toEqual({
+      channelId: "channel-1",
+      clientType: "wallet",
+      redelivery: { v: 1, epoch: EPOCH, last: 4 },
+    });
+    lastJoin()[2]?.({ ...base, redelivery: { v: 1, epoch: EPOCH, through: 4 } });
+    await joining;
+    emits.length = 0;
+
+    handlers.getDeliveryState.mockReturnValue({ epoch: EPOCH, last: 6 });
+    mockSocket.connected = false;
+    listeners.get("disconnect")?.("transport close");
+    mockSocket.connected = true;
+    fireConnect();
+    await settle();
+    expect(lastJoin()[1]).toMatchObject({
+      redelivery: { v: 1, epoch: EPOCH, last: 6 },
+    });
+    expect(client.isJoined()).toBe(false);
+  });
+
+  // Fails without the code: a client with no state would send a bare field.
+  it("sends no redelivery field when the owner keeps no state", async () => {
+    const handlers = makeHandlers([]);
+    const client = new SocketClient("https://relay.example", {
+      ...handlers,
+      getDeliveryState: undefined,
+    });
+    clients.push(client);
+    const connecting = client.connect();
+    await settle();
+    mockSocket.connected = true;
+    fireConnect();
+    await connecting;
+    void client.joinChannel("channel-1").catch(() => undefined);
+    await settle();
+    expect(lastJoin()[1]).toEqual({ channelId: "channel-1", clientType: "wallet" });
+  });
+
+  // Fails without the code: the state update and the list wait for a promise
+  // continuation, so a message event right behind the ack can overtake them.
+  it("updates the state and queues the list inside the acknowledgement (C3)", async () => {
+    const order: string[] = [];
+    const handlers = makeHandlers(order);
+    const { joining } = await startJoin(handlers);
+    lastJoin()[2]?.({
+      ...base,
+      bufferedMessages: [frameOf(1), frameOf(2)],
+      redelivery: { v: 1, epoch: EPOCH, through: 0 },
+    });
+    // No await between the acknowledgement and this check.
+    expect(order).toEqual(["state:ack", "message:ct-1", "message:ct-2"]);
+    const result = await joining;
+    expect(result.redelivery).toEqual({ epoch: EPOCH, through: 0 });
+    // The service must not queue the list a second time.
+    expect(order).toHaveLength(3);
+  });
+
+  // Fails without the code: a malformed field is ignored and the join succeeds.
+  it.each([
+    [{ v: 2, epoch: EPOCH, through: 0 }],
+    [{ v: 1, epoch: "bad epoch", through: 0 }],
+    [{ v: 1, epoch: EPOCH, through: -1 }],
+    [{ v: 1, epoch: EPOCH, through: 1.5 }],
+    [{ v: 1, epoch: EPOCH }],
+    [null],
+    ["x"],
+  ])("fails the join on a malformed redelivery: %j", async (redelivery) => {
+    const order: string[] = [];
+    const { joining } = await startJoin(makeHandlers(order));
+    lastJoin()[2]?.({ ...base, redelivery });
+    await expect(joining).rejects.toThrow(/malformed redelivery/);
+    expect(order).toEqual([]);
+  });
+
+  // Fails without the code: legacy is not reported, so the service keeps state.
+  it("reports an acknowledgement without redelivery as legacy and sends no confirmation (C2)", async () => {
+    const order: string[] = [];
+    const handlers = makeHandlers(order);
+    const { client, joining } = await startJoin(handlers);
+    lastJoin()[2]?.({ ...base, bufferedMessages: [frameOf(1)] });
+    const result = await joining;
+    expect(result.redelivery).toBeNull();
+    expect(order).toEqual(["state:legacy"]);
+    emits.length = 0;
+    expect(client.confirmDelivery(EPOCH, 1)).toBe(false);
+    expect(emits).toEqual([]);
+  });
+
+  // Fails without the code: there is no delivery_ack event at all.
+  it("emits delivery_ack only after an acknowledgement with redelivery, and not after a disconnect", async () => {
+    const { client, joining } = await startJoin(makeHandlers([]));
+    lastJoin()[2]?.({ ...base, redelivery: { v: 1, epoch: EPOCH, through: 0 } });
+    await joining;
+    emits.length = 0;
+    expect(client.confirmDelivery(EPOCH, 3)).toBe(true);
+    expect(emits).toEqual([
+      ["delivery_ack", { channelId: "channel-1", epoch: EPOCH, through: 3 }, undefined],
+    ]);
+    mockSocket.connected = false;
+    listeners.get("disconnect")?.("transport close");
+    emits.length = 0;
+    expect(client.confirmDelivery(EPOCH, 4)).toBe(false);
+    expect(emits).toEqual([]);
+  });
+});
