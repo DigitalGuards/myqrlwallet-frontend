@@ -1190,6 +1190,93 @@ describe("relay redelivery: frames bound to their connection", () => {
   });
 });
 
+describe("relay redelivery: unusable bodies consume their number", () => {
+  const unusable = (
+    pairing: Pairing,
+    number: number | undefined,
+  ): RelayMessage => ({
+    id: pairing.session.id,
+    clientType: "dapp",
+    // An array body: the relay accepts and numbers it, the wallet can never open it.
+    message: [1, 2, 3],
+    ...(number === undefined
+      ? {}
+      : { deliveryEpoch: EPOCH_A, deliveryNumber: number }),
+  });
+
+  // Fails without the code: the list fails validation, so the join fails and the
+  // good frame behind the bad one is never delivered.
+  it("joins with a list [unusable N, good N+1], confirms N and opens N+1", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const good = await frame(pairing, { epoch: EPOCH_A, number: 2 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [unusable(pairing, 1), good],
+    });
+    await settle();
+    expect(service["connections"].has(pairing.session.id)).toBe(true);
+    expect(socket.confirms.map((c) => c.through)).toEqual([1, 2]);
+    expect(storedRecvSeq(pairing.session.id)).toBe(2);
+    expect(service["decryptFailures"].get(pairing.session.id)).toBeUndefined();
+  });
+
+  // Fails without the code: a live numbered unusable body is dropped before the
+  // queue, never confirmed, and listed again at every join.
+  it("consumes and confirms a live numbered unusable body; the next claim covers it", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const writes = storage.writes.length;
+    socket.handlers.onMessage(unusable(pairing, 1));
+    await settle();
+    expect(socket.confirms.map((c) => c.through)).toEqual([1]);
+    expect(storage.writes.length).toBe(writes);
+    expect(service["decryptFailures"].get(pairing.session.id)).toBeUndefined();
+    await socket.joinChannel();
+    expect(socket.joinStates[socket.joinStates.length - 1]).toEqual({
+      epoch: EPOCH_A,
+      last: 1,
+    });
+  });
+
+  // Fails without the code: a stamp of another epoch moves the state.
+  it("drops a consume-only item stamped with another epoch", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    socket.handlers.onMessage({
+      ...unusable(pairing, 4),
+      deliveryEpoch: EPOCH_B,
+    });
+    await settle();
+    expect(socket.confirms).toEqual([]);
+  });
+
+  // Pins dev: an unnumbered unusable body live is dropped, in a list the join fails.
+  it("handles an unnumbered unusable body as on dev: dropped live, join fails in a list", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    socket.handlers.onMessage(unusable(pairing, undefined));
+    await settle();
+    expect(socket.confirms).toEqual([]);
+    expect(service["connections"].get(pairing.session.id)?.delivery.last).toBe(0);
+
+    const other = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const failed = await reconnect(other, {
+      redelivery: ACK_A(0),
+      list: [unusable(other, undefined)],
+    });
+    expect(failed.service["connections"].has(other.session.id)).toBe(false);
+  });
+});
+
 describe("stored delivery state (C9)", () => {
   const readBack = (id: string) => SessionStore.get(id)?.delivery;
 

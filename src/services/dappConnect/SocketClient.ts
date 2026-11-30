@@ -90,7 +90,13 @@ function isRelayMessage(value: unknown): value is RelayMessage {
     (value['clientType'] === 'dapp' || value['clientType'] === 'wallet') &&
     ((typeof message === 'string' &&
       message.length <= MAX_RELAY_MESSAGE_STRING_LENGTH) ||
-      isRecord(message))
+      isRecord(message) ||
+      // A numbered entry with an unusable body (a number, a boolean, an array)
+      // still carries a number the receiver has to consume, or the relay lists
+      // it at every join and no join can succeed.
+      (typeof message !== 'string' &&
+        isDeliveryEpoch(value['deliveryEpoch']) &&
+        isDeliveryCount(value['deliveryNumber'], 1)))
   );
 }
 

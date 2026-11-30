@@ -177,6 +177,31 @@ function requestedAccount(method: string, params: unknown[] | undefined): string
   return null;
 }
 
+function isUsableBody(message: unknown): boolean {
+  return (
+    (typeof message === "string" && message.length <= MAX_CIPHERTEXT_LENGTH) ||
+    isRecord(message)
+  );
+}
+
+/**
+ * Correct identity and a well-formed delivery stamp, but a body the wallet can
+ * never open. Its number is consumed without an open, so it stops being listed.
+ */
+function isConsumeOnlyFrame(
+  value: unknown,
+  channelId: string,
+): value is RelayMessage {
+  return (
+    isRecord(value) &&
+    value["id"] === channelId &&
+    value["clientType"] === "dapp" &&
+    isDeliveryEpoch(value["deliveryEpoch"]) &&
+    isDeliveryCount(value["deliveryNumber"], 1) &&
+    !isUsableBody(value["message"])
+  );
+}
+
 function validateBufferedMessages(
   value: unknown,
   channelId: string,
@@ -186,7 +211,10 @@ function validateBufferedMessages(
   }
   const messages: RelayMessage[] = [];
   for (const item of value) {
-    if (!isExpectedDappFrame(item, channelId)) {
+    if (
+      !isExpectedDappFrame(item, channelId) &&
+      !isConsumeOnlyFrame(item, channelId)
+    ) {
       throw new Error("Relay returned a malformed buffered message");
     }
     messages.push(item);
@@ -1134,7 +1162,12 @@ export class DAppConnectService {
     data: unknown,
     fromList = false,
   ): void {
-    if (!isExpectedDappFrame(data, channelId)) return;
+    if (
+      !isExpectedDappFrame(data, channelId) &&
+      !isConsumeOnlyFrame(data, channelId)
+    ) {
+      return;
+    }
     const conn = this.connections.get(channelId);
     if (!conn || !conn.cryptoUsable || !this.isEpochCurrent(conn.walletEpoch))
       return;
@@ -1197,6 +1230,20 @@ export class DAppConnectService {
       dlog(`discarding repeated delivery ${tracked.number} on ${channelId}`);
       // The relay listed it again because it never saw our confirmation.
       this.confirmDelivery(channelId, conn);
+      return;
+    }
+
+    if (!isUsableBody(data.message)) {
+      // Consume-only: marked, confirmed, never opened and never counted as a
+      // failure. A stamp of another epoch was not tracked and is dropped.
+      if (tracked !== null) {
+        logger.warn(
+          `[DAppConnect] consuming delivery ${tracked.number} on ${channelId}: unusable message body`,
+        );
+        this.markDelivered(conn, tracked);
+        this.markDurable(conn, tracked);
+        this.confirmDelivery(channelId, conn);
+      }
       return;
     }
 
