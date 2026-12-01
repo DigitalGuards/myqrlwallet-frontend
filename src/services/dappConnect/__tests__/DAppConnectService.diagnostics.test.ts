@@ -15,9 +15,13 @@ import type { RelayMessage } from "../types";
 
 const mockAccount = `Q${"1".repeat(128)}`;
 const mockDiag = jest.fn();
-const mockBehaviour = {
+const mockBehaviour: {
+  closeResult: boolean;
+  leaveGate: Promise<void> | null;
+  hangSends: boolean;
+} = {
   closeResult: true,
-  leaveGate: null as Promise<void> | null,
+  leaveGate: null,
   hangSends: false,
 };
 
