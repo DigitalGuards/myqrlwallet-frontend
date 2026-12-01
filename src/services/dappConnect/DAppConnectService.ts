@@ -152,6 +152,27 @@ function isExpectedDappFrame(
   );
 }
 
+const ACCOUNT_STATE_WAIT_MS = 20_000;
+
+/**
+ * Wait, at most ACCOUNT_STATE_WAIT_MS, for the store's first account
+ * validation since the page loaded. Returns at once when it has completed
+ * already, which is every call after the first establishment.
+ */
+async function awaitFirstAccountState(): Promise<void> {
+  const qrlStore = store.qrlStore;
+  if (qrlStore.accountStateEstablished !== false) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const bound = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ACCOUNT_STATE_WAIT_MS);
+  });
+  try {
+    await Promise.race([qrlStore.whenAccountStateEstablished(), bound]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function requestIdKey(id: string | number): string {
   return `${typeof id}:${String(id)}`;
 }
@@ -1578,6 +1599,13 @@ export class DAppConnectService {
           }
 
           if (ACCOUNT_BOUND_METHODS.has(method)) {
+            // Right after a page load the active account is empty until the
+            // store's first validation has run. Wait for that, then apply the
+            // same check below; the queue of this channel waits with it.
+            if (activeWalletAccount() === null) {
+              await awaitFirstAccountState();
+              if (!this.isCurrentConnection(channelId, conn)) return;
+            }
             const liveAccount = activeWalletAccount();
             const account = requestedAccount(method, params);
             if (

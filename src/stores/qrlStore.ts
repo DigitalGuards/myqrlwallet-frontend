@@ -218,6 +218,15 @@ class QrlStore {
   _receiptPollerIntervalId: ReturnType<typeof setInterval> | null = null;
   _balanceRequestId = 0;
   _initializationRequestId = 0;
+  /**
+   * False until the first `validateActiveAccount()` since construction has
+   * finished, or `initializeBlockchain()` has failed before reaching it. Until
+   * then an empty `activeAccount` means "not known yet". Settles once; later
+   * network switches do not reopen it.
+   */
+  accountStateEstablished = false;
+  _accountStateReady: Promise<void>;
+  _resolveAccountState: () => void = () => undefined;
   _sendAttemptId = 0;
   _extensionProviderVersion = 0;
   _extensionRecovery: { address: string; version: number; promise: Promise<ExtensionProvider> } | null = null;
@@ -323,6 +332,9 @@ class QrlStore {
   }
 
   constructor() {
+    this._accountStateReady = new Promise<void>((resolve) => {
+      this._resolveAccountState = resolve;
+    });
     makeAutoObservable(this, {
       qrlInstance: observable.struct,
       qrlConnection: observable.struct,
@@ -340,6 +352,8 @@ class QrlStore {
       _receiptPollerIntervalId: false,
       _balanceRequestId: false,
       _initializationRequestId: false,
+      _accountStateReady: false,
+      _resolveAccountState: false,
       _sendAttemptId: false,
       _extensionProviderVersion: false,
       _extensionRecovery: false,
@@ -379,6 +393,19 @@ class QrlStore {
     setTimeout(() => {
       void this.initializeBlockchain();
     }, 0);
+  }
+
+  /** Resolves when the account state has been established for the first time. */
+  whenAccountStateEstablished(): Promise<void> {
+    return this._accountStateReady;
+  }
+
+  private markAccountStateEstablished(): void {
+    if (this.accountStateEstablished) return;
+    runInAction(() => {
+      this.accountStateEstablished = true;
+    });
+    this._resolveAccountState();
   }
 
   async fetchQrlPrice() {
@@ -620,6 +647,9 @@ class QrlStore {
       }
       logger.error('Failed to initialize blockchain:', error);
       log("Error initializing blockchain: " + String(error));
+      // Initialization ended before the account state could be read: the state
+      // counts as established without an account.
+      this.markAccountStateEstablished();
     }
   }
 
@@ -1011,6 +1041,8 @@ class QrlStore {
     } catch (error) {
       logger.error('Failed to validate active account:', error);
       log("Error validating active account: " + String(error));
+    } finally {
+      this.markAccountStateEstablished();
     }
   }
 
