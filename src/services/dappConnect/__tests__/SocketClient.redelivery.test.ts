@@ -365,3 +365,35 @@ describe("wallet relay redelivery: unusable bodies in a join list", () => {
     await expect(joining).rejects.toThrow(/malformed buffered message/);
   });
 });
+
+describe("wallet relay redelivery: consume-only entries in a list", () => {
+  const entry = (message: unknown, n = 1) => ({
+    id: "channel-1",
+    clientType: "dapp",
+    ...(message === undefined ? {} : { message }),
+    deliveryEpoch: EPOCH,
+    deliveryNumber: n,
+  });
+
+  // Fails without the code: the two validators disagree about an oversized string.
+  it("accepts a numbered oversized string entry", async () => {
+    const { joining } = await startJoin(makeHandlers([]));
+    lastJoin()[2]?.({
+      ...base,
+      bufferedMessages: [entry("x".repeat(256 * 1024 + 1))],
+      redelivery: { v: 1, epoch: EPOCH, through: 0 },
+    });
+    await expect(joining).resolves.toMatchObject({ redelivery: { epoch: EPOCH } });
+  });
+
+  // Pins dev: a numbered entry with no body fails the join.
+  it.each([[undefined], [null]])("rejects a numbered entry whose message is %s", async (body) => {
+    const { joining } = await startJoin(makeHandlers([]));
+    lastJoin()[2]?.({
+      ...base,
+      bufferedMessages: [{ ...entry(undefined), message: body }],
+      redelivery: { v: 1, epoch: EPOCH, through: 0 },
+    });
+    await expect(joining).rejects.toThrow(/malformed buffered message/);
+  });
+});
