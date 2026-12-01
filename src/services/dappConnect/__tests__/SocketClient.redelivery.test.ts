@@ -329,3 +329,71 @@ describe("wallet relay redelivery: numbered frames before a join answer", () => 
     expect(order).toEqual([]);
   });
 });
+
+describe("wallet relay redelivery: unusable bodies in a join list", () => {
+  const bodyFrame = (message: unknown, n?: number) => ({
+    id: "channel-1",
+    clientType: "dapp",
+    message,
+    ...(n === undefined ? {} : { deliveryEpoch: EPOCH, deliveryNumber: n }),
+  });
+
+  // Fails without the code: one numbered number body fails every join.
+  it.each([[5], [true], [[1, 2]]])(
+    "accepts a numbered entry with an unusable body: %j",
+    async (body) => {
+      const order: string[] = [];
+      const { joining } = await startJoin(makeHandlers(order));
+      lastJoin()[2]?.({
+        ...base,
+        bufferedMessages: [bodyFrame(body, 1), frameOf(2)],
+        redelivery: { v: 1, epoch: EPOCH, through: 0 },
+      });
+      await expect(joining).resolves.toMatchObject({ redelivery: { epoch: EPOCH } });
+      expect(order).toEqual(["state:ack", "message:" + String(body), "message:ct-2"]);
+    },
+  );
+
+  // Pins dev: an unnumbered unusable body still fails the join.
+  it("fails the join for an unnumbered unusable body", async () => {
+    const { joining } = await startJoin(makeHandlers([]));
+    lastJoin()[2]?.({
+      ...base,
+      bufferedMessages: [bodyFrame(5)],
+      redelivery: { v: 1, epoch: EPOCH, through: 0 },
+    });
+    await expect(joining).rejects.toThrow(/malformed buffered message/);
+  });
+});
+
+describe("wallet relay redelivery: consume-only entries in a list", () => {
+  const entry = (message: unknown, n = 1) => ({
+    id: "channel-1",
+    clientType: "dapp",
+    ...(message === undefined ? {} : { message }),
+    deliveryEpoch: EPOCH,
+    deliveryNumber: n,
+  });
+
+  // Fails without the code: the two validators disagree about an oversized string.
+  it("accepts a numbered oversized string entry", async () => {
+    const { joining } = await startJoin(makeHandlers([]));
+    lastJoin()[2]?.({
+      ...base,
+      bufferedMessages: [entry("x".repeat(256 * 1024 + 1))],
+      redelivery: { v: 1, epoch: EPOCH, through: 0 },
+    });
+    await expect(joining).resolves.toMatchObject({ redelivery: { epoch: EPOCH } });
+  });
+
+  // Pins dev: a numbered entry with no body fails the join.
+  it.each([[undefined], [null]])("rejects a numbered entry whose message is %s", async (body) => {
+    const { joining } = await startJoin(makeHandlers([]));
+    lastJoin()[2]?.({
+      ...base,
+      bufferedMessages: [{ ...entry(undefined), message: body }],
+      redelivery: { v: 1, epoch: EPOCH, through: 0 },
+    });
+    await expect(joining).rejects.toThrow(/malformed buffered message/);
+  });
+});

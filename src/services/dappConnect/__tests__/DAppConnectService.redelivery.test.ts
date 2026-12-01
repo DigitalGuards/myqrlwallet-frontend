@@ -43,6 +43,7 @@ interface MockSocket {
   confirms: Confirm[];
   connected: boolean;
   redeliveryActive: boolean;
+  reconnectable: boolean;
   /** When true the double refuses confirmations like the real client does. */
   gate: boolean;
   sent: RelayMessage[];
@@ -86,8 +87,9 @@ jest.mock("../SocketClient", () => {
       isJoined(): boolean {
         return this.connected;
       }
+      reconnectable = true;
       willReconnect(): boolean {
-        return true;
+        return this.reconnectable;
       }
       connect(): Promise<void> {
         return Promise.resolve();
@@ -1037,6 +1039,428 @@ describe("relay redelivery: review fixes", () => {
     expect(service["decryptFailures"].get(pairing.session.id)).toBe(1);
     socket.handlers.onRejoinAbandoned?.();
     expect(service["decryptFailures"].has(pairing.session.id)).toBe(false);
+  });
+});
+
+describe("relay redelivery: frames bound to their connection", () => {
+  /** Hold the old connection's queue until the returned function is called. */
+  function holdQueue(conn: { messageQueue: Promise<void> }): () => void {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    conn.messageQueue = conn.messageQueue.then(() => gate);
+    return release;
+  }
+
+  async function paired(stamped: boolean) {
+    const pairing = await makePairing(
+      stamped ? { epoch: EPOCH_A, last: 0 } : undefined,
+    );
+    const answer = stamped ? ACK_A(0) : null;
+    const started = await reconnect(pairing, { redelivery: answer, list: [] });
+    const id = pairing.session.id;
+    const stamp = (n: number) => (stamped ? { epoch: EPOCH_A, number: n } : undefined);
+    started.socket.handlers.onMessage(await frame(pairing, stamp(1)));
+    await settle();
+    expect(storedRecvSeq(id)).toBe(2);
+    const dispatched: number[] = [];
+    const dispatch = started.service["handleDecryptedMessage"].bind(started.service);
+    started.service["handleDecryptedMessage"] = (channel, message) => {
+      dispatched.push(dispatched.length + 1);
+      return dispatch(channel, message);
+    };
+    return { pairing, id, stamp, dispatched, answer, ...started };
+  }
+
+  /** Drop the live connection the way resumeLiveConnection does. */
+  function dropOnReconnect(
+    service: DAppConnectService,
+    id: string,
+    afterDrop: () => Promise<void> | void,
+  ): void {
+    service["resumeLiveConnection"] = async (conn) => {
+      conn.socketClient.disconnect();
+      service["connections"].delete(id);
+      await afterDrop();
+      return false;
+    };
+  }
+
+  // Fails without the code: queued frame 3 runs on the rebuilt connection before
+  // its join, fails the open, marks last 3, and the next claim releases 2 and 3.
+  it("drops queued numbered frames of a replaced connection and opens the listed ones in order (A, case 2)", async () => {
+    const t = await paired(true);
+    const old = t.service["connections"].get(t.id);
+    if (!old) throw new Error("expected a connection");
+    const second = await frame(t.pairing, t.stamp(2));
+    const third = await frame(t.pairing, t.stamp(3));
+    const release1 = holdQueue(old);
+    t.socket.handlers.onMessage(second);
+    const release2 = holdQueue(old);
+    t.socket.handlers.onMessage(third);
+    dropOnReconnect(t.service, t.id, async () => {
+      // Frame 2 runs in the gap, with no connection registered.
+      release1();
+      await settle(3);
+    });
+    mockRelayAnswer = { redelivery: ACK_A(1), list: [] };
+    await t.service.reconnectAll();
+    await settle();
+    const rebuiltSocket = mockSockets[mockSockets.length - 1];
+    if (!rebuiltSocket) throw new Error("expected a rebuilt socket");
+    const confirmsBefore = rebuiltSocket.confirms.length;
+    // Frame 3 runs now, after the rebuilt connection is registered.
+    release2();
+    await settle();
+    expect(storedRecvSeq(t.id)).toBe(2);
+    expect(t.service["decryptFailures"].get(t.id)).toBeUndefined();
+    expect(t.service["connections"].get(t.id)?.delivery.last).toBe(1);
+    expect(rebuiltSocket.confirms.length).toBe(confirmsBefore);
+    // The next join lists both; they open in order and are dispatched once.
+    mockRelayAnswer = { redelivery: ACK_A(1), list: [second, third] };
+    await rebuiltSocket.joinChannel();
+    await settle();
+    expect(rebuiltSocket.joinStates[rebuiltSocket.joinStates.length - 1]).toEqual({
+      epoch: EPOCH_A,
+      last: 1,
+    });
+    expect(storedRecvSeq(t.id)).toBe(4);
+    expect(t.service["decryptFailures"].get(t.id)).toBeUndefined();
+    expect(t.dispatched).toHaveLength(2);
+  });
+
+  // Fails without the code: the queued copy and the listed copy both pass the
+  // filter, and the second open fails and counts a failure.
+  it("opens once when a queued copy and a listed copy meet (A, case 1)", async () => {
+    const t = await paired(true);
+    const old = t.service["connections"].get(t.id);
+    if (!old) throw new Error("expected a connection");
+    const second = await frame(t.pairing, t.stamp(2));
+    const release = holdQueue(old);
+    t.socket.handlers.onMessage(second);
+    dropOnReconnect(t.service, t.id, () => undefined);
+    mockRelayAnswer = { redelivery: ACK_A(1), list: [second] };
+    // Both start in the same turn: the listed copy as the join answer is
+    // applied, the queued copy as the old queue is released.
+    mockAfterJoin = () => {
+      release();
+    };
+    await t.service.reconnectAll();
+    await settle();
+    expect(storedRecvSeq(t.id)).toBe(3);
+    expect(t.service["decryptFailures"].get(t.id)).toBeUndefined();
+    expect(t.dispatched).toHaveLength(1);
+  });
+
+  // Fails without the code (or with the old drop): a frame queued on the replaced
+  // connection is lost although the relay will not list it again.
+  it.each([
+    ["the relay restarted (new epoch)", { redelivery: { epoch: EPOCH_B, through: 0 }, list: [] }],
+    ["the entry expired at the relay (same epoch, empty list)", { redelivery: ACK_A(1), list: [] }],
+    ["the answer has no redelivery", { redelivery: null, list: [] }],
+  ])("opens a queued frame of a replaced connection when %s", async (_label, answer) => {
+    const t = await paired(true);
+    const old = t.service["connections"].get(t.id);
+    if (!old) throw new Error("expected a connection");
+    const second = await frame(t.pairing, t.stamp(2));
+    const release = holdQueue(old);
+    t.socket.handlers.onMessage(second);
+    dropOnReconnect(t.service, t.id, () => undefined);
+    mockRelayAnswer = answer;
+    await t.service.reconnectAll();
+    await settle();
+    release();
+    await settle();
+    expect(storedRecvSeq(t.id)).toBe(3);
+    expect(t.dispatched).toHaveLength(1);
+    expect(t.service["decryptFailures"].get(t.id)).toBeUndefined();
+  });
+
+  // Fails without the code: the other handler opens a repeat of the same frame.
+  it("opens once when the listed copy arrives behind the queued copy (A, other order)", async () => {
+    const t = await paired(true);
+    const old = t.service["connections"].get(t.id);
+    if (!old) throw new Error("expected a connection");
+    const second = await frame(t.pairing, t.stamp(2));
+    const release = holdQueue(old);
+    t.socket.handlers.onMessage(second);
+    dropOnReconnect(t.service, t.id, () => undefined);
+    mockRelayAnswer = { redelivery: ACK_A(1), list: [] };
+    mockAfterJoin = (handlers) => {
+      release();
+      handlers.onMessage(second, true);
+    };
+    await t.service.reconnectAll();
+    await settle();
+    expect(storedRecvSeq(t.id)).toBe(3);
+    expect(t.service["decryptFailures"].get(t.id)).toBeUndefined();
+    expect(t.dispatched).toHaveLength(1);
+  });
+
+  // Fails without the code: both handlers passed the filter before either marked,
+  // and the second open fails and counts a failure.
+  it("never opens a frame twice when two handlers pass the filter together (c)", async () => {
+    const t = await paired(true);
+    const second = await frame(t.pairing, t.stamp(2));
+    await Promise.all([
+      t.service["handleRelayMessage"](t.id, second),
+      t.service["handleRelayMessage"](t.id, second),
+    ]);
+    expect(storedRecvSeq(t.id)).toBe(3);
+    expect(t.service["decryptFailures"].get(t.id)).toBeUndefined();
+    expect(t.dispatched).toHaveLength(1);
+  });
+
+  // Fails without the code: a foreign handshake frame or consume-only item
+  // moves the state of the connection that did not receive it.
+  it("changes nothing for a foreign consume-only item and a foreign handshake frame", async () => {
+    const t = await paired(true);
+    const old = t.service["connections"].get(t.id);
+    if (!old) throw new Error("expected a connection");
+    const release = holdQueue(old);
+    t.socket.handlers.onMessage({
+      id: t.id,
+      clientType: "dapp",
+      message: [1],
+      deliveryEpoch: EPOCH_A,
+      deliveryNumber: 2,
+    });
+    t.socket.handlers.onMessage({
+      id: t.id,
+      clientType: "dapp",
+      message: { type: "key_handshake_SYNACK" },
+      deliveryEpoch: EPOCH_A,
+      deliveryNumber: 3,
+    });
+    dropOnReconnect(t.service, t.id, () => undefined);
+    mockRelayAnswer = { redelivery: ACK_A(1), list: [] };
+    await t.service.reconnectAll();
+    await settle();
+    const rebuiltSocket = mockSockets[mockSockets.length - 1];
+    release();
+    await settle();
+    expect(t.service["connections"].get(t.id)?.delivery).toMatchObject({
+      last: 1,
+      durable: 1,
+    });
+    expect(rebuiltSocket?.confirms).toEqual([]);
+  });
+
+  // Fails without the code: the stale count of 1 plus the listed copy ends the
+  // session. Uses the real resumeLiveConnection.
+  it("clears the failure count when resumeLiveConnection drops a connection for a rebuild", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket, disconnected } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const id = pairing.session.id;
+    const bad = garbage(pairing, { epoch: EPOCH_A, number: 1 });
+    socket.handlers.onMessage(bad);
+    await settle();
+    expect(service["decryptFailures"].get(id)).toBe(1);
+    socket.connected = false;
+    socket.reconnectable = false;
+    mockRelayAnswer = { redelivery: ACK_A(0), list: [bad] };
+    await service.reconnectAll();
+    await settle();
+    expect(disconnected).toEqual([]);
+    expect(service["connections"].has(id)).toBe(true);
+    expect(service["decryptFailures"].get(id)).toBe(1);
+  });
+
+  // Pins dev: an unnumbered frame is looked up by channel id when it runs, so a
+  // frame queued behind a slow handler is opened by the rebuilt connection.
+  it("an unnumbered queued frame is handled by the rebuilt connection, as on dev (A, legacy)", async () => {
+    const t = await paired(false);
+    const old = t.service["connections"].get(t.id);
+    if (!old) throw new Error("expected a connection");
+    const second = await frame(t.pairing, undefined);
+    const release = holdQueue(old);
+    t.socket.handlers.onMessage(second);
+    dropOnReconnect(t.service, t.id, () => undefined);
+    mockRelayAnswer = { redelivery: null, list: [] };
+    await t.service.reconnectAll();
+    await settle();
+    release();
+    await settle();
+    expect(storedRecvSeq(t.id)).toBe(3);
+    expect(t.dispatched).toHaveLength(1);
+  });
+
+  // Pins dev: an unnumbered frame that runs in the gap is skipped.
+  it("an unnumbered queued frame that runs in the gap is skipped, as on dev (A, legacy)", async () => {
+    const t = await paired(false);
+    const old = t.service["connections"].get(t.id);
+    if (!old) throw new Error("expected a connection");
+    const second = await frame(t.pairing, undefined);
+    const release = holdQueue(old);
+    t.socket.handlers.onMessage(second);
+    dropOnReconnect(t.service, t.id, async () => {
+      release();
+      await settle(3);
+    });
+    mockRelayAnswer = { redelivery: null, list: [] };
+    await t.service.reconnectAll();
+    await settle();
+    expect(storedRecvSeq(t.id)).toBe(2);
+    expect(t.dispatched).toHaveLength(0);
+  });
+});
+
+describe("relay redelivery: unusable bodies consume their number", () => {
+  const unusable = (
+    pairing: Pairing,
+    number: number | undefined,
+  ): RelayMessage => ({
+    id: pairing.session.id,
+    clientType: "dapp",
+    // An array body: the relay accepts and numbers it, the wallet can never open it.
+    message: [1, 2, 3],
+    ...(number === undefined
+      ? {}
+      : { deliveryEpoch: EPOCH_A, deliveryNumber: number }),
+  });
+
+  // Fails without the code: the list fails validation, so the join fails and the
+  // good frame behind the bad one is never delivered.
+  it("joins with a list [unusable N, good N+1], confirms N and opens N+1", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const good = await frame(pairing, { epoch: EPOCH_A, number: 2 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [unusable(pairing, 1), good],
+    });
+    await settle();
+    expect(service["connections"].has(pairing.session.id)).toBe(true);
+    expect(socket.confirms.map((c) => c.through)).toEqual([1, 2]);
+    expect(storedRecvSeq(pairing.session.id)).toBe(2);
+    expect(service["decryptFailures"].get(pairing.session.id)).toBeUndefined();
+  });
+
+  // Fails without the code: a live numbered unusable body is dropped before the
+  // queue, never confirmed, and listed again at every join.
+  it("consumes and confirms a live numbered unusable body; the next claim covers it", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const writes = storage.writes.length;
+    socket.handlers.onMessage(unusable(pairing, 1));
+    await settle();
+    expect(socket.confirms.map((c) => c.through)).toEqual([1]);
+    expect(storage.writes.length).toBe(writes);
+    expect(service["decryptFailures"].get(pairing.session.id)).toBeUndefined();
+    await socket.joinChannel();
+    expect(socket.joinStates[socket.joinStates.length - 1]).toEqual({
+      epoch: EPOCH_A,
+      last: 1,
+    });
+  });
+
+  // Reaches the handler and changes nothing: a stamp of another epoch is not
+  // tracked, so no mark, no wire value, no confirmation.
+  it("leaves the state alone for a consume-only item stamped with another epoch", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const reached: Array<number | undefined> = [];
+    const original = service["handleRelayMessage"].bind(service);
+    service["handleRelayMessage"] = (id, data, origin) => {
+      reached.push(data.deliveryNumber);
+      return original(id, data, origin);
+    };
+    socket.handlers.onMessage({
+      ...unusable(pairing, 4),
+      deliveryEpoch: EPOCH_B,
+    });
+    await settle();
+    expect(reached).toEqual([4]);
+    const conn = service["connections"].get(pairing.session.id);
+    expect(conn?.delivery).toMatchObject({ last: 0, durable: 0 });
+    expect(socket.confirms).toEqual([]);
+  });
+
+  // Fails without the code: the validators disagree, the frame is consumed
+  // live and fails every join in a list.
+  it("consumes an oversized numbered string live and in a list", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const huge = "x".repeat(256 * 1024 + 1);
+    const big = (n: number): RelayMessage => ({
+      id: pairing.session.id,
+      clientType: "dapp",
+      message: huge,
+      deliveryEpoch: EPOCH_A,
+      deliveryNumber: n,
+    });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [big(1)],
+    });
+    await settle();
+    expect(service["connections"].has(pairing.session.id)).toBe(true);
+    expect(socket.confirms.map((c) => c.through)).toEqual([1]);
+    socket.handlers.onMessage(big(2));
+    await settle();
+    expect(socket.confirms.map((c) => c.through)).toEqual([1, 2]);
+  });
+
+  // Pins dev: a numbered entry without any body is no consume-only item, so
+  // the list fails the join.
+  it("fails the join for a numbered list entry without a message", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const noBody: RelayMessage = {
+      id: pairing.session.id,
+      clientType: "dapp",
+      message: "x",
+      deliveryEpoch: EPOCH_A,
+      deliveryNumber: 1,
+    };
+    Reflect.deleteProperty(noBody, "message");
+    const failed = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [noBody],
+    });
+    expect(failed.service["connections"].has(pairing.session.id)).toBe(false);
+  });
+
+  // Fails without the code: a live consume-only frame clears the timer that a
+  // frame the wallet never opened has no business clearing.
+  it("leaves the dApp-left timer armed for a live consume-only frame", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    mockRoster = [];
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    expect(service["dappLeaveTimers"].has(pairing.session.id)).toBe(true);
+    socket.handlers.onMessage(unusable(pairing, 1));
+    await settle();
+    expect(service["dappLeaveTimers"].has(pairing.session.id)).toBe(true);
+  });
+
+  // Pins dev: an unnumbered unusable body live is dropped, in a list the join fails.
+  it("handles an unnumbered unusable body as on dev: dropped live, join fails in a list", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    socket.handlers.onMessage(unusable(pairing, undefined));
+    await settle();
+    expect(socket.confirms).toEqual([]);
+    expect(service["connections"].get(pairing.session.id)?.delivery.last).toBe(0);
+
+    const other = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const failed = await reconnect(other, {
+      redelivery: ACK_A(0),
+      list: [unusable(other, undefined)],
+    });
+    expect(failed.service["connections"].has(other.session.id)).toBe(false);
   });
 });
 
