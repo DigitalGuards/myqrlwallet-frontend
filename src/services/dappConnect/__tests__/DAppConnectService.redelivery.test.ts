@@ -1413,15 +1413,17 @@ describe("relay redelivery: unusable bodies consume their number", () => {
   // the list fails the join.
   it("fails the join for a numbered list entry without a message", async () => {
     const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
-    const noBody: unknown = {
+    const noBody: RelayMessage = {
       id: pairing.session.id,
       clientType: "dapp",
+      message: "x",
       deliveryEpoch: EPOCH_A,
       deliveryNumber: 1,
     };
+    Reflect.deleteProperty(noBody, "message");
     const failed = await reconnect(pairing, {
       redelivery: ACK_A(0),
-      list: [noBody as RelayMessage],
+      list: [noBody],
     });
     expect(failed.service["connections"].has(pairing.session.id)).toBe(false);
   });
