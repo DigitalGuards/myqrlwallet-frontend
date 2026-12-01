@@ -237,7 +237,11 @@ async function start(pairing: Pairing, reconnect = true): Promise<{
     onReturnHandedBack: () => undefined,
   });
   if (reconnect) await service.reconnectAll();
-  const socket = mockSockets[mockSockets.length - 1] as MockSocket;
+  const socket = mockSockets[mockSockets.length - 1];
+  if (!socket) {
+    if (reconnect) throw new Error("expected a SocketClient");
+    return { service, socket: { handlers: { onMessage: () => undefined, onParticipantsChanged: () => undefined }, sent: [] }, pending };
+  }
   return { service, socket, pending };
 }
 

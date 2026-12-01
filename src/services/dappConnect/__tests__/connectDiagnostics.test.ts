@@ -87,7 +87,7 @@ describe("sending", () => {
 
   // Fails without the code: the module returns a promise or awaits something.
   it("returns nothing and sends synchronously", () => {
-    const result: unknown = connectDiagnostic("dapp_left", CHANNEL);
+    const result: unknown = Reflect.apply(connectDiagnostic, undefined, ["dapp_left", CHANNEL]);
     expect(result).toBeUndefined();
     expect(mockSend).toHaveBeenCalledTimes(1);
   });
