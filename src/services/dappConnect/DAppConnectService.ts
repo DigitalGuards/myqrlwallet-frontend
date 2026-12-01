@@ -162,7 +162,8 @@ const ACCOUNT_STATE_WAIT_MS = 20_000;
 async function awaitFirstAccountState(): Promise<void> {
   const qrlStore = store.qrlStore;
   // Read untyped: only an explicit false means "not established yet".
-  if (Reflect.get(qrlStore, "accountStateEstablished") !== false) return;
+  const established: unknown = Reflect.get(qrlStore, "accountStateEstablished");
+  if (established !== false) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const bound = new Promise<void>((resolve) => {
     timer = setTimeout(resolve, ACCOUNT_STATE_WAIT_MS);
