@@ -152,6 +152,14 @@ function isExpectedDappFrame(
   );
 }
 
+const ACCOUNT_STATE_WAIT_MS = 20_000;
+
+/** The slice of the wallet store the first reconnect needs. */
+export interface AccountStateSource {
+  readonly accountStateEstablished: boolean;
+  whenAccountStateEstablished(): Promise<void>;
+}
+
 function requestIdKey(id: string | number): string {
   return `${typeof id}:${String(id)}`;
 }
@@ -588,6 +596,19 @@ export class DAppConnectService {
     Map<string, PendingRestrictedRequestState>
   >();
   private reconnectInFlight: Promise<void> | null = null;
+  /** The first-validation wait runs once per page load. */
+  private accountStateWaitDone = false;
+  /**
+   * Where the wallet's account state comes from. Handed in by whoever wires the
+   * stores, because the first `reconnectAll()` runs from inside the root
+   * store's constructor, when the `store` singleton does not exist yet. Without
+   * a source the reconnect does not wait.
+   */
+  private accountStateSource: AccountStateSource | null = null;
+
+  setAccountStateSource(source: AccountStateSource | null): void {
+    this.accountStateSource = source;
+  }
   private handlers: ServiceEventHandler | null = null;
   private walletEpoch = getWalletEpoch();
   private epochTeardown: Promise<void> = Promise.resolve();
@@ -2315,8 +2336,39 @@ export class DAppConnectService {
     return this.reconnectInFlight;
   }
 
+  /**
+   * Right after a page load the wallet's active account is empty until the
+   * store's first validation has run, and a request the relay hands over at a
+   * join would meet that empty account. Hold the first reconnect back until the
+   * store knows its account, at most ACCOUNT_STATE_WAIT_MS. Once per page load:
+   * after it has ended, by the signal or by the bound, nothing waits again.
+   */
+  private async awaitFirstAccountState(): Promise<void> {
+    if (this.accountStateWaitDone) return;
+    const source = this.accountStateSource;
+    if (source === null) return;
+    if (source.accountStateEstablished) {
+      this.accountStateWaitDone = true;
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const bound = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ACCOUNT_STATE_WAIT_MS);
+    });
+    try {
+      await Promise.race([source.whenAccountStateEstablished(), bound]);
+    } finally {
+      clearTimeout(timer);
+      this.accountStateWaitDone = true;
+    }
+  }
+
   private async reconnectStoredSessions(): Promise<void> {
     dlog(`reconnectAll called`);
+    // Before the epoch is captured and before the maintenance lock is taken: a
+    // logout or identity change during the wait ends in no reconnect for the
+    // old identity.
+    await this.awaitFirstAccountState();
     const operationEpoch = this.walletEpoch;
     if (!this.isEpochCurrent(operationEpoch)) return;
     if (!(await this.ownership.acquire(STORE_MAINTENANCE_CHANNEL))) {
