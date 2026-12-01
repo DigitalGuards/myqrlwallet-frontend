@@ -32,7 +32,11 @@ jest.mock("@/utils/mobileConnect/mobileConnection", () => ({}));
 jest.mock("@/services/dappConnect/SocketClient", () => ({
   SocketNotConnectedError: class extends Error {},
   RelayChannelNotJoinedError: class extends Error {},
-  SocketClient: class {},
+  SocketClient: class {
+    disconnect(): void {
+      /* no relay in this test */
+    }
+  },
 }));
 
 import { TextDecoder, TextEncoder } from "node:util";
