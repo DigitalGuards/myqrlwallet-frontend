@@ -18,6 +18,7 @@ import type { SignatureResult } from "@/desktop/bridge";
 import type { PendingDAppRequest } from "@/services/dappConnect/types";
 
 import { decryptStoredSeedWithPin } from "@/utils/crypto";
+import { saveAskPinAtApproval } from "@/utils/approvalPinSetting";
 import { checkLockout, getRemainingAttempts } from "@/utils/crypto/pinAttemptTracker";
 import { PinVerificationError } from "@/utils/crypto/verifyPinWithLimit";
 import { logger } from "@/utils/log";
@@ -29,6 +30,7 @@ import { recognizeVaultRequest, vaultApprovalBlocked } from "@/utils/signing/qua
 import { QRL_ZERO_ADDRESS } from "@/utils/web3/address";
 import type { TokenInterface } from "@/constants/tokens";
 import { isRecord } from "@/utils/guards";
+let mockNativePin = "";
 let mockDesktop = true;
 const address = `Q${"a".repeat(128)}`;
 const mockTokenStore: { tokenList: TokenInterface[] } = { tokenList: [] };
@@ -85,9 +87,9 @@ jest.mock("@/config/runtimeProfile", () => ({
 jest.mock("@/utils/crypto", () => ({ decryptStoredSeedWithPin: jest.fn(), DeviceCredentialUnavailableError: class extends Error {} }));
 jest.mock("@/utils/storage/storage", () => ({ __esModule: true, default: { getBlockChain: () => Promise.resolve("TEST_NET"), getEncryptedSeed: () => Promise.resolve("fixture") } }));
 jest.mock("@/utils/nativeWalletMutation", () => ({ walletMutations: { captureGeneration: () => 0, isCurrent: () => true } }));
-jest.mock("@/utils/nativeApp", () => ({ isIOSNativeApp: () => false, getNativeInjectedPin: () => "" }));
+jest.mock("@/utils/nativeApp", () => ({ isIOSNativeApp: () => false, getNativeInjectedPin: () => mockNativePin, clearNativeInjectedPin: jest.fn() }));
 jest.mock("@/hooks/useHasNativeInjectedPin", () => ({
-  useHasNativeInjectedPin: () => false,
+  useHasNativeInjectedPin: () => Boolean(mockNativePin),
 }));
 jest.mock("@/utils/formatting", () => ({ formatQuantaValue: () => "0" }));
 jest.mock("@/utils", () =>
@@ -155,6 +157,7 @@ function request(method: string, id: string | number = 1): PendingDAppRequest {
 }
 
 beforeEach(() => {
+  mockNativePin = "";
   mockDesktop = true;
   mockTokenStore.tokenList = [];
   localStorage.clear();
@@ -1199,5 +1202,79 @@ describe("answer codes for a web wallet that cannot sign", () => {
     expect(rejectRequestSpy).toHaveBeenCalledWith(
       pending.sessionId, pending.id, "No encrypted seed found", -32603,
     );
+  });
+});
+
+describe("ask for my PIN at every approval", () => {
+  const NATIVE = "654321";
+  const TYPED = "123456";
+
+  beforeEach(() => {
+    mockDesktop = false;
+    mockNativePin = NATIVE;
+    jest.mocked(decryptStoredSeedWithPin).mockReset();
+  });
+
+  it.each(["qrl_signMessage", "qrl_signTypedData", "qrl_sendTransaction"])(
+    "setting off: %s uses the app's PIN and shows no PIN field", async (method) => {
+      jest.mocked(decryptStoredSeedWithPin).mockRejectedValue(new Error("stop"));
+      await showApproval(method);
+      expect(screen.queryByPlaceholderText("Enter PIN")).toBeNull();
+      await approve();
+      expect(decryptStoredSeedWithPin).toHaveBeenCalledTimes(1);
+      expect(jest.mocked(decryptStoredSeedWithPin).mock.calls[0]?.[3]).toBe(NATIVE);
+    },
+  );
+
+  it.each(["qrl_signMessage", "qrl_signTypedData", "qrl_sendTransaction"])(
+    "setting on: %s shows the PIN field and refuses an empty PIN", async (method) => {
+      saveAskPinAtApproval(true);
+      await showApproval(method);
+      expect(screen.getByPlaceholderText("Enter PIN")).toBeTruthy();
+      await approve();
+      expect(screen.getByText("Please enter your PIN")).toBeTruthy();
+      expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
+      expect(approveRequestSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("setting on: a wrong typed PIN is refused with the existing error and signs nothing", async () => {
+    saveAskPinAtApproval(true);
+    jest.mocked(decryptStoredSeedWithPin).mockRejectedValue(
+      Object.assign(new Error("Incorrect PIN"), { code: "INCORRECT_PIN" }),
+    );
+    await showApproval("qrl_signMessage");
+    fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "111111" } });
+    await approve();
+    expect(jest.mocked(decryptStoredSeedWithPin).mock.calls[0]?.[3]).toBe("111111");
+    expect(screen.getByText("Incorrect PIN. 4 attempts remaining.")).toBeTruthy();
+    expect(approveRequestSpy).not.toHaveBeenCalled();
+    expect(screen.getByPlaceholderText("Enter PIN")).toBeTruthy();
+  });
+
+  it("setting on: the typed PIN, never the app's PIN, unlocks the seed", async () => {
+    saveAskPinAtApproval(true);
+    jest.mocked(decryptStoredSeedWithPin).mockRejectedValue(new Error("stop"));
+    await showApproval("qrl_signMessage");
+    fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: TYPED } });
+    await approve();
+    expect(decryptStoredSeedWithPin).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(decryptStoredSeedWithPin).mock.calls[0]?.[3]).toBe(TYPED);
+  });
+
+  it("setting on: the connection consent still needs no PIN", async () => {
+    saveAskPinAtApproval(true);
+    mockDappStore.desktopConnectUri = "qrlconnect://?q=fixture";
+    render(<DAppConnectConsentModal />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(400); });
+    expect(screen.queryByPlaceholderText("Enter PIN")).toBeNull();
+    expect(screen.getByRole("button", { name: "Connect" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("setting on: desktop shows no PIN field", async () => {
+    saveAskPinAtApproval(true);
+    mockDesktop = true;
+    await showApproval("qrl_signMessage");
+    expect(screen.queryByPlaceholderText("Enter PIN")).toBeNull();
   });
 });

@@ -40,6 +40,8 @@ import {
   isIOSNativeApp,
 } from "@/utils/nativeApp";
 import { useHasNativeInjectedPin } from "@/hooks/useHasNativeInjectedPin";
+import { useAskPinAtApproval } from "@/hooks/useAskPinAtApproval";
+import { readAskPinAtApproval } from "@/utils/approvalPinSetting";
 import { shouldPromptReturnToBrowser } from "./returnToBrowserHint";
 import {
   approvedFeeForRequest,
@@ -143,6 +145,16 @@ const SESSION_CHAIN_METHODS: ReadonlySet<string> = new Set([
 const GAS_ESTIMATE_BUFFER_MULTIPLIER = 1.2;
 // dApp requests carry no fee selector; sign at the send screen's default level.
 const DAPP_FEE_LEVEL: FeeLevel = "medium";
+
+/**
+ * The PIN this signing tap unlocks with. The injected Device Login PIN is
+ * used unless the user asked for the PIN at every approval; the setting is
+ * read from storage at the tap so a stale render cannot skip the prompt.
+ */
+function pinForSigning(typedPin: string): { usedNativePin: boolean; pinToUse: string } {
+  const injected = readAskPinAtApproval() ? null : getNativeInjectedPin();
+  return { usedNativePin: Boolean(injected), pinToUse: injected || typedPin };
+}
 
 function reviewContentKey(request: PendingDAppRequest | null, account: string, chain: unknown): string {
   return reviewValueKey(
@@ -292,6 +304,9 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   // Device Login can finish while this dialog is open; the PIN field must
   // follow the injected PIN as it arrives or is cleared.
   const hasNativePin = useHasNativeInjectedPin();
+  // "Ask for my PIN at every approval": the typed PIN is required even when
+  // the app has handed over its own.
+  const askPinEveryTime = useAskPinAtApproval();
   // Digits typed before Device Login supplied the PIN must not reappear,
   // still filled in, once the app locks and the field returns.
   useEffect(() => {
@@ -820,8 +835,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
 
         // A Device Login PIN that no longer decrypts (changed since it was
         // injected) is dropped on "Incorrect PIN" so the PIN field returns.
-        const usedNativePin = Boolean(getNativeInjectedPin());
-        const pinToUse = getNativeInjectedPin() || pin;
+        const { usedNativePin, pinToUse } = pinForSigning(pin);
         // Guard empty PIN *before* entering the 'signing' progress state.
         // Once txProgress leaves 'idle' the modal switches to its terminal
         // view (PIN input unmounts, only a Close button remains), so an empty
@@ -1113,8 +1127,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
           setLoading(false);
           return;
         }
-        const usedNativePin = Boolean(getNativeInjectedPin());
-        const pinToUse = getNativeInjectedPin() || pin;
+        const { usedNativePin, pinToUse } = pinForSigning(pin);
         const signingGeneration = walletMutations.captureGeneration();
         const unlocked = await unlockHexSeed(
           pinToUse,
@@ -1242,8 +1255,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
           setLoading(false);
           return;
         }
-        const usedNativePin = Boolean(getNativeInjectedPin());
-        const pinToUse = getNativeInjectedPin() || pin;
+        const { usedNativePin, pinToUse } = pinForSigning(pin);
         const signingGeneration = walletMutations.captureGeneration();
         const unlocked = await unlockHexSeed(
           pinToUse,
@@ -1735,7 +1747,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
 
               {/* PIN entry is web/native only. On desktop the signer session is
                   already unlocked and signing does not re-prompt. */}
-              {needsPin && !hasNativePin && !isDesktop && (
+              {needsPin && (!hasNativePin || askPinEveryTime) && !isDesktop && (
                 <div>
                   <label className="mb-1 block text-sm font-medium">{t("dapps:pinToSign")}</label>
                   <input
