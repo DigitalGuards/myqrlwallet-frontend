@@ -294,7 +294,7 @@ afterAll(() => {
 });
 
 describe("requests", () => {
-  // Fails without the code: no request_in, a method name instead of the class, or no request_out word.
+  // Fails without the code: no request_in, a method name where the class belongs, or no request_out word.
   it("reports each request by class and each answer by outcome", async () => {
     const pairing = await makePairing();
     const { service, socket, pending } = await start(pairing);
