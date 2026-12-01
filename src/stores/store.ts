@@ -24,7 +24,7 @@ class Store {
     this.qrlStore = new QrlStore();
     this.tokenStore = new TokenStore(this.qrlStore);
     this.nftStore = new NftStore(this.qrlStore, this.tokenStore);
-    this.dappConnectStore = new DAppConnectStore();
+    this.dappConnectStore = new DAppConnectStore(this.qrlStore);
 
     // Wire qrlStore's post-init/post-account-change hooks to the
     // domain stores. Keeping qrlStore decoupled from tokenStore/nftStore
