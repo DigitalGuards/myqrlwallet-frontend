@@ -50,6 +50,8 @@ export type WebToNativeMessageType =
   | 'DAPP_DISCONNECTED'     // Notify native that a dApp disconnected
   | 'DAPP_DISCONNECT_RESPONSE' // Correlated durable disconnect result
   | 'DAPP_HAPTIC'           // Trigger haptic for dApp approve/reject
+  | 'CONNECT_DIAGNOSTIC'    // A fixed-word connection event for the app's diagnostics, sent
+                            // only when the app advertised connectDiagnostics
   | 'DAPP_RETURN'           // Hand the user back to the dApp after an answered
                             // request. The app backgrounds its own task on
                             // Android, so the browser tab the user came from

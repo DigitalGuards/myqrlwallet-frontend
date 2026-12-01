@@ -12,6 +12,7 @@ import {
   type RelayMessage,
 } from './types';
 import { logToNative } from '@/utils/nativeApp';
+import { connectDiagnostic, joinRefusalCode } from './connectDiagnostics';
 import { isArray, isRecord, toError } from '@/utils/guards';
 
 type SocketIoLoader = () => Promise<Pick<typeof import('socket.io-client'), 'io'>>;
@@ -400,6 +401,7 @@ export class SocketClient {
     this.socket = socket;
 
     socket.on('connect', () => {
+      connectDiagnostic('socket_up', this.channelId);
       this.connectedAt = Date.now();
       this.joinApplied = false;
       // The budget is NOT reset here. The relay refuses inside its own
@@ -421,6 +423,7 @@ export class SocketClient {
     });
 
     socket.on('disconnect', (reason, description) => {
+      connectDiagnostic('socket_down', this.channelId);
       // Diagnostic context for on-device transport flaps: which transport
       // died, how long it lived, what the engine said, and whether the
       // WebView was visible at that instant.
@@ -588,6 +591,7 @@ export class SocketClient {
       logger.warn(
         `[SocketClient] relay refused ${this.rejoinAttempts} rejoins; giving up on the channel`
       );
+      connectDiagnostic('rejoin_abandoned', this.channelId, { n: REJOIN_ATTEMPTS });
       this.rejoinAttempts = 0;
       this.handlers.onRejoinAbandoned?.();
       return;
@@ -735,8 +739,15 @@ export class SocketClient {
               // A late acknowledgement (after the timeout) or one for a
               // superseded rejoin changes nothing.
               if (!settled && isCurrent()) this.applyJoinAck(parsed, deferList);
+              if (!settled) connectDiagnostic('join_ok', channelId);
               finish(parsed);
             } catch (error) {
+              if (!settled) {
+                connectDiagnostic('join_refused', channelId, {
+                  n: this.rejoinAttempts,
+                  code: joinRefusalCode(toError(error).message),
+                });
+              }
               finish(toError(error));
             }
           }
@@ -767,6 +778,9 @@ export class SocketClient {
       return;
     }
     this.redeliveryActive = result.redelivery !== null;
+    if (result.redelivery !== null && result.bufferedMessages.length > 0) {
+      connectDiagnostic('redelivery_list', this.channelId, { n: result.bufferedMessages.length });
+    }
     this.handlers.onDeliveryAck?.(result.redelivery);
     if (result.redelivery !== null && !deferList) {
       for (const msg of result.bufferedMessages) {
@@ -821,6 +835,7 @@ export class SocketClient {
       };
       const timer = setTimeout(
         () => {
+          if (!settled) connectDiagnostic('send_ack_timeout', this.channelId);
           finish(new Error('Relay send acknowledgement timeout'));
         },
         RELAY_ACK_TIMEOUT_MS
@@ -1055,6 +1070,7 @@ export class SocketClient {
       logger.warn(
         `[SocketClient] relay refused ${this.manualReconnectAttempts} reconnects; giving up`
       );
+      connectDiagnostic('rejoin_abandoned', this.channelId, { n: MANUAL_RECONNECT_ATTEMPTS });
       this.manualReconnectAttempts = 0;
       this.handlers.onReconnectAbandoned?.();
       return;
