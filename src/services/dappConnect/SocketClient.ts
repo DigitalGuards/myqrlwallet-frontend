@@ -83,18 +83,22 @@ function parseRoster(value: unknown): RelayRoster | null {
 function isRelayMessage(value: unknown): value is RelayMessage {
   if (!isRecord(value)) return false;
   const message = value['message'];
+  const usableBody =
+    (typeof message === 'string' &&
+      message.length <= MAX_RELAY_MESSAGE_STRING_LENGTH) ||
+    isRecord(message);
   return (
     typeof value['id'] === 'string' &&
     value['id'].length > 0 &&
     value['id'].length <= 128 &&
     (value['clientType'] === 'dapp' || value['clientType'] === 'wallet') &&
-    ((typeof message === 'string' &&
-      message.length <= MAX_RELAY_MESSAGE_STRING_LENGTH) ||
-      isRecord(message) ||
-      // A numbered entry with an unusable body (a number, a boolean, an array)
-      // still carries a number the receiver has to consume, or the relay lists
-      // it at every join and no join can succeed.
-      (typeof message !== 'string' &&
+    (usableBody ||
+      // A numbered entry with an unusable body (a number, a boolean, an array,
+      // an oversized string) still carries a number the receiver has to
+      // consume, or the relay lists it at every join and no join can succeed.
+      // Same test as the service's consume-only frame: a body must exist.
+      (message !== undefined &&
+        message !== null &&
         isDeliveryEpoch(value['deliveryEpoch']) &&
         isDeliveryCount(value['deliveryNumber'], 1)))
   );
