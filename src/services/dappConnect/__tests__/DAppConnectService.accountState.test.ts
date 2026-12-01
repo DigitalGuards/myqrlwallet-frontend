@@ -110,13 +110,6 @@ jest.mock("@/stores/store", () => ({
           return mockAccountState.address;
         },
       },
-      get accountStateEstablished(): boolean {
-        return mockAccountState.established;
-      },
-      whenAccountStateEstablished: (): Promise<void> => {
-        mockWaits++;
-        return mockAccountState.ready;
-      },
       dappSessionNetworkError: () => null,
       qrlInstance: {
         currentProvider: { request: jest.fn(() => Promise.resolve("0x539")) },
@@ -319,6 +312,15 @@ function newService(): {
   const pending: unknown[] = [];
   const service = new DAppConnectService();
   services.push(service);
+  service.setAccountStateSource({
+    get accountStateEstablished(): boolean {
+      return mockAccountState.established;
+    },
+    whenAccountStateEstablished: (): Promise<void> => {
+      mockWaits++;
+      return mockAccountState.ready;
+    },
+  });
   service.setHandlers({
     onSessionsChanged: () => undefined,
     onPendingRequest: (request) => {
@@ -515,6 +517,17 @@ describe("the reconnect waits for the wallet's first account validation", () => 
     expect(mockSockets).toHaveLength(0);
     expect(mockJoins).toEqual([]);
     expect(storageSnapshot()).toBe(before);
+  });
+
+  // Fails without the code: a missing source throws or waits.
+  it("proceeds as on dev when no source was handed in", async () => {
+    const pairing = await makePairing();
+    SessionStore.save(pairing.session);
+    const { service } = newService();
+    service.setAccountStateSource(null);
+    await service.reconnectAll();
+    expect(mockWaits).toBe(0);
+    expect(mockJoins).toEqual([pairing.session.id]);
   });
 
   // Nothing a user starts waits behind the reconnect: it is not awaited by them.

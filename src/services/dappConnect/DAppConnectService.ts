@@ -154,6 +154,12 @@ function isExpectedDappFrame(
 
 const ACCOUNT_STATE_WAIT_MS = 20_000;
 
+/** The slice of the wallet store the first reconnect needs. */
+export interface AccountStateSource {
+  readonly accountStateEstablished: boolean;
+  whenAccountStateEstablished(): Promise<void>;
+}
+
 function requestIdKey(id: string | number): string {
   return `${typeof id}:${String(id)}`;
 }
@@ -592,6 +598,17 @@ export class DAppConnectService {
   private reconnectInFlight: Promise<void> | null = null;
   /** The first-validation wait runs once per page load. */
   private accountStateWaitDone = false;
+  /**
+   * Where the wallet's account state comes from. Handed in by whoever wires the
+   * stores, because the first `reconnectAll()` runs from inside the root
+   * store's constructor, when the `store` singleton does not exist yet. Without
+   * a source the reconnect does not wait.
+   */
+  private accountStateSource: AccountStateSource | null = null;
+
+  setAccountStateSource(source: AccountStateSource | null): void {
+    this.accountStateSource = source;
+  }
   private handlers: ServiceEventHandler | null = null;
   private walletEpoch = getWalletEpoch();
   private epochTeardown: Promise<void> = Promise.resolve();
@@ -2328,10 +2345,9 @@ export class DAppConnectService {
    */
   private async awaitFirstAccountState(): Promise<void> {
     if (this.accountStateWaitDone) return;
-    const qrlStore = store.qrlStore;
-    // Read untyped: only an explicit false means "not established yet".
-    const established: unknown = Reflect.get(qrlStore, "accountStateEstablished");
-    if (established !== false) {
+    const source = this.accountStateSource;
+    if (source === null) return;
+    if (source.accountStateEstablished) {
       this.accountStateWaitDone = true;
       return;
     }
@@ -2340,7 +2356,7 @@ export class DAppConnectService {
       timer = setTimeout(resolve, ACCOUNT_STATE_WAIT_MS);
     });
     try {
-      await Promise.race([qrlStore.whenAccountStateEstablished(), bound]);
+      await Promise.race([source.whenAccountStateEstablished(), bound]);
     } finally {
       clearTimeout(timer);
       this.accountStateWaitDone = true;
