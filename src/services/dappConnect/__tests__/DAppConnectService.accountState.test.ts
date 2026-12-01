@@ -398,8 +398,8 @@ describe("account-bound requests while the wallet is starting", () => {
     expect(socket.sent).toHaveLength(0);
   });
 
-  // Fails without the code: the refusal comes at once instead of after the
-  // state is known. The answer itself is today's 4100.
+  // Fails without the code: the refusal comes at once, before the state is
+  // known. The answer itself is today's 4100.
   it("answers 4100 when the store ends with no active account", async () => {
     const pairing = await makePairing();
     const { socket, pending } = await start(pairing);
