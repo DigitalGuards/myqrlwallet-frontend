@@ -23,7 +23,7 @@ const mockAccountState = {
   address: "",
   established: false,
   ready: Promise.resolve(),
-  resolve: () => undefined as void,
+  resolve: (): void => undefined,
 };
 const mockEvents: string[] = [];
 
