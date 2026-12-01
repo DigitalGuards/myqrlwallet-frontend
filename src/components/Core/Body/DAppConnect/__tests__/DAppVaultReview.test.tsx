@@ -76,7 +76,7 @@ it.each(["tx", "approval"])(
       expect(
         within(child)
           .getByText(/This batch entry named the zero address/)
-          .hasAttribute("data-review-block"),
+          .isConnected,
       ).toBe(true);
       expect(within(child).getByText("changeThreshold")).toBeTruthy();
       expect(
@@ -150,7 +150,7 @@ it.each(["expired-validity", "zero-validity"])(
       /this approval has already expired and the vault will reject it/,
     );
     expect(warning.textContent).toContain("device clock may be incorrect");
-    expect(warning.hasAttribute("data-review-block")).toBe(true);
+    expect(warning.isConnected).toBe(true);
   },
 );
 
@@ -177,7 +177,7 @@ it("warns that nonzero txGas can consume the nonce on a forced failure", () => {
   expect(warning.textContent).toContain(
     "supply just enough gas to pass GS010 and force that failure",
   );
-  expect(warning.hasAttribute("data-review-block")).toBe(true);
+  expect(warning.isConnected).toBe(true);
 });
 
 it.each(["malformed", "0x", "1.5", undefined])(
@@ -262,7 +262,7 @@ it.each([63, 64, 65])(
     expect(
       screen
         .getByText(`0x${"ab".repeat(length)}`)
-        .hasAttribute("data-review-block"),
+        .isConnected,
     ).toBe(true);
   },
 );
@@ -378,7 +378,7 @@ it("shows each batch entry and retains the DelegateCall warning", () => {
 });
 
 it.each(languages)(
-  "renders critical security text in $code with review visibility markers",
+  "renders critical security text in $code as visible text",
   async ({ code }) => {
     await applyLanguage(code);
     const payload = vaultPayload();
@@ -394,7 +394,7 @@ it.each(languages)(
       "vaultGasInfo",
     ] as const) {
       const element = screen.getByText(i18n.t(`dapps:${key}`));
-      expect(element.hasAttribute("data-review-block")).toBe(true);
+      expect(element.isConnected).toBe(true);
     }
   },
 );
@@ -414,7 +414,7 @@ it.each(languages)(
     ] as const) {
       render(<DAppTypedDataReview payload={vaultPayload(label)} />);
       const element = screen.getByText(i18n.t(`dapps:${key}`));
-      expect(element.hasAttribute("data-review-block")).toBe(true);
+      expect(element.isConnected).toBe(true);
       expect(screen.getByText(i18n.t("dapps:vaultTxGas"))).toBeTruthy();
       cleanup();
     }

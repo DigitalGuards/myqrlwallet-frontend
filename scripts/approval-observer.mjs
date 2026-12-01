@@ -13,16 +13,15 @@ export async function installApprovalObserver(page) {
         for (const entry of entries) {
           if (
             entry.isIntersecting &&
-            entry.intersectionRatio === 1 &&
             entry.boundingClientRect.width > 0 &&
             entry.boundingClientRect.height > 0 &&
-            entry.intersectionRect.width === entry.boundingClientRect.width &&
-            entry.intersectionRect.height === entry.boundingClientRect.height
+            entry.intersectionRect.width >= entry.boundingClientRect.width - 0.5 &&
+            entry.intersectionRect.height >= entry.boundingClientRect.height - 0.5
           )
             targets.get(entry.target)?.seen.add(entry.target);
         }
       },
-      { root: null, threshold: [1] },
+      { root: null, threshold: [0, 0.5, ...Array.from({ length: 11 }, (_, i) => 0.9 + i * 0.01)] },
     );
     const refresh = () => {
       for (const [tile] of targets) {

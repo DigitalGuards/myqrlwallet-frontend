@@ -7,7 +7,6 @@ import { formatQuantaValue } from "@/utils/formatting";
 import { networkName as localizedNetworkName } from "@/i18n/networkName";
 import { QrlAddress } from "@/components/UI/QrlAddress";
 import { isDesktop } from "@/desktop/bridge";
-import { reviewValueKey } from "./reviewIdentity";
 
 interface TransactionReviewProps {
   params: Record<string, unknown>;
@@ -17,7 +16,6 @@ interface TransactionReviewProps {
    * wallet refused it.
    */
   maxNetworkFee?: string | undefined;
-  feeReviewValue?: string | undefined;
   /**
    * The wallet's active network, which the transaction is signed for. The
    * dApp's own chainId, when it sends one, is shown separately.
@@ -50,7 +48,6 @@ function stringParam(value: unknown): string | undefined {
 const DAppTransactionReview: React.FC<TransactionReviewProps> = ({
   params,
   maxNetworkFee,
-  feeReviewValue,
   networkName,
 }) => {
   const { t } = useTranslation(["dapps", "common", "settings", "transfer"]);
@@ -65,7 +62,7 @@ const DAppTransactionReview: React.FC<TransactionReviewProps> = ({
 
   return (
     <div className="space-y-3 rounded-md border border-border bg-muted/30 p-4 text-sm">
-      <div data-review-block data-review-value={reviewValueKey(params['from'])} className="flex justify-between">
+      <div className="flex justify-between">
         <span className="text-muted-foreground">{t("transfer:from")}</span>
         {from === "Unknown" ? (
           <span className="text-xs">{stringParam(params["from"]) || t("dapps:unknownValue")}</span>
@@ -78,7 +75,7 @@ const DAppTransactionReview: React.FC<TransactionReviewProps> = ({
           />
         )}
       </div>
-      <div data-review-block data-review-value={reviewValueKey(params['to'])} className="flex justify-between">
+      <div className="flex justify-between">
         <span className="text-muted-foreground">{t("dapps:to")}</span>
         {to === "Unknown" ? (
           <span className="text-xs">{stringParam(params["to"]) || t("dapps:unknownValue")}</span>
@@ -91,12 +88,12 @@ const DAppTransactionReview: React.FC<TransactionReviewProps> = ({
           />
         )}
       </div>
-      <div data-review-block data-review-value={reviewValueKey(params['value'])} className="flex justify-between gap-2">
+      <div className="flex justify-between gap-2">
         <span className="text-muted-foreground">{t("dapps:value")}</span>
         <span className="font-numeric font-semibold">{displayValue}</span>
       </div>
       {gas != null && (
-        <div data-review-block data-review-value={reviewValueKey(gas)} className="flex justify-between gap-2">
+        <div className="flex justify-between gap-2">
           {/* On desktop the shell resolves max(this value, its own buffered
               estimate), so the number the dApp asked for is a floor. The web
               and mobile paths sign the requested limit as given. */}
@@ -106,7 +103,7 @@ const DAppTransactionReview: React.FC<TransactionReviewProps> = ({
         </div>
       )}
       {maxNetworkFee !== undefined && (
-        <div data-review-block data-review-value={feeReviewValue} className="flex justify-between gap-2">
+        <div className="flex justify-between gap-2">
           {/* The ceiling, so the user sees the worst case before approving.
               Unused headroom in the base fee is refunded. */}
           <span className="text-muted-foreground">{t("dapps:maxFee")}</span>
@@ -114,21 +111,21 @@ const DAppTransactionReview: React.FC<TransactionReviewProps> = ({
         </div>
       )}
       {networkName && (
-        <div data-review-block data-review-value={reviewValueKey(networkName)} className="flex justify-between gap-2">
+        <div className="flex justify-between gap-2">
           <span className="text-muted-foreground">{t("settings:network")}</span>
           <span className="text-right">{localizedNetworkName(networkName, common)}</span>
         </div>
       )}
       {typeof params['chainId'] === 'string' && (
-        <div data-review-block className="flex justify-between gap-2">
+        <div className="flex justify-between gap-2">
           <span className="text-muted-foreground">{t("dapps:chainId")}</span>
           <span>{params['chainId']}</span>
         </div>
       )}
       {data && data !== "0x" && (
         <div>
-          <span data-review-block className="block text-muted-foreground">{t("dapps:data")}</span>
-          <div data-review-block className="mt-1 max-h-20 overflow-auto rounded bg-muted p-2 font-mono text-xs break-all">
+          <span className="block text-muted-foreground">{t("dapps:data")}</span>
+          <div className="mt-1 max-h-20 overflow-auto rounded bg-muted p-2 font-mono text-xs break-all">
             {data}
           </div>
         </div>

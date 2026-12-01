@@ -658,7 +658,7 @@ exports[`fee preview failed 1`] = `
       ],
     ],
   ],
-  "text": "Example dApphttps://dapp.exampleSend TransactionFromQaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaToQaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaValueinvalid valueGas Limit21000Chain ID0x301825Data0xabcdThe network fee could not be checked, so this cannot be approved yet.RetryEnter PIN to signRejectApproveClose",
+  "text": "Example dApphttps://dapp.exampleSend TransactionFromQaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaToQaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaValueinvalid valueGas Limit21000Chain ID0x301825Data0xabcdThe network fee could not be checked, so this cannot be approved yet.RetryEnter PIN to signThe network fee could not be checked, so this cannot be approved yet.RejectApproveClose",
   "title": "",
 }
 `;
@@ -697,7 +697,7 @@ exports[`fee preview loading 1`] = `
       ],
     ],
   ],
-  "text": "Example dApphttps://dapp.exampleSend TransactionFromQaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaToQaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaValueinvalid valueGas Limit21000Chain ID0x301825Data0xabcdChecking the network fee...Enter PIN to signRejectApproveClose",
+  "text": "Example dApphttps://dapp.exampleSend TransactionFromQaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaToQaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaValueinvalid valueGas Limit21000Chain ID0x301825Data0xabcdChecking the network fee...Enter PIN to signWaiting for the network feeRejectApproveClose",
   "title": "",
 }
 `;
@@ -2076,7 +2076,7 @@ exports[`typed network check failed 1`] = `
       }
     ]
   }
-}Only sign data from sites you trust. A signed challenge can be used to authenticate as you.Advanced: 64-byte SHAKE256 digest0x3905e876d4bacadd948338fb36d6b395fe24b7ce44dfd43eddd0b68d17a77dac4f5b9e78c969dc94bcc4017dbaa4a92c29460e954f6e080fe6dbe06e25bd723eEnter PIN to signRejectApproveClose",
+}Only sign data from sites you trust. A signed challenge can be used to authenticate as you.Advanced: 64-byte SHAKE256 digest0x3905e876d4bacadd948338fb36d6b395fe24b7ce44dfd43eddd0b68d17a77dac4f5b9e78c969dc94bcc4017dbaa4a92c29460e954f6e080fe6dbe06e25bd723eEnter PIN to signThe wallet could not check its network, so this request cannot be approved yet.RejectApproveClose",
   "title": "",
 }
 `;
@@ -2137,7 +2137,7 @@ exports[`typed network check pending 1`] = `
       }
     ]
   }
-}Only sign data from sites you trust. A signed challenge can be used to authenticate as you.Advanced: 64-byte SHAKE256 digest0x3905e876d4bacadd948338fb36d6b395fe24b7ce44dfd43eddd0b68d17a77dac4f5b9e78c969dc94bcc4017dbaa4a92c29460e954f6e080fe6dbe06e25bd723eEnter PIN to signRejectApproveClose",
+}Only sign data from sites you trust. A signed challenge can be used to authenticate as you.Advanced: 64-byte SHAKE256 digest0x3905e876d4bacadd948338fb36d6b395fe24b7ce44dfd43eddd0b68d17a77dac4f5b9e78c969dc94bcc4017dbaa4a92c29460e954f6e080fe6dbe06e25bd723eEnter PIN to signWaiting for the network checkRejectApproveClose",
   "title": "",
 }
 `;
@@ -2243,42 +2243,6 @@ exports[`unknown transaction: Transaction was broadcast, but confirmation is una
     ],
   ],
   "text": "Example dApphttps://dapp.exampleSend TransactionOutcome unknown, check the explorerToQaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaValueinvalid valueTransaction was broadcast, but confirmation is unavailable. Check the explorer before sending again.CloseClose",
-  "title": "",
-}
-`;
-
-exports[`visibility hint approval 1`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "Request details",
-      ],
-    ],
-    [
-      [
-        "placeholder",
-        "Enter PIN",
-      ],
-    ],
-  ],
-  "text": "Example dApphttps://dapp.exampleSign MessageMessage5 byteshelloRaw signed bytes0x68656c6c6fAdvanced: 64-byte SHAKE256 digest0xf9c6c87c7ae05e782888c69e1a019eea9e7d53650039a91a21c031660a9dd0e14d068477f43e8ee81b585708a88f2b3aff9a4307974b8f76799fce9bc151b3aeEnter PIN to signScroll to see every detail before approvingRejectApproveClose",
-  "title": "",
-}
-`;
-
-exports[`visibility hint consent 1`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "Connection details",
-      ],
-    ],
-  ],
-  "text": "Connect to a dApp?You pasted a dApp connection code.Relay: https://relay.exampleConnecting establishes an encrypted channel and does not share an account. The dApp's name and site are pinned after the channel is established, and account access requires a separate approval. Only continue if you just clicked Connect in a dApp, opened its connection link, or pasted its connection code yourself.Scroll to see every detail before connectingCancelConnectClose",
   "title": "",
 }
 `;

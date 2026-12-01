@@ -62,8 +62,6 @@
   "bytes_many": "{{count}} 字节",
   "bytes_other": "{{count}} 字节",
   "requestedChainId": "请求的链 ID",
-  "approvalVisibility": "批准前请滚动查看每一项详情",
-  "consentVisibility": "连接前请滚动查看每一项详情",
   "emptyMessage": "空消息（0 字节）。",
   "invisibleMessage": "消息仅包含空白或不可见字符。待签名的原始字节（十六进制）：",
   "unsafeMessage": "此 UTF-8 字符串无法安全显示。待签名的原始字节（十六进制）：",

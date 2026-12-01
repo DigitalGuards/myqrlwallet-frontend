@@ -8,8 +8,6 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
-import { mockReviewObservers } from "@/test-utils/reviewObserver";
-let visibility: ReturnType<typeof mockReviewObservers>;
 import DAppApprovalModal from "../DAppApprovalModal";
 import { transactionHistoryStore } from "@/stores/transactionHistoryStore";
 
@@ -111,7 +109,6 @@ let logSpy: jest.SpyInstance;
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
-  visibility = mockReviewObservers();
   localStorage.clear();
   transactionHistoryStore.clear();
   mockApproval.method = "qrl_sendTransaction";
@@ -120,7 +117,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  visibility.restore();
   jest.restoreAllMocks();
   jest.useRealTimers();
 });

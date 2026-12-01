@@ -30,8 +30,6 @@ import englishErrors from "./fixtures/slice6Errors.origin-dev.json";
 jest.setTimeout(30000);
 
 import DAppConnectConsentModal from "@/components/Core/Body/DAppConnect/DAppConnectConsentModal";
-import { mockReviewObservers } from "@/test-utils/reviewObserver";
-let reviewObservers: ReturnType<typeof mockReviewObservers>;
 
 const ADDRESS = `Q${"a".repeat(128)}`;
 const DIGEST = `0x${"cd".repeat(64)}`;
@@ -308,10 +306,6 @@ async function show(element: ReactElement) {
     render(<HelmetProvider>{element}</HelmetProvider>);
     await Promise.resolve();
   });
-  await act(async () => {
-    reviewObservers.settle();
-    await Promise.resolve();
-  });
 }
 async function click(name: "Approve" | "Connect") {
   const translated =
@@ -329,7 +323,6 @@ beforeEach(async () => {
   mockDecrypt.mockReset();
   mockGenerationCurrent = true;
   mockStoredSeed = "fixture";
-  reviewObservers = mockReviewObservers();
   mockDesktop = false;
   mockNative = false;
   mockInjectedPin = false;
@@ -368,7 +361,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
-  reviewObservers.restore();
   jest.restoreAllMocks();
   document.title = "";
 });
@@ -380,7 +372,7 @@ function expectError(name: string, text: string | null | undefined) {
 }
 function errorText() {
   return document.querySelector(
-    "p[data-review-block].text-destructive, p[role=alert].text-destructive, p.text-destructive.break-all",
+    "p.text-destructive, p[role=alert].text-destructive, p.text-destructive.break-all",
   )?.textContent;
 }
 function enterPin() {
@@ -491,7 +483,7 @@ export function slice6ErrorParity(language: Slice6Language) {
           expectError(
             `${method} schema preview ${index}`,
             document.querySelector(
-              "div[data-review-block] > p.text-xs.text-muted-foreground.break-all",
+              "div.bg-destructive\\/5 > p.text-xs.text-muted-foreground.break-all",
             )?.textContent,
           );
           await click("Approve");
@@ -571,7 +563,7 @@ export function slice6ErrorParity(language: Slice6Language) {
         expectError(
           `typed validation ${index}`,
           document.querySelector(
-            "div[data-review-block] > p.text-xs.text-muted-foreground.break-all",
+            "div.bg-destructive\\/5 > p.text-xs.text-muted-foreground.break-all",
           )?.textContent,
         );
         expect(mockApprove).not.toHaveBeenCalled();

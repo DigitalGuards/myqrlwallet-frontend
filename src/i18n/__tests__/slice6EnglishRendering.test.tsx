@@ -25,8 +25,6 @@ import { desktopSigner } from "@/desktop/bridge";
 import { PinVerificationError } from "@/utils/crypto/verifyPinWithLimit";
 import { applyLanguage } from "../index";
 
-import { mockReviewObservers } from "@/test-utils/reviewObserver";
-let reviewObservers: ReturnType<typeof mockReviewObservers>;
 
 const ADDRESS = `Q${"a".repeat(128)}`;
 const HASH = `0x${"ab".repeat(32)}`;
@@ -277,10 +275,6 @@ async function show(element: ReactElement) {
     render(<HelmetProvider>{element}</HelmetProvider>);
     await Promise.resolve();
   });
-  await act(async () => {
-    reviewObservers.settle();
-    await Promise.resolve();
-  });
 }
 async function click(name: string) {
   await act(async () => {
@@ -310,7 +304,6 @@ function snapshot() {
 }
 beforeEach(async () => {
   jest.clearAllMocks();
-  reviewObservers = mockReviewObservers();
   mockDesktop = false;
   mockNative = false;
   mockInjectedPin = false;
@@ -348,7 +341,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
-  reviewObservers.restore();
   jest.restoreAllMocks();
   document.title = "";
 });
@@ -610,16 +602,5 @@ it.each(["pending", "failed"])("typed network check %s", async (state) => {
   };
   mockStore.dappConnectStore.currentApproval = request("qrl_signTypedData");
   await show(<DAppApprovalModal />);
-  snapshot();
-});
-it.each(["approval", "consent"])("visibility hint %s", async (kind) => {
-  reviewObservers.hold();
-  if (kind === "approval") {
-    mockStore.dappConnectStore.currentApproval = request("qrl_signMessage");
-    await show(<DAppApprovalModal />);
-  } else {
-    mockStore.dappConnectStore.desktopConnectUri = "qrlconnect://?q=fixture";
-    await show(<DAppConnectConsentModal />);
-  }
   snapshot();
 });

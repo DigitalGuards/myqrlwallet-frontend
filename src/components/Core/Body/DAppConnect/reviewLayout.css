@@ -1,26 +1,16 @@
-[data-review-block] {
-  position: relative;
-}
-
-[data-review-block],
-[data-review-block] :not([data-review-tile]) {
+/* Long addresses, hashes and values wrap inside the details region instead of
+   widening it, so a review always fits the phone width. */
+.review-text,
+.review-text * {
   overflow-wrap: anywhere;
 }
 
 /* Preserve narrower component limits, such as the address column's 75%. */
 @layer base {
-  [data-review-block] {
+  .review-text * {
     min-width: 0;
-  }
-
-  [data-review-block],
-  [data-review-block] :not([data-review-tile]) {
     max-width: 100%;
   }
-}
-
-[data-review-region] {
-  min-height: 128px;
 }
 
 /* Only deep compound rows stack. Shallow grids/flex rows retain their layout. */

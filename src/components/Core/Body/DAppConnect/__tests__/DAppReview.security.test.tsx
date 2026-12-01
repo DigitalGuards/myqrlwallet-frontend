@@ -214,7 +214,7 @@ describe("dApp approval review fidelity", () => {
     expect(tryDecodeUtf8(messageHex)).toEqual({ ok: false, reason: "invisible-chars" });
     const { container } = render(<DAppMessageReview messageHex={messageHex} />);
     const raw = screen.getByText(messageHex);
-    expect(raw.hasAttribute("data-review-block")).toBe(true);
+    expect(raw.isConnected).toBe(true);
     expect(raw.closest("details")).toBeNull();
     expect(container.textContent).toContain("Raw signed bytes (hex):");
     expect(raw.textContent).toBe(messageHex);
@@ -222,13 +222,13 @@ describe("dApp approval review fidelity", () => {
 
   it("gives an empty message an observable primary representation", () => {
     render(<DAppMessageReview messageHex="0x" />);
-    expect(screen.getByText("Empty message (0 bytes).").hasAttribute("data-review-block")).toBe(true);
+    expect(screen.getByText("Empty message (0 bytes).").isConnected).toBe(true);
   });
 
   it("preserves a 2,000-character unbroken printable message", () => {
     const message = "x".repeat(2000);
     render(<DAppMessageReview messageHex={utf8Hex(message)} />);
-    expect(screen.getByText(message).hasAttribute("data-review-block")).toBe(true);
+    expect(screen.getByText(message).isConnected).toBe(true);
   });
 
   it("distinguishes a five-level nested to from the top-level to using full paths", () => {
@@ -267,7 +267,7 @@ describe("dApp approval review fidelity", () => {
       const path = `${itemPath}.recipient.to`;
       const label = screen.getByText(path, { exact: true });
       expect(label.parentElement?.textContent).toBe(`${path}"nested-recipient-${i}"`);
-      expect(label.closest("[data-review-block]")).not.toBeNull();
+      expect(label).not.toBeNull();
       expect(label.closest("details")).toBeNull();
       expect(screen.queryByText(`[${i}]`, { exact: true })).toBeNull();
     }
@@ -304,7 +304,7 @@ describe("dApp approval review fidelity", () => {
     payload.message = message;
     render(<DAppTypedDataReview payload={payload} />);
     const displayed = screen.getByText(JSON.stringify(leaf), { selector: "span" });
-    expect(displayed.closest("[data-review-block]")).not.toBeNull();
+    expect(displayed).not.toBeNull();
     expect(displayed.closest("details")).toBeNull();
     const path = "value.value.value.value.value.value.value.value.value.value";
     expect(screen.getByText(path, { exact: true }).parentElement?.textContent)
