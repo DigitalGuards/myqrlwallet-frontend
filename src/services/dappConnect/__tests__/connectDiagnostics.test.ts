@@ -24,6 +24,7 @@ import {
   connectDiagnostic,
   joinRefusalCode,
   requestClass,
+  resetConnectDiagnosticsForTests,
   sha256Hex,
 } from "../connectDiagnostics";
 
@@ -31,6 +32,7 @@ const CHANNEL = "0e7c3a52-1111-4222-8333-444455556666";
 const ADDRESS = `Q${"ab".repeat(64)}`;
 
 beforeEach(() => {
+  resetConnectDiagnosticsForTests();
   mockSend.mockClear();
   mockSend.mockImplementation(() => true);
   mockInApp = true;
@@ -121,6 +123,30 @@ describe("sending", () => {
     connectDiagnostic("socket_up", null);
     connectDiagnostic("socket_up", "");
     for (const call of mockSend.mock.calls) expect(call[1]).toEqual({ event: "socket_up" });
+  });
+});
+
+describe("capability", () => {
+  // Fails without the code: the injected object is parsed again for every event.
+  it("remembers a positive capability for the life of the page and still checks the app first", () => {
+    connectDiagnostic("socket_up");
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    mockCapabilities = null;
+    connectDiagnostic("socket_down");
+    expect(mockSend).toHaveBeenCalledTimes(2);
+    mockInApp = false;
+    connectDiagnostic("socket_up");
+    expect(mockSend).toHaveBeenCalledTimes(2);
+  });
+
+  // Fails without the code: a negative answer is remembered and a later grant is missed.
+  it("does not remember a missing capability", () => {
+    mockCapabilities = null;
+    connectDiagnostic("socket_up");
+    expect(mockSend).not.toHaveBeenCalled();
+    mockCapabilities = { connectDiagnostics: true };
+    connectDiagnostic("socket_up");
+    expect(mockSend).toHaveBeenCalledTimes(1);
   });
 });
 

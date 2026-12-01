@@ -591,6 +591,7 @@ export class SocketClient {
       logger.warn(
         `[SocketClient] relay refused ${this.rejoinAttempts} rejoins; giving up on the channel`
       );
+      // Channel rejoins given up; reconnects given up share this word (see below).
       connectDiagnostic('rejoin_abandoned', this.channelId, { n: REJOIN_ATTEMPTS });
       this.rejoinAttempts = 0;
       this.handlers.onRejoinAbandoned?.();
@@ -734,20 +735,29 @@ export class SocketClient {
               : {}),
           },
           (response: unknown) => {
+            let parsed: JoinChannelResult;
             try {
-              const parsed = parseJoinResponse(response);
-              // A late acknowledgement (after the timeout) or one for a
-              // superseded rejoin changes nothing.
-              if (!settled && isCurrent()) this.applyJoinAck(parsed, deferList);
-              if (!settled) connectDiagnostic('join_ok', channelId);
-              finish(parsed);
+              parsed = parseJoinResponse(response);
             } catch (error) {
+              // A refusal (or malformed answer) that came from the relay's reply.
               if (!settled) {
                 connectDiagnostic('join_refused', channelId, {
                   n: this.rejoinAttempts,
                   code: joinRefusalCode(toError(error).message),
                 });
               }
+              finish(toError(error));
+              return;
+            }
+            try {
+              // A late acknowledgement (after the timeout) or one for a
+              // superseded rejoin changes nothing.
+              const current = !settled && isCurrent();
+              if (current) this.applyJoinAck(parsed, deferList);
+              // Membership only counts for a current, applied, live channel.
+              if (current && !parsed.terminated) connectDiagnostic('join_ok', channelId);
+              finish(parsed);
+            } catch (error) {
               finish(toError(error));
             }
           }
@@ -1070,6 +1080,7 @@ export class SocketClient {
       logger.warn(
         `[SocketClient] relay refused ${this.manualReconnectAttempts} reconnects; giving up`
       );
+      // Socket reconnects given up: same word as above, told apart only by `n`.
       connectDiagnostic('rejoin_abandoned', this.channelId, { n: MANUAL_RECONNECT_ATTEMPTS });
       this.manualReconnectAttempts = 0;
       this.handlers.onReconnectAbandoned?.();

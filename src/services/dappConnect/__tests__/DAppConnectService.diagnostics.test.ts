@@ -15,6 +15,11 @@ import type { RelayMessage } from "../types";
 
 const mockAccount = `Q${"1".repeat(128)}`;
 const mockDiag = jest.fn();
+const mockBehaviour = {
+  closeResult: true,
+  leaveGate: null as Promise<void> | null,
+  hangSends: false,
+};
 
 interface MockHandlers {
   onMessage: (data: RelayMessage, fromList?: boolean) => void;
@@ -57,10 +62,14 @@ jest.mock("../SocketClient", () => {
       confirmDelivery(): boolean { return false; }
       sendMessage(data: RelayMessage): Promise<void> {
         this.sent.push(data);
+        if (mockBehaviour.hangSends) return new Promise<void>(() => undefined);
         return Promise.resolve();
       }
-      leaveChannel(): Promise<boolean> { return Promise.resolve(true); }
-      closeChannel(): Promise<boolean> { return Promise.resolve(true); }
+      async leaveChannel(): Promise<boolean> {
+        if (mockBehaviour.leaveGate) await mockBehaviour.leaveGate;
+        return true;
+      }
+      closeChannel(): Promise<boolean> { return Promise.resolve(mockBehaviour.closeResult); }
       disconnect(): void { /* nothing */ }
     },
   };
@@ -272,6 +281,9 @@ beforeEach(() => {
   services = [];
   mockSockets.length = 0;
   mockDiag.mockClear();
+  mockBehaviour.closeResult = true;
+  mockBehaviour.leaveGate = null;
+  mockBehaviour.hangSends = false;
   errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
   logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
   warnSpy = jest.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -315,8 +327,18 @@ describe("requests", () => {
     await deliver(pairing, socket, rpc(3, "no_such_method"));
     await waitUntil(() => events("request_out").length === 3);
     expect(events("request_out")[2]).toEqual(["request_out", id, { code: "error" }]);
-    expect(events("request_in")).toHaveLength(2);
+    expect(events("request_in")[2]).toEqual(["request_in", id, { code: "other" }]);
     expect(JSON.stringify(mockDiag.mock.calls)).not.toContain("qrl_requestAccounts");
+  });
+
+  // Fails without the code: a request that gets an error answer has no request_in, so the two never pair.
+  it("pairs request_in with request_out for an invalid envelope with a usable id", async () => {
+    const pairing = await makePairing();
+    const { socket } = await start(pairing);
+    await deliver(pairing, socket, { type: MessageType.JSONRPC, jsonrpc: "2.0", id: 9, method: 123 });
+    await waitUntil(() => events("request_out").length === 1);
+    expect(events("request_in")).toEqual([["request_in", pairing.session.id, { code: "other" }]]);
+    expect(events("request_out")[0]).toEqual(["request_out", pairing.session.id, { code: "error" }]);
   });
 });
 
@@ -355,12 +377,46 @@ describe("decrypt failures, terminate, presence", () => {
 });
 
 describe("removal", () => {
+  // Fails without the code: the goodbye is reported although its send never completed.
+  it("reports no terminate_sent when the goodbye does not get through", async () => {
+    const pairing = await makePairing();
+    const { service } = await start(pairing);
+    mockBehaviour.hangSends = true;
+    await service.disconnectSession(pairing.session.id);
+    expect(names()).not.toContain("terminate_sent");
+    expect(events("session_removed")).toHaveLength(1);
+  });
+
   // Fails without the code: the wallet's goodbye or the user word is missing.
   it("reports terminate_sent and a removal by the user", async () => {
     const pairing = await makePairing();
     const { service } = await start(pairing);
     await service.disconnectSession(pairing.session.id);
     expect(names().indexOf("terminate_sent")).toBeGreaterThanOrEqual(0);
+    expect(events("session_removed")).toEqual([["session_removed", pairing.session.id, { code: "user" }]]);
+  });
+
+  // Fails without the code: a removal that finalize refused is reported as done.
+  it("reports no session_removed when the teardown could not finish", async () => {
+    const pairing = await makePairing();
+    const { service } = await start(pairing);
+    mockBehaviour.closeResult = false;
+    const done = await service.disconnectSession(pairing.session.id);
+    expect(done).toBe(false);
+    expect(events("session_removed")).toEqual([]);
+  });
+
+  // Fails without the code: the reason of the first caller is kept after a second one upgrades it.
+  it("carries the upgraded reason when a second caller makes an in-flight teardown explicit", async () => {
+    const pairing = await makePairing();
+    const { service } = await start(pairing);
+    let release: () => void = () => undefined;
+    mockBehaviour.leaveGate = new Promise<void>((resolve) => { release = resolve; });
+    const first = service["teardownSession"](pairing.session.id, false, false, true, false, "dapp");
+    await waitUntil(() => service["finalizing"].has(pairing.session.id));
+    void service["teardownSession"](pairing.session.id, true, false, false, true, "user");
+    release();
+    await first;
     expect(events("session_removed")).toEqual([["session_removed", pairing.session.id, { code: "user" }]]);
   });
 
@@ -393,6 +449,19 @@ describe("removal", () => {
   });
 });
 
+describe("fail closed, unmapped", () => {
+  // Fails without the code: an unknown reason is labelled as a send problem.
+  it("sends no code for a reason that has no word", async () => {
+    const pairing = await makePairing();
+    const { service } = await start(pairing);
+    const conn = service["connections"].get(pairing.session.id);
+    if (!conn) throw new Error("expected a connection");
+    await Reflect.apply(service["failClosedCryptoState"], service, [pairing.session.id, conn, "some future reason"]);
+    expect(events("fail_closed")).toHaveLength(1);
+    expect(events("fail_closed")[0]?.[2]).toEqual({ code: undefined });
+  });
+});
+
 describe("fail closed", () => {
   // Fails without the code: a reason maps to the wrong word or is not reported.
   it.each([
@@ -403,7 +472,7 @@ describe("fail closed", () => {
     ["dApp origin metadata changed after being pinned", "origin_changed"],
     ["session status persistence failed", "status_persist_failed"],
     ["message encryption failed", "encrypt_failed"],
-  ])("maps %s to %s", async (reason, code) => {
+  ] as const)("maps %s to %s", async (reason, code) => {
     const pairing = await makePairing();
     const { service } = await start(pairing);
     const conn = service["connections"].get(pairing.session.id);

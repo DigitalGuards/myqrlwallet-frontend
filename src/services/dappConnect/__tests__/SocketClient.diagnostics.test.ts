@@ -230,4 +230,50 @@ describe("socket client diagnostics", () => {
     await sending;
     expect(calls("send_ack_timeout")).toEqual([]);
   });
+
+  // Fails without the code: a superseded rejoin's late answer is reported as joined.
+  it("reports no join_ok for an acknowledgement of a superseded rejoin", async () => {
+    await pairedClient();
+    await dropAndComeBack();
+    // A second drop retires the rejoin that is on the wire.
+    mockSocket.connected = false;
+    listeners.get("disconnect")?.("transport close");
+    ackLast("join_channel", JOIN_OK);
+    await settle();
+    expect(calls("join_ok")).toEqual([]);
+  });
+
+  // Fails without the code: a terminated channel is reported as joined.
+  it("reports no join_ok for a terminated channel", async () => {
+    await pairedClient();
+    await dropAndComeBack();
+    ackLast("join_channel", { ...JOIN_OK, terminated: true });
+    await settle();
+    expect(calls("join_ok")).toEqual([]);
+    expect(calls("join_refused")).toEqual([]);
+  });
+
+  // Fails without the code: a list that fails validation shows up as a relay refusal.
+  it("reports no join_refused and no join_ok for a list that fails validation", async () => {
+    const events = { ...handlers(), validateList: jest.fn(() => false) };
+    const client = new SocketClient("https://relay.example", events);
+    clients.push(client);
+    const connecting = client.connect();
+    await settle();
+    mockSocket.connected = true;
+    fireConnect();
+    await connecting;
+    mockDiag.mockClear();
+    const joining = client.joinChannel(CHANNEL);
+    joining.catch(() => undefined);
+    await settle();
+    ackLast("join_channel", {
+      ...JOIN_OK,
+      bufferedMessages: [{ id: CHANNEL, clientType: "dapp", message: "x", deliveryEpoch: EPOCH, deliveryNumber: 1 }],
+      redelivery: { v: 1, epoch: EPOCH, through: 0 },
+    });
+    await expect(joining).rejects.toThrow(/malformed buffered message/);
+    expect(calls("join_refused")).toEqual([]);
+    expect(calls("join_ok")).toEqual([]);
+  });
 });
