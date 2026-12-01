@@ -519,6 +519,19 @@ describe("the reconnect waits for the wallet's first account validation", () => 
     expect(storageSnapshot()).toBe(before);
   });
 
+  // The store settled the signal after a failed start (no account): the
+  // reconnect does not wait for the bound.
+  it("starts at once when a failed start settled the signal", async () => {
+    const pairing = await makePairing();
+    SessionStore.save(pairing.session);
+    const { service } = newService();
+    const reconnect = service.reconnectAll();
+    await waitingForStore();
+    establish("");
+    await reconnect;
+    expect(mockJoins).toEqual([pairing.session.id]);
+  });
+
   // Fails without the code: a missing source throws or waits.
   it("proceeds as on dev when no source was handed in", async () => {
     const pairing = await makePairing();

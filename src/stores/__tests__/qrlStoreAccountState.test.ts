@@ -57,9 +57,8 @@ describe("first account validation signal", () => {
     expect(store.accountStateEstablished).toBe(true);
   });
 
-  // Fails without the code: a failed initialization settles the signal although
-  // the account was never read.
-  it("stays open when initialization fails, and a later validation settles it", async () => {
+  // Fails without the code: a failed start leaves every waiter to the bound.
+  it("settles when the current initialization fails, with the account empty", async () => {
     jest.restoreAllMocks();
     jest
       .spyOn(StorageUtil, "getBlockChain")
@@ -67,9 +66,26 @@ describe("first account validation signal", () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const store = new QrlStore();
     await store.initializeBlockchain();
-    expect(store.accountStateEstablished).toBe(false);
-    expect(await settled(store.whenAccountStateEstablished())).toBe(false);
+    expect(store.accountStateEstablished).toBe(true);
+    expect(await settled(store.whenAccountStateEstablished())).toBe(true);
+    expect(store.activeAccount.accountAddress).toBe("");
+  });
+
+  // Fails without the code: the settle is lost or reopened.
+  it("keeps the signal settled when a later validation finds the account", async () => {
+    jest.restoreAllMocks();
+    jest
+      .spyOn(StorageUtil, "getBlockChain")
+      .mockRejectedValue(new Error("storage unavailable"));
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const store = new QrlStore();
+    await store.initializeBlockchain();
+    jest.restoreAllMocks();
+    store.qrlConnection = { ...store.qrlConnection, blockchain: BLOCKCHAIN };
+    await StorageUtil.setAccountList(BLOCKCHAIN, [{ address: ACCOUNT, source: "seed" }]);
+    await StorageUtil.setActiveAccount(BLOCKCHAIN, ACCOUNT);
     await store.validateActiveAccount();
+    expect(store.activeAccount.accountAddress).toBe(ACCOUNT);
     expect(store.accountStateEstablished).toBe(true);
   });
 
