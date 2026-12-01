@@ -154,27 +154,6 @@ function isExpectedDappFrame(
 
 const ACCOUNT_STATE_WAIT_MS = 20_000;
 
-/**
- * Wait, at most ACCOUNT_STATE_WAIT_MS, for the store's first account
- * validation since the page loaded. Returns at once when it has completed
- * already, which is every call after the first establishment.
- */
-async function awaitFirstAccountState(): Promise<void> {
-  const qrlStore = store.qrlStore;
-  // Read untyped: only an explicit false means "not established yet".
-  const established: unknown = Reflect.get(qrlStore, "accountStateEstablished");
-  if (established !== false) return;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const bound = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, ACCOUNT_STATE_WAIT_MS);
-  });
-  try {
-    await Promise.race([qrlStore.whenAccountStateEstablished(), bound]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function requestIdKey(id: string | number): string {
   return `${typeof id}:${String(id)}`;
 }
@@ -611,6 +590,8 @@ export class DAppConnectService {
     Map<string, PendingRestrictedRequestState>
   >();
   private reconnectInFlight: Promise<void> | null = null;
+  /** The first-validation wait runs once per page load. */
+  private accountStateWaitDone = false;
   private handlers: ServiceEventHandler | null = null;
   private walletEpoch = getWalletEpoch();
   private epochTeardown: Promise<void> = Promise.resolve();
@@ -1601,13 +1582,6 @@ export class DAppConnectService {
           }
 
           if (ACCOUNT_BOUND_METHODS.has(method)) {
-            // Right after a page load the active account is empty until the
-            // store's first validation has run. Wait for that, then apply the
-            // same check below; the queue of this channel waits with it.
-            if (activeWalletAccount() === null) {
-              await awaitFirstAccountState();
-              if (!this.isCurrentConnection(channelId, conn)) return;
-            }
             const liveAccount = activeWalletAccount();
             const account = requestedAccount(method, params);
             if (
@@ -2345,8 +2319,40 @@ export class DAppConnectService {
     return this.reconnectInFlight;
   }
 
+  /**
+   * Right after a page load the wallet's active account is empty until the
+   * store's first validation has run, and a request the relay hands over at a
+   * join would meet that empty account. Hold the first reconnect back until the
+   * store knows its account, at most ACCOUNT_STATE_WAIT_MS. Once per page load:
+   * after it has ended, by the signal or by the bound, nothing waits again.
+   */
+  private async awaitFirstAccountState(): Promise<void> {
+    if (this.accountStateWaitDone) return;
+    const qrlStore = store.qrlStore;
+    // Read untyped: only an explicit false means "not established yet".
+    const established: unknown = Reflect.get(qrlStore, "accountStateEstablished");
+    if (established !== false) {
+      this.accountStateWaitDone = true;
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const bound = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ACCOUNT_STATE_WAIT_MS);
+    });
+    try {
+      await Promise.race([qrlStore.whenAccountStateEstablished(), bound]);
+    } finally {
+      clearTimeout(timer);
+      this.accountStateWaitDone = true;
+    }
+  }
+
   private async reconnectStoredSessions(): Promise<void> {
     dlog(`reconnectAll called`);
+    // Before the epoch is captured and before the maintenance lock is taken: a
+    // logout or identity change during the wait ends in no reconnect for the
+    // old identity.
+    await this.awaitFirstAccountState();
     const operationEpoch = this.walletEpoch;
     if (!this.isEpochCurrent(operationEpoch)) return;
     if (!(await this.ownership.acquire(STORE_MAINTENANCE_CHANNEL))) {

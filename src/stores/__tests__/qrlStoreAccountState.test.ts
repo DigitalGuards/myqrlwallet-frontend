@@ -57,8 +57,9 @@ describe("first account validation signal", () => {
     expect(store.accountStateEstablished).toBe(true);
   });
 
-  // Fails without the code: a failed initialization leaves every waiter to the bound.
-  it("settles when initialization fails before the validation", async () => {
+  // Fails without the code: a failed initialization settles the signal although
+  // the account was never read.
+  it("stays open when initialization fails, and a later validation settles it", async () => {
     jest.restoreAllMocks();
     jest
       .spyOn(StorageUtil, "getBlockChain")
@@ -66,8 +67,30 @@ describe("first account validation signal", () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const store = new QrlStore();
     await store.initializeBlockchain();
+    expect(store.accountStateEstablished).toBe(false);
+    expect(await settled(store.whenAccountStateEstablished())).toBe(false);
+    await store.validateActiveAccount();
     expect(store.accountStateEstablished).toBe(true);
-    expect(await settled(store.whenAccountStateEstablished())).toBe(true);
-    expect(store.activeAccount.accountAddress).toBe("");
+  });
+
+  // Fails without the code: an outdated initialization that fails settles it
+  // while the newer one is still running.
+  it("is not settled by an outdated initialization that fails", async () => {
+    jest.restoreAllMocks();
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    let failFirst: (error: Error) => void = () => undefined;
+    const first = new Promise<string>((_resolve, reject) => {
+      failFirst = reject;
+    });
+    jest
+      .spyOn(StorageUtil, "getBlockChain")
+      .mockReturnValueOnce(first)
+      .mockReturnValue(new Promise<string>(() => undefined));
+    const store = new QrlStore();
+    const outdated = store.initializeBlockchain();
+    void store.initializeBlockchain();
+    failFirst(new Error("outdated failure"));
+    await outdated;
+    expect(store.accountStateEstablished).toBe(false);
   });
 });

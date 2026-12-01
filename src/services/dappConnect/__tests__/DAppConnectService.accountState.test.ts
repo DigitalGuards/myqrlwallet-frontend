@@ -17,7 +17,6 @@ import {
 import type { RelayMessage } from "../types";
 
 const mockAccount = `Q${"1".repeat(128)}`;
-const mockOther = `Q${"2".repeat(128)}`;
 
 const mockAccountState = {
   address: "",
@@ -26,6 +25,11 @@ const mockAccountState = {
   resolve: (): void => undefined,
 };
 const mockEvents: string[] = [];
+/** Relay frames the next join answers with, and the public key it reports. */
+let mockJoinList: RelayMessage[] = [];
+let mockPublicKey: string | null = null;
+let mockWaits = 0;
+const mockJoins: string[] = [];
 
 interface MockHandlers {
   onMessage: (data: RelayMessage, fromList?: boolean) => void;
@@ -61,10 +65,17 @@ jest.mock("../SocketClient", () => {
       connect(): Promise<void> {
         return Promise.resolve();
       }
-      joinChannel(): Promise<unknown> {
+      probe(): Promise<boolean> {
+        return Promise.resolve(true);
+      }
+      forceReconnect(): void {
+        /* nothing */
+      }
+      joinChannel(channelId: string): Promise<unknown> {
+        mockJoins.push(channelId);
         return Promise.resolve({
-          bufferedMessages: [],
-          channelPublicKey: null,
+          bufferedMessages: [...mockJoinList],
+          channelPublicKey: mockPublicKey,
           terminated: false,
           participants: null,
           redelivery: null,
@@ -102,7 +113,10 @@ jest.mock("@/stores/store", () => ({
       get accountStateEstablished(): boolean {
         return mockAccountState.established;
       },
-      whenAccountStateEstablished: (): Promise<void> => mockAccountState.ready,
+      whenAccountStateEstablished: (): Promise<void> => {
+        mockWaits++;
+        return mockAccountState.ready;
+      },
       dappSessionNetworkError: () => null,
       qrlInstance: {
         currentProvider: { request: jest.fn(() => Promise.resolve("0x539")) },
@@ -128,8 +142,17 @@ jest.mock("@/utils/nativeApp", () => ({
 
 import { DAppConnectService } from "../DAppConnectService";
 import { KeyExchange, type Session } from "../KeyExchange";
-import { DIR_DAPP_TX, DIR_WALLET_TX, importRawAeadKey } from "../PQCrypto";
-import { cidToString } from "../qrUri";
+import {
+  DIR_DAPP_TX,
+  DIR_WALLET_TX,
+  importRawAeadKey,
+  kemKeygen,
+  toBase64,
+  zeroize,
+} from "../PQCrypto";
+import { base45Encode } from "../base45";
+import { cidToString, computeFingerprint } from "../qrUri";
+import { advanceWalletEpoch } from "@/utils/walletEpoch";
 import { SessionStore } from "../SessionStore";
 import { type DAppSession, MessageType, SessionStatus } from "../types";
 import { isRecord } from "@/utils/guards";
@@ -182,6 +205,33 @@ const originalNavigator = Object.getOwnPropertyDescriptor(
   "navigator",
 );
 let services: DAppConnectService[] = [];
+let currentStorage = new MemoryStorage();
+
+function storageSnapshot(): string {
+  return JSON.stringify([...currentStorage.values.entries()]);
+}
+
+async function makeConnectionUri(): Promise<{
+  channelId: string;
+  uri: string;
+  publicKey: string;
+}> {
+  const cid = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const { pk, sk } = kemKeygen();
+  const cap = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  const fingerprint = await computeFingerprint(cid, pk, cap);
+  zeroize(sk);
+  const blob = new Uint8Array(4 + cid.length + fingerprint.length + cap.length);
+  blob.set([0x50, 0x51, 0x50, 0x33], 0);
+  blob.set(cid, 4);
+  blob.set(fingerprint, 4 + cid.length);
+  blob.set(cap, 4 + cid.length + fingerprint.length);
+  return {
+    channelId: cidToString(cid),
+    uri: `qrlconnect://?${new URLSearchParams({ q: base45Encode(blob) }).toString()}`,
+    publicKey: toBase64(pk),
+  };
+}
 let errorSpy: jest.SpiedFunction<typeof console.error> | null = null;
 let logSpy: jest.SpiedFunction<typeof console.log> | null = null;
 let warnSpy: jest.SpiedFunction<typeof console.warn> | null = null;
@@ -262,12 +312,10 @@ async function tick(turns = 20): Promise<void> {
   }
 }
 
-async function start(pairing: Pairing): Promise<{
+function newService(): {
   service: DAppConnectService;
-  socket: MockSocket;
   pending: unknown[];
-}> {
-  SessionStore.save(pairing.session);
+} {
   const pending: unknown[] = [];
   const service = new DAppConnectService();
   services.push(service);
@@ -281,23 +329,7 @@ async function start(pairing: Pairing): Promise<{
     onSessionDisconnected: () => undefined,
     onReturnHandedBack: () => undefined,
   });
-  await service.reconnectAll();
-  const socket = mockSockets[mockSockets.length - 1];
-  if (!socket) throw new Error("Expected a SocketClient");
-  return { service, socket, pending };
-}
-
-async function deliver(
-  pairing: Pairing,
-  socket: MockSocket,
-  message: Record<string, unknown>,
-): Promise<void> {
-  const ciphertext = await pairing.dapp.encryptMessage(JSON.stringify(message));
-  socket.handlers.onMessage({
-    id: pairing.session.id,
-    clientType: "dapp",
-    message: ciphertext,
-  });
+  return { service, pending };
 }
 
 const signRequest = (id: number, account = mockAccount) => ({
@@ -322,14 +354,6 @@ async function decryptFrame(
   return parsed;
 }
 
-/** The frame was opened and checkpointed, so its handler is at or past dispatch. */
-async function opened(pairing: Pairing, recvSeq: number): Promise<void> {
-  await waitUntil(
-    () => SessionStore.get(pairing.session.id)?.keyExchange.recvSeq === recvSeq,
-  );
-  await tick(50);
-}
-
 async function waitUntil(predicate: () => boolean): Promise<void> {
   for (let attempt = 0; attempt < 200_000; attempt++) {
     if (predicate()) return;
@@ -339,10 +363,10 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
 }
 
 beforeEach(() => {
-  const storage = new MemoryStorage();
+  currentStorage = new MemoryStorage();
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
-    value: storage,
+    value: currentStorage,
   });
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
@@ -351,6 +375,10 @@ beforeEach(() => {
   services = [];
   mockSockets.length = 0;
   mockEvents.length = 0;
+  mockJoinList = [];
+  mockPublicKey = null;
+  mockWaits = 0;
+  mockJoins.length = 0;
   starting();
   errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
   logSpy = jest.spyOn(console, "log").mockImplementation(() => undefined);
@@ -382,135 +410,128 @@ afterAll(() => {
   }
 });
 
-describe("account-bound requests while the wallet is starting", () => {
-  // Fails without the code: 4100 is sent at once, before the account is known.
-  it("sends no 4100 while waiting and reaches the approval path once the account is set", async () => {
+/** The service is waiting for the store's first validation. */
+async function waitingForStore(): Promise<void> {
+  await waitUntil(() => mockWaits >= 1);
+  await tick(20);
+}
+
+/** A listed signing request, ciphertext sealed by the dApp side. */
+async function listedSignRequest(pairing: Pairing): Promise<void> {
+  const message = await pairing.dapp.encryptMessage(
+    JSON.stringify(signRequest(1)),
+  );
+  mockJoinList = [{ id: pairing.session.id, clientType: "dapp", message }];
+}
+
+describe("the reconnect waits for the wallet's first account validation", () => {
+  // Fails without the code: the join happens at once, the listed request meets
+  // the empty account and is refused with 4100.
+  it("joins only after the store knows its account; a listed request reaches the approval path once", async () => {
     const pairing = await makePairing();
-    const { socket, pending } = await start(pairing);
-    await deliver(pairing, socket, signRequest(1));
-    await opened(pairing, 2);
-    expect(socket.sent).toHaveLength(0);
-    expect(pending).toHaveLength(0);
+    SessionStore.save(pairing.session);
+    await listedSignRequest(pairing);
+    const { service, pending } = newService();
+    const reconnect = service.reconnectAll();
+    await waitingForStore();
+    expect(mockJoins).toEqual([]);
+    expect(mockSockets).toHaveLength(0);
     establish(mockAccount);
+    await reconnect;
     await waitUntil(() => pending.length === 1);
-    await tick();
+    await tick(50);
+    expect(mockJoins).toEqual([pairing.session.id]);
     expect(pending).toHaveLength(1);
-    expect(socket.sent).toHaveLength(0);
+    expect(mockSockets[0]?.sent).toHaveLength(0);
   });
 
-  // Fails without the code: the refusal comes at once, before the state is
-  // known. The answer itself is today's 4100.
-  it("answers 4100 when the store ends with no active account", async () => {
+  // Fails without the code: no bound, or the join comes before it.
+  it("proceeds after 20 s when the signal never settles, and the request gets 4100", async () => {
     const pairing = await makePairing();
-    const { socket, pending } = await start(pairing);
-    await deliver(pairing, socket, signRequest(2));
-    await opened(pairing, 2);
-    expect(socket.sent).toHaveLength(0);
-    establish("");
-    await waitUntil(() => socket.sent.length === 1);
-    expect(await decryptFrame(pairing, socket.sent[0])).toMatchObject({
-      id: 2,
-      error: {
-        code: 4100,
-        message: "Request is not authorized for this wallet account",
-      },
-    });
-    expect(pending).toHaveLength(0);
-  });
-
-  // Fails without the code: the wait has no bound, or the answer comes at once.
-  it("answers 4100 after the bound when the first validation never completes", async () => {
-    const pairing = await makePairing();
-    const { socket } = await start(pairing);
+    SessionStore.save(pairing.session);
+    await listedSignRequest(pairing);
     jest.useFakeTimers({
       doNotFake: ["setImmediate", "nextTick", "queueMicrotask"],
     });
-    const timersBefore = jest.getTimerCount();
-    await deliver(pairing, socket, signRequest(3));
-    await waitUntil(() => jest.getTimerCount() > timersBefore);
+    const { service, pending } = newService();
+    const reconnect = service.reconnectAll();
+    await waitingForStore();
     jest.advanceTimersByTime(19_999);
     await tick(50);
-    expect(socket.sent).toHaveLength(0);
+    expect(mockJoins).toEqual([]);
     jest.advanceTimersByTime(2);
+    await reconnect;
+    const socket = mockSockets[0];
+    if (!socket) throw new Error("expected a socket after the bound");
     await waitUntil(() => socket.sent.length === 1);
     expect(await decryptFrame(pairing, socket.sent[0])).toMatchObject({
-      id: 3,
-      error: { code: 4100 },
-    });
-  });
-
-  // Fails without the code (or with a wait that never ends): a null account
-  // after the first establishment waits again.
-  it("refuses at once when the account goes null after the state was established", async () => {
-    const pairing = await makePairing();
-    const { socket } = await start(pairing);
-    establish(mockAccount);
-    mockAccountState.address = "";
-    // Any wait would hang: the signal is never consulted once established.
-    mockAccountState.ready = new Promise<void>(() => undefined);
-    jest.useFakeTimers({
-      doNotFake: ["setImmediate", "nextTick", "queueMicrotask"],
-    });
-    const timersBefore = jest.getTimerCount();
-    await deliver(pairing, socket, signRequest(4));
-    await waitUntil(() => socket.sent.length === 1);
-    expect(jest.getTimerCount()).toBe(timersBefore);
-    expect(await decryptFrame(pairing, socket.sent[0])).toMatchObject({
-      id: 4,
-      error: { code: 4100 },
-    });
-  });
-
-  // Fails without the code: waiting lets the request through unchecked.
-  it("refuses a request for another account once the state is known", async () => {
-    const pairing = await makePairing();
-    const { socket, pending } = await start(pairing);
-    await deliver(pairing, socket, signRequest(5, mockOther));
-    await opened(pairing, 2);
-    expect(socket.sent).toHaveLength(0);
-    establish(mockAccount);
-    await waitUntil(() => socket.sent.length === 1);
-    expect(await decryptFrame(pairing, socket.sent[0])).toMatchObject({
-      id: 5,
+      id: 1,
       error: { code: 4100 },
     });
     expect(pending).toHaveLength(0);
   });
 
-  // Fails without the code: a method that is not account-bound is delayed.
-  it("answers a method that is not account-bound without delay", async () => {
+  // Fails without the code: every later resume stalls for the full bound.
+  it("waits once per page load: a second reconnect after the bound does not wait", async () => {
     const pairing = await makePairing();
-    const { socket } = await start(pairing);
-    await deliver(pairing, socket, {
-      type: MessageType.JSONRPC,
-      jsonrpc: "2.0",
-      id: 6,
-      method: "qrl_accounts",
-      params: [],
+    SessionStore.save(pairing.session);
+    jest.useFakeTimers({
+      doNotFake: ["setImmediate", "nextTick", "queueMicrotask"],
     });
-    await waitUntil(() => socket.sent.length === 1);
-    expect(await decryptFrame(pairing, socket.sent[0])).toMatchObject({
-      id: 6,
-      result: [mockAccount],
-    });
+    const { service } = newService();
+    const first = service.reconnectAll();
+    await waitingForStore();
+    jest.advanceTimersByTime(20_001);
+    await first;
+    expect(mockWaits).toBe(1);
+    await service.reconnectAll();
+    expect(mockWaits).toBe(1);
   });
 
-  // Fails without the code: the second frame overtakes the first one's wait.
-  it("handles two frames in order: the second waits behind the first", async () => {
+  // Fails without the code: an established state is waited for anyway.
+  it("starts at once when the state is already established", async () => {
     const pairing = await makePairing();
-    const { socket, pending } = await start(pairing);
-    await deliver(pairing, socket, signRequest(7));
-    await deliver(pairing, socket, {
-      type: MessageType.JSONRPC,
-      jsonrpc: "2.0",
-      id: 8,
-      method: "qrl_accounts",
-      params: [],
-    });
-    await opened(pairing, 2);
-    expect(mockEvents).toEqual([]);
+    SessionStore.save(pairing.session);
     establish(mockAccount);
-    await waitUntil(() => socket.sent.length === 1 && pending.length === 1);
-    expect(mockEvents).toEqual(["pending", "sent"]);
+    const { service } = newService();
+    await service.reconnectAll();
+    expect(mockWaits).toBe(0);
+    expect(mockJoins).toEqual([pairing.session.id]);
+  });
+
+  // Fails without the code: the epoch is captured before the wait, so the old
+  // identity reconnects after a logout or reset.
+  it("does not reconnect, join or write when the wallet epoch changes during the wait", async () => {
+    const pairing = await makePairing();
+    SessionStore.save(pairing.session);
+    const { service } = newService();
+    const reconnect = service.reconnectAll();
+    await waitingForStore();
+    advanceWalletEpoch();
+    const before = storageSnapshot();
+    establish(mockAccount);
+    await reconnect;
+    await tick(50);
+    expect(mockSockets).toHaveLength(0);
+    expect(mockJoins).toEqual([]);
+    expect(storageSnapshot()).toBe(before);
+  });
+
+  // Nothing a user starts waits behind the reconnect: it is not awaited by them.
+  it("does not hold up a disconnect or a pairing during the wait", async () => {
+    const pairing = await makePairing();
+    SessionStore.save(pairing.session);
+    const { service } = newService();
+    const reconnect = service.reconnectAll();
+    await waitingForStore();
+    await service.disconnectAll();
+    const link = await makeConnectionUri();
+    mockPublicKey = link.publicKey;
+    await expect(service.handleConnectionURI(link.uri)).resolves.toEqual({
+      success: true,
+    });
+    expect(mockJoins).toContain(link.channelId);
+    establish(mockAccount);
+    await reconnect;
   });
 });

@@ -220,9 +220,9 @@ class QrlStore {
   _initializationRequestId = 0;
   /**
    * False until the first `validateActiveAccount()` since construction has
-   * finished, or `initializeBlockchain()` has failed before reaching it. Until
-   * then an empty `activeAccount` means "not known yet". Settles once; later
-   * network switches do not reopen it.
+   * finished. Until then an empty `activeAccount` means "not known yet". A
+   * failed initialization does not settle it. Settles once; later network
+   * switches do not reopen it.
    */
   accountStateEstablished = false;
   _accountStateReady: Promise<void>;
@@ -647,9 +647,6 @@ class QrlStore {
       }
       logger.error('Failed to initialize blockchain:', error);
       log("Error initializing blockchain: " + String(error));
-      // Initialization ended before the account state could be read: the state
-      // counts as established without an account.
-      this.markAccountStateEstablished();
     }
   }
 
@@ -1042,6 +1039,9 @@ class QrlStore {
       logger.error('Failed to validate active account:', error);
       log("Error validating active account: " + String(error));
     } finally {
+      // The only place that settles the signal. On the desktop wallet the first
+      // validation can find no account while the signer is locked: the state
+      // then counts as known and requests are refused until unlock, as before.
       this.markAccountStateEstablished();
     }
   }
