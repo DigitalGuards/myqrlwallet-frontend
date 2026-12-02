@@ -8,7 +8,8 @@ import { useStore } from "@/stores/store";
 import { StorageUtil } from "@/utils/storage";
 import { stringValue } from "@/utils/guards";
 import { logger } from "@/utils/log";
-import { decryptStoredSeedAsync } from "@/utils/crypto";
+import { verifyStoredSeedPinAsync } from "@/utils/crypto";
+import { walletMutations } from "@/utils/nativeWalletMutation";
 import {
   PinVerificationError,
   verifyPinWithLimit,
@@ -58,12 +59,14 @@ export const AskPinAtApprovalSetting = observer(() => {
         return;
       }
       try {
+        // Proves the PIN against the stored seed and returns no seed material.
+        const generation = walletMutations.captureGeneration();
         await verifyPinWithLimit(() =>
-          decryptStoredSeedAsync(
-            blockchain,
+          verifyStoredSeedPinAsync(
             stringValue(entry.address),
             entry.encryptedSeed,
             pin,
+            generation,
           ),
         );
       } catch (cause) {

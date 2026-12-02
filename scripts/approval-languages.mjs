@@ -14,7 +14,7 @@ export function assertCompleteApprovalLanguage(language, result) {
   );
   assert.equal(
     result.reasons.length,
-    3,
+    4,
     `${language}: incomplete reason-line checks`,
   );
 }

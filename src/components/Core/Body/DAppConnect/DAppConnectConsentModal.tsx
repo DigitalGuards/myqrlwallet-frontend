@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 
 import { useCallback, useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
+import { useArmingWindow } from '@/hooks/useArmingWindow';
 import { useNavigate } from 'react-router';
 import { useStore } from '@/stores/store';
 import {
@@ -57,6 +58,8 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
 
   const uri = dappConnectStore.desktopConnectUri;
   const source = dappConnectStore.desktopConnectSource;
+  // Connect ignores taps for a moment after the dialog is shown (see the hook).
+  const { armed, isArmed } = useArmingWindow();
 
   useEffect(() => {
     if (!uri) return;
@@ -85,7 +88,7 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
   }, [connecting, dappConnectStore]);
 
   const handleConnect = useCallback(async () => {
-    if (connecting || !hasAccount || reviewedUri !== uri ||
+    if (!isArmed() || connecting || !hasAccount || reviewedUri !== uri ||
         dappConnectStore.desktopConnectUri !== uri ||
         reviewGeneration(dappConnectStore.desktopConnectReview) !== generation) return;
     setError('');
@@ -100,7 +103,7 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
     } finally {
       setConnecting(false);
     }
-  }, [connecting, hasAccount, reviewedUri, uri, generation, dappConnectStore, navigate]);
+  }, [connecting, hasAccount, reviewedUri, uri, generation, dappConnectStore, navigate, isArmed]);
 
   if (!uri) return null;
 
@@ -140,7 +143,7 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
 
         <DialogFooter className="shrink-0 flex-row gap-2 [&>button]:h-auto [&>button]:min-w-0 [&>button]:flex-1 [&>button]:whitespace-normal [&>button]:py-2">
           <Button variant="outline" onClick={handleCancel} disabled={connecting}>{t("common:cancel")}</Button>
-          <Button type="button" onClick={() => void handleConnect()} disabled={connecting || !hasAccount || reviewedUri !== uri}>
+          <Button type="button" onClick={() => void handleConnect()} disabled={connecting || !armed || !hasAccount || reviewedUri !== uri}>
             {connecting ? (
               <>
                 <Loader className="mr-2 h-4 w-4 animate-spin" />{t("settings:connecting")}</>

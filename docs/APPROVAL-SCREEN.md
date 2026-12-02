@@ -4,13 +4,18 @@ Approvals and pairing consent are translated into English, German, Spanish, Russ
 
 ## What gates Approve
 
-Approve (Connect for a pairing) has no scroll requirement. It is disabled only while one of these holds, and the line under the buttons names the one that applies (`#approval-reason`):
+Approve (Connect for a pairing) has no scroll requirement. It is disabled only while one of these holds, and the line under the buttons names the one that applies (`#approval-reason`), in this order. Only a disabled Approve has a line:
 
+- a vault refund error blocks the request ("Refund fields must be zero..."; never clears);
 - the network check for typed data failed ("The wallet could not check its network..."), with Retry in the details;
 - the fee quote for a transaction failed ("The network fee could not be checked..."), with Retry in the details;
 - the network check is running ("Waiting for the network check");
 - the fee quote is pending ("Waiting for the network fee");
-- a vault refund error blocks the request (shown in its own review block).
+- the arming window (below) has not passed: no line, it lasts one second.
+
+## Arming window
+
+A request promoted from the queue appears under the finger that answered the one before it. For `APPROVAL_ARMING_MS` (1000 ms, `hooks/useArmingWindow.ts`) after any approval or connection dialog is shown, Approve and Connect are disabled and the approve handler returns at once, so a second tap, Enter in the PIN field or a stale enabled button cannot reach the new request. The window starts again when the page becomes visible (`visibilitychange`) or the window gets focus, so a dialog that mounted unseen is not already armed when the user first sees it.
 
 ## What is signed is what was shown
 
@@ -18,7 +23,7 @@ A tap is bound to the content of the review that was rendered (`reviewContentKey
 
 ## Layout
 
-The dialog keeps a 90dvh cap. The identity header and the buttons stay fixed; the details region scrolls between them (`min-h-32`, `min-h-16` for the consent). Review text wraps anywhere inside the details region (`reviewLayout.css`), so long addresses, hashes and values never widen it. The PIN field takes focus without scrolling the details (`focus({ preventScroll: true })`), so the dialog opens at the top of the request.
+The dialog keeps a 90dvh cap. The identity header and the bottom area stay fixed; the details region scrolls between them (`min-h-20`, `min-h-16` for the consent). The bottom area holds the error line, the PIN field, the reason line and the buttons, so the PIN field is always on screen. Review text wraps anywhere inside the details region (`reviewLayout.css`), so long addresses, hashes and values never widen it. The PIN field takes focus without scrolling the details (`focus({ preventScroll: true })`), so the dialog opens at the top of the request.
 
 ## PIN at every approval
 
@@ -26,8 +31,8 @@ The wallet setting "Ask for my PIN at every approval" (phone app only, off by de
 
 ## Evidence
 
-`npm run smoke:approvals` serves the production build in headless Chromium with synthetic requests and local network replies. For each language it opens six request kinds (plain transfer, contract call with 132 and with 2,000 bytes of data, message, typed data, pairing consent) at 320, 360 and 412 px wide with root text sizes 16, 18, 20 and 24 px on a 640 px high screen, and requires: the dialog opens with nothing scrolled and its title on screen; the primary action is enabled without any scrolling; both buttons are inside the screen; nothing overflows sideways. Three further cases hold or fail the RPC reply and require the exact reason line. Relay probes exercise the actual socket, service, store and consent modal.
+`npm run smoke:approvals` serves the production build in headless Chromium with synthetic requests and local network replies. For each language it opens six request kinds (plain transfer, contract call with 132 and with 2,000 bytes of data, message, typed data, pairing consent) at 320, 360 and 412 px wide with root text sizes 16, 18, 20 and 24 px on a 640 px high screen, and requires: the dialog opens with nothing scrolled and its title on screen; the primary action is enabled without any scrolling; both buttons are inside the screen; nothing overflows sideways. Three further cases hold or fail the RPC reply and require the exact reason line, and a fourth taps Approve twice 150 ms apart on a queued request pair and requires the promoted request to stay pending until the window has passed. When a PIN field exists it must be on screen. Relay probes exercise the actual socket, service, store and consent modal.
 
 ## CI
 
-`ci.yml` runs the language matrix as `approval-smoke-shard`, one job per language running `npm run smoke:approvals -- --languages <language>`. `approval-scope` decides whether it runs: always on promotion and release pull requests into `main`, the weekly run and dispatch, and on other pull requests only when approval paths change. `check-approval-shards.mjs` requires every language exactly once with its complete result set (72 cases and 3 reason checks).
+`ci.yml` runs the language matrix as `approval-smoke-shard`, one job per language running `npm run smoke:approvals -- --languages <language>`. `approval-scope` decides whether it runs: always on promotion and release pull requests into `main`, the weekly run and dispatch, and on other pull requests only when approval paths change. `check-approval-shards.mjs` requires every language exactly once with its complete result set (72 cases and 4 reason checks).

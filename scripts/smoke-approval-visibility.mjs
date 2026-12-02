@@ -25,7 +25,7 @@ import { address, consentURI, fixture, rpcAnswer } from "./approval-fixtures.mjs
 export const widths = [320, 360, 412];
 export const fonts = [16, 18, 20, 24];
 export const kinds = ["transfer", "call132", "call2000", "message", "typed", "consent"];
-export const reasonCases = ["fee-pending", "fee-failed", "chain-pending"];
+export const reasonCases = ["fee-pending", "fee-failed", "chain-pending", "queued-double-tap"];
 const height = 640;
 const scale = 2.625;
 
@@ -176,6 +176,11 @@ try {
           return Boolean(found) && inside(found);
         }),
         titleInside: title ? inside(title) : false,
+        // The PIN field sits in the fixed bottom area, so it is always on screen.
+        pinInside: (() => {
+          const pin = dialog.querySelector("input[type=password]");
+          return pin ? inside(pin) : null;
+        })(),
         scrolledAtOpen: scrolled,
         overflowX: dialog.scrollWidth - dialog.clientWidth,
       };
@@ -205,6 +210,7 @@ try {
           const settled = await measure(page, kind);
           record.primaryInside = settled.primaryInside;
           record.actionsInside = settled.actionsInside;
+          record.pinInside = settled.pinInside;
           record.overflowX = settled.overflowX;
         } catch (error) {
           record.error = String(error.message).split("\n")[0];
@@ -215,6 +221,7 @@ try {
         if (record.titleInside === false) problems.push("title not on screen at open");
         if (record.enabled === false) problems.push("primary action stayed disabled without scrolling");
         if (record.primaryInside === false) problems.push("primary action outside the screen");
+        if (record.pinInside === false) problems.push("PIN field outside the screen");
         if (record.actionsInside === false) problems.push("an action button outside the screen");
         if (record.overflowX > 1) problems.push(`horizontal overflow ${record.overflowX}px`);
         record.problems = problems;
@@ -237,6 +244,49 @@ try {
   for (const name of reasonCases) {
     const { context, page } = await newPage(360, 16);
     const record = { language, case: name };
+    if (name === "queued-double-tap") {
+      try {
+        // A promoted request appears under the finger that answered the one
+        // before it: a second tap 150 ms later must not reach it.
+        const message = `0x${Buffer.from("A long message the user never scrolled through. ".repeat(80)).toString("hex")}`;
+        await page.evaluate(({ address, message }) => {
+          const { dappConnectStore: store, qrlStore } = window.__APP_STORE__;
+          qrlStore.activeAccount.accountAddress = address;
+          const dappInfo = { name: "Probe dApp", url: "https://dapp.example", chainId: "0x301825" };
+          const first = { id: 1, sessionId: "queue-probe", method: "qrl_requestAccounts", params: [], dappInfo, timestamp: Date.now() };
+          const second = { id: 2, sessionId: "queue-probe", method: "qrl_signMessage", params: [address, message], dappInfo: { ...dappInfo }, timestamp: Date.now() };
+          store.pendingRequests = [first, second];
+          store.currentApproval = first;
+          store.approvalModalOpen = true;
+        }, { address, message });
+        await page.getByRole("dialog").waitFor();
+        const approve = page.getByRole("button", { name: t("Approve") });
+        assert.equal(await approve.isDisabled(), true, "Approve must wait out the arming window");
+        assert.equal(await untilEnabled(page, "transfer"), true, "Approve never armed");
+        await approve.click();
+        await page.waitForTimeout(150);
+        await page.getByRole("button", { name: t("Approve") }).click({ force: true, timeout: 1000 }).catch(() => {});
+        await page.waitForTimeout(300);
+        const after = await page.evaluate(() => {
+          const { dappConnectStore: store } = window.__APP_STORE__;
+          const dialog = document.querySelector("[role=dialog]");
+          return { current: store.currentApproval?.id ?? null, pending: store.pendingRequests.map((r) => r.id), dialog: dialog?.textContent ?? "" };
+        });
+        record.afterQuickTaps = { current: after.current, pending: after.pending };
+        assert.equal(after.current, 2, "the promoted request must still be current");
+        assert.ok(after.pending.includes(2), "the promoted request must still be pending");
+        assert.ok(!after.dialog.includes("Please enter your PIN"), "the second tap reached the promoted request");
+        assert.equal(await untilEnabled(page, "transfer"), true, "the promoted Approve never armed");
+        await page.getByRole("button", { name: t("Approve") }).click();
+        await page.getByText("Please enter your PIN").waitFor({ timeout: 3000 });
+      } catch (error) {
+        record.error = String(error.message).split("\n")[0];
+        failures.push(record);
+      }
+      reasons.push(record);
+      await context.close();
+      continue;
+    }
     try {
       let release = () => {};
       if (name === "fee-pending") release = holdRpc(feeMethods);

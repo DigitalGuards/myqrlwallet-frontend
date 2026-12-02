@@ -16,7 +16,7 @@ exports[`PIN attempts and lockout in signing form 1`] = `
       ],
     ],
   ],
-  "text": "Example dApphttps://dapp.exampleSign MessageMessage5 byteshelloRaw signed bytes0x68656c6c6fAdvanced: 64-byte SHAKE256 digest0xf9c6c87c7ae05e782888c69e1a019eea9e7d53650039a91a21c031660a9dd0e14d068477f43e8ee81b585708a88f2b3aff9a4307974b8f76799fce9bc151b3aeEnter PIN to signIncorrect PIN. 2 attempts remaining.RejectApproveClose",
+  "text": "Example dApphttps://dapp.exampleSign MessageMessage5 byteshelloRaw signed bytes0x68656c6c6fAdvanced: 64-byte SHAKE256 digest0xf9c6c87c7ae05e782888c69e1a019eea9e7d53650039a91a21c031660a9dd0e14d068477f43e8ee81b585708a88f2b3aff9a4307974b8f76799fce9bc151b3aeIncorrect PIN. 2 attempts remaining.Enter PIN to signRejectApproveClose",
   "title": "",
 }
 `;
@@ -37,7 +37,7 @@ exports[`PIN attempts and lockout in signing form 2`] = `
       ],
     ],
   ],
-  "text": "Example dApphttps://dapp.exampleSign MessageMessage5 byteshelloRaw signed bytes0x68656c6c6fAdvanced: 64-byte SHAKE256 digest0xf9c6c87c7ae05e782888c69e1a019eea9e7d53650039a91a21c031660a9dd0e14d068477f43e8ee81b585708a88f2b3aff9a4307974b8f76799fce9bc151b3aeEnter PIN to signToo many failed attempts. Please wait 2 minutes.RejectApproveClose",
+  "text": "Example dApphttps://dapp.exampleSign MessageMessage5 byteshelloRaw signed bytes0x68656c6c6fAdvanced: 64-byte SHAKE256 digest0xf9c6c87c7ae05e782888c69e1a019eea9e7d53650039a91a21c031660a9dd0e14d068477f43e8ee81b585708a88f2b3aff9a4307974b8f76799fce9bc151b3aeToo many failed attempts. Please wait 2 minutes.Enter PIN to signRejectApproveClose",
   "title": "",
 }
 `;
@@ -1155,7 +1155,7 @@ exports[`qrl_signMessage PIN and signer errors 1`] = `
       ],
     ],
   ],
-  "text": "Example dApphttps://dapp.exampleSign MessageMessage5 byteshelloRaw signed bytes0x68656c6c6fAdvanced: 64-byte SHAKE256 digest0xf9c6c87c7ae05e782888c69e1a019eea9e7d53650039a91a21c031660a9dd0e14d068477f43e8ee81b585708a88f2b3aff9a4307974b8f76799fce9bc151b3aeEnter PIN to signPlease enter your PINRejectApproveClose",
+  "text": "Example dApphttps://dapp.exampleSign MessageMessage5 byteshelloRaw signed bytes0x68656c6c6fAdvanced: 64-byte SHAKE256 digest0xf9c6c87c7ae05e782888c69e1a019eea9e7d53650039a91a21c031660a9dd0e14d068477f43e8ee81b585708a88f2b3aff9a4307974b8f76799fce9bc151b3aePlease enter your PINEnter PIN to signRejectApproveClose",
   "title": "",
 }
 `;
@@ -1255,7 +1255,7 @@ exports[`qrl_signTypedData PIN and signer errors 1`] = `
       }
     ]
   }
-}Only sign data from sites you trust. A signed challenge can be used to authenticate as you.Advanced: 64-byte SHAKE256 digest0x3905e876d4bacadd948338fb36d6b395fe24b7ce44dfd43eddd0b68d17a77dac4f5b9e78c969dc94bcc4017dbaa4a92c29460e954f6e080fe6dbe06e25bd723eEnter PIN to signPlease enter your PINRejectApproveClose",
+}Only sign data from sites you trust. A signed challenge can be used to authenticate as you.Advanced: 64-byte SHAKE256 digest0x3905e876d4bacadd948338fb36d6b395fe24b7ce44dfd43eddd0b68d17a77dac4f5b9e78c969dc94bcc4017dbaa4a92c29460e954f6e080fe6dbe06e25bd723ePlease enter your PINEnter PIN to signRejectApproveClose",
   "title": "",
 }
 `;

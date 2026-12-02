@@ -14,6 +14,7 @@ import { NetworkSettings } from "../NetworkSettings/NetworkSettings";
 import { StorageUtil } from "@/utils/storage";
 import {
   decryptStoredSeedAsync,
+  verifyStoredSeedPinAsync,
   getAddressFromMnemonicAsync,
   WalletEncryptionUtil,
 } from "@/utils/crypto";
@@ -99,6 +100,7 @@ jest.mock("@/utils/crypto", () => ({
   CryptoOperationError: class extends Error {},
   CryptoErrorCode: {},
   decryptStoredSeedAsync: jest.fn(),
+  verifyStoredSeedPinAsync: jest.fn(),
   getAddressFromMnemonicAsync: jest.fn(),
   WalletEncryptionUtil: {
     validatePassword: () => true,
@@ -130,6 +132,7 @@ beforeEach(() => {
   mockLocationState = null;
   mockStore.qrlStore.activeAccount.accountAddress = address;
   mockSelectBlockchain.mockResolvedValue(undefined);
+  jest.mocked(verifyStoredSeedPinAsync).mockResolvedValue(undefined);
   jest.mocked(StorageUtil).getWalletSettings.mockResolvedValue(settings);
   jest.mocked(StorageUtil).setWalletSettings.mockResolvedValue(undefined);
   jest.mocked(StorageUtil).hasEncryptedSeeds.mockResolvedValue(true);
@@ -268,13 +271,14 @@ describe("Ask for my PIN at every approval", () => {
     fireEvent.click(await row());
     expect(readAskPinAtApproval()).toBe(true);
     expect(screen.queryByText("Enter your PIN to turn this off.")).toBeNull();
+    expect(verifyStoredSeedPinAsync).not.toHaveBeenCalled();
     expect(decryptStoredSeedAsync).not.toHaveBeenCalled();
   });
 
   it("asks for the PIN to turn off and keeps it on after a wrong PIN or Cancel", async () => {
     mockShell = "native";
     saveAskPinAtApproval(true);
-    jest.mocked(decryptStoredSeedAsync).mockRejectedValue(
+    jest.mocked(verifyStoredSeedPinAsync).mockRejectedValue(
       Object.assign(new Error("Incorrect PIN"), { code: "INCORRECT_PIN" }),
     );
     render(<Settings />);
@@ -301,7 +305,8 @@ describe("Ask for my PIN at every approval", () => {
     await waitFor(() => {
       expect(readAskPinAtApproval()).toBe(false);
     });
-    expect(decryptStoredSeedAsync).toHaveBeenCalledWith("TEST_NET", address, "active ciphertext", "123456");
+    expect(verifyStoredSeedPinAsync).toHaveBeenCalledWith(address, "active ciphertext", "123456", expect.anything());
+    expect(decryptStoredSeedAsync).not.toHaveBeenCalled();
   });
 });
 

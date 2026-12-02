@@ -41,6 +41,7 @@ import {
 } from "@/utils/nativeApp";
 import { useHasNativeInjectedPin } from "@/hooks/useHasNativeInjectedPin";
 import { useAskPinAtApproval } from "@/hooks/useAskPinAtApproval";
+import { useArmingWindow } from "@/hooks/useArmingWindow";
 import { readAskPinAtApproval } from "@/utils/approvalPinSetting";
 import { shouldPromptReturnToBrowser } from "./returnToBrowserHint";
 import {
@@ -324,6 +325,8 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   // the previous one is answered), briefly ignore dismissals: a double-click
   // on the X must not reject a request the user never saw rendered.
   const approvalShownAtRef = useRef(0);
+  // Approve ignores taps for a moment after the dialog is shown (see the hook).
+  const { armed, isArmed } = useArmingWindow();
   /**
    * The fee this approval may sign, read at the moment of the tap.
    *
@@ -439,7 +442,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   const connectedChainId = currentChainPreview?.status === "ready" ? currentChainPreview.chainId : undefined;
 
   const handleApprove = useCallback(async () => {
-    if (!currentApproval || currentApproval !== dappConnectStore.currentApproval) return;
+    if (!isArmed() || !currentApproval || currentApproval !== dappConnectStore.currentApproval) return;
     // A store update and a keyboard event can share a tick before React commits
     // the new review. Bind this action to the content of its rendered review.
     if (reviewedContent !== reviewContentKey(dappConnectStore.currentApproval,
@@ -1369,7 +1372,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
       approveInFlightRef.current = false;
       if (isStillCurrent()) setLoading(false);
     }
-  }, [currentApproval, pin, dappConnectStore, qrlStore, blockchain, reviewedContent, chainApprovalPending, requiresChainCheck, web3, vaultBlocked, t]);
+  }, [currentApproval, pin, dappConnectStore, qrlStore, blockchain, reviewedContent, chainApprovalPending, requiresChainCheck, web3, vaultBlocked, isArmed, t]);
 
   const handleReject = useCallback(() => {
     if (signingFailure) {
@@ -1490,15 +1493,17 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
     approvedFeeRef.current = approvedFee;
   }, [approvedFee]);
 
-  // The one reason Approve is dark right now, shown under the buttons. A
-  // failed check comes first because it needs the user's Retry; then the
-  // checks that finish by themselves.
-  const approveHint: "chainFailed" | "feeFailed" | "chainPending" | "feePending" | null =
-    chainCheckFailed ? "chainFailed"
-      : isTransaction && feePreview?.status === "failed" ? "feeFailed"
-        : chainApprovalPending ? "chainPending"
-          : feeApprovalPending ? "feePending"
-            : null;
+  // The one reason Approve is disabled right now, shown under the buttons;
+  // null while it is enabled or only waiting out the arming window. A vault
+  // block never clears, so it comes first. A failed check comes next because
+  // it needs the user's Retry; then the checks that finish by themselves.
+  const approveHint: "vault" | "chainFailed" | "feeFailed" | "chainPending" | "feePending" | null =
+    vaultBlocked ? "vault"
+      : chainCheckFailed ? "chainFailed"
+        : feeApprovalPending && feePreview?.status === "failed" ? "feeFailed"
+          : chainApprovalPending ? "chainPending"
+            : feeApprovalPending ? "feePending"
+              : null;
 
   return (
     <Dialog
@@ -1554,7 +1559,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
         <div
           role="region"
           aria-label={t("dapps:requestDetails")}
-          className={`review-text min-h-32 flex-1 space-y-4 overflow-y-auto overscroll-contain ${
+          className={`review-text min-h-20 flex-1 space-y-4 overflow-y-auto overscroll-contain ${
             method === 'qrl_requestAccounts' && qrlStore.activeAccount.accountAddress ? 'px-6 py-0'
               : requestedChainId !== undefined ? 'px-6 py-2' : 'p-6'
           } max-[240px]:p-3`}
@@ -1744,45 +1749,49 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
                   </p>
                 </div>
               )}
-
-              {/* PIN entry is web/native only. On desktop the signer session is
-                  already unlocked and signing does not re-prompt. */}
-              {needsPin && (!hasNativePin || askPinEveryTime) && !isDesktop && (
-                <div>
-                  <label className="mb-1 block text-sm font-medium">{t("dapps:pinToSign")}</label>
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="one-time-code"
-                    value={pin}
-                    onChange={(e) => {
-                      setPin(e.target.value);
-                      setError(null);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        if (pin && !loading && !feeApprovalPending && !chainApprovalPending && !vaultBlocked) void handleApprove();
-                      }
-                    }}
-                    placeholder={t("dapps:enterPin")}
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    ref={focusPinField}
-                  />
-                </div>
-              )}
-
-              {error !== null && <p className="text-sm text-destructive">{formatDAppRequestError(error, method)}</p>}
             </div>
           )}
         </div>
 
         {/* Footer buttons */}
         <div className="shrink-0 border-t border-border px-4 py-4">
+          {!signingFailure && !isTxTerminal && !isTxInProgress && (
+            <div className="mb-2 space-y-2">
+            {error !== null && <p className="text-sm text-destructive">{formatDAppRequestError(error, method)}</p>}
+
+            {/* PIN entry is web/native only. On desktop the signer session is
+                already unlocked and signing does not re-prompt. */}
+            {needsPin && (!hasNativePin || askPinEveryTime) && !isDesktop && (
+              <div>
+                <label className="mb-1 block text-sm font-medium">{t("dapps:pinToSign")}</label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="one-time-code"
+                  value={pin}
+                  onChange={(e) => {
+                    setPin(e.target.value);
+                    setError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (pin && !loading && !feeApprovalPending && !chainApprovalPending && !vaultBlocked) void handleApprove();
+                    }
+                  }}
+                  placeholder={t("dapps:enterPin")}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  ref={focusPinField}
+                />
+              </div>
+            )}
+            </div>
+          )}
           {approveHint && !signingFailure && !isTxInProgress && (
             <p id="approval-reason" role="status" className="mb-2 text-xs text-muted-foreground">{t(
-                approveHint === "chainFailed" ? "dapps:chainUnavailable"
+                approveHint === "vault" ? "dapps:vaultRefundError"
+                  : approveHint === "chainFailed" ? "dapps:chainUnavailable"
                   : approveHint === "feeFailed" ? "dapps:feeUnavailable"
                     : approveHint === "chainPending" ? "dapps:waitingChain"
                       : "dapps:waitingFee",
@@ -1808,7 +1817,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
                 onClick={() => {
                   void handleApprove();
                 }}
-                disabled={loading || feeApprovalPending || chainApprovalPending || vaultBlocked}
+                disabled={loading || !armed || feeApprovalPending || chainApprovalPending || vaultBlocked}
                 aria-describedby={[
                   approveHint && approveHint !== "chainPending" && "approval-reason",
                   chainApprovalPending && "approval-chain-hint",

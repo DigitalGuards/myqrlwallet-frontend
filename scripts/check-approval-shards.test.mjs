@@ -15,7 +15,7 @@ function completeLanguage(language) {
     language,
     exitCode: 0,
     results: many(72),
-    reasons: many(3),
+    reasons: many(4),
   };
 }
 
@@ -91,7 +91,7 @@ test("missing, extra, failed, foreign and incomplete results fail", async () => 
       reports.en.languages[0].results.pop();
     },
     "missing reason checks": (reports) => {
-      reports.es.languages[0].reasons = many(2);
+      reports.es.languages[0].reasons = many(3);
     },
   };
   for (const [name, edit] of Object.entries(cases)) {

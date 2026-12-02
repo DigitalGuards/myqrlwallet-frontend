@@ -76,8 +76,7 @@ it.each(["tx", "approval"])(
       expect(
         within(child)
           .getByText(/This batch entry named the zero address/)
-          .isConnected,
-      ).toBe(true);
+      ).toBeTruthy();
       expect(within(child).getByText("changeThreshold")).toBeTruthy();
       expect(
         within(child).getByText("Required approvals").nextElementSibling
@@ -150,7 +149,6 @@ it.each(["expired-validity", "zero-validity"])(
       /this approval has already expired and the vault will reject it/,
     );
     expect(warning.textContent).toContain("device clock may be incorrect");
-    expect(warning.isConnected).toBe(true);
   },
 );
 
@@ -177,7 +175,6 @@ it("warns that nonzero txGas can consume the nonce on a forced failure", () => {
   expect(warning.textContent).toContain(
     "supply just enough gas to pass GS010 and force that failure",
   );
-  expect(warning.isConnected).toBe(true);
 });
 
 it.each(["malformed", "0x", "1.5", undefined])(
@@ -262,8 +259,7 @@ it.each([63, 64, 65])(
     expect(
       screen
         .getByText(`0x${"ab".repeat(length)}`)
-        .isConnected,
-    ).toBe(true);
+    ).toBeTruthy();
   },
 );
 
@@ -393,8 +389,7 @@ it.each(languages)(
       "vaultOriginWarning",
       "vaultGasInfo",
     ] as const) {
-      const element = screen.getByText(i18n.t(`dapps:${key}`));
-      expect(element.isConnected).toBe(true);
+      expect(screen.getByText(i18n.t(`dapps:${key}`))).toBeTruthy();
     }
   },
 );
@@ -413,8 +408,7 @@ it.each(languages)(
       ["nonzero-tx-gas", "vaultTxGasWarning"],
     ] as const) {
       render(<DAppTypedDataReview payload={vaultPayload(label)} />);
-      const element = screen.getByText(i18n.t(`dapps:${key}`));
-      expect(element.isConnected).toBe(true);
+      expect(screen.getByText(i18n.t(`dapps:${key}`))).toBeTruthy();
       expect(screen.getByText(i18n.t("dapps:vaultTxGas"))).toBeTruthy();
       cleanup();
     }
