@@ -255,6 +255,10 @@ try {
       try {
         // A promoted request appears under the finger that answered the one
         // before it: a second tap 150 ms later must not reach it.
+        // The wallet keeps overwriting the active account for a moment after
+        // its instance is up (stored account hydration), so let that settle
+        // before the fixture account is set.
+        await page.waitForTimeout(2500);
         const message = `0x${Buffer.from("A long message the user never scrolled through. ".repeat(80)).toString("hex")}`;
         await page.evaluate(({ address, message }) => {
           const { dappConnectStore: store, qrlStore } = window.__APP_STORE__;
