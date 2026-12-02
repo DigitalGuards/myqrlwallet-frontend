@@ -118,7 +118,7 @@ const mockStore: {
 // These tests exercise other behaviour; the arming window has its own tests.
 jest.mock("@/hooks/useArmingWindow", () => ({
   APPROVAL_ARMING_MS: 1000,
-  useArmingWindow: () => ({ armed: true, isArmed: () => true }),
+  useArmingWindow: () => ({ armed: true, isArmed: () => true, rearm: () => undefined }),
 }));
 jest.mock("mobx-react-lite", () => ({
   observer: (component: unknown) => component,

@@ -6,7 +6,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { configure } from "mobx";
+import { configure, observable } from "mobx";
 import DAppApprovalModal from "../DAppApprovalModal";
 import DAppConnectConsentModal from "../DAppConnectConsentModal";
 import DAppConnectStore from "@/stores/dappConnectStore";
@@ -39,7 +39,7 @@ let rejectRequestSpy: jest.SpiedFunction<typeof dappConnectService.rejectRequest
 let approveRequestSpy: jest.SpiedFunction<typeof dappConnectService.approveRequest>;
 let mockActiveNetwork: { name: string } | undefined;
 const mockQrlStore = {
-  activeAccount: { accountAddress: address },
+  activeAccount: observable({ accountAddress: address }),
   qrlConnection: { blockchain: "TEST_NET" },
   qrlAccounts: { isLoading: false },
   qrlInstance: { requestManager: { send: () => Promise.resolve("0x301825") } },
@@ -55,7 +55,7 @@ jest.mock("@/hooks/useArmingWindow", () => {
   return {
     ...actual,
     useArmingWindow: (ms?: number) =>
-      mockRealArming ? actual.useArmingWindow(ms) : { armed: true, isArmed: () => true },
+      mockRealArming ? actual.useArmingWindow(ms) : { armed: true, isArmed: () => true, rearm: () => undefined },
   };
 });
 jest.mock("@/stores/store", () => ({
@@ -1376,6 +1376,104 @@ describe("arming window after a dialog is shown", () => {
   const tapApprove = () => act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
+  });
+
+  describe("starts again when what Approve waited for arrives", () => {
+    const decrypts = () => jest.mocked(decryptStoredSeedWithPin).mock.calls.length;
+    const approveDisabled = () => screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled");
+    const advance = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+    const show = (method: string, id: number) => {
+      const pending = request(method, id);
+      mockDappStore.pendingRequests = [pending];
+      mockDappStore.currentApproval = pending;
+      mockDappStore.approvalModalOpen = true;
+      render(<DAppApprovalModal />);
+    };
+    const fee = { maxFeePerGas: 2n, maxPriorityFeePerGas: 1n, expectedFeePerGas: 1n };
+
+    it("typed data: a network check that resolves late into the mismatch warning", async () => {
+      const read = deferred<string>();
+      jest.spyOn(mockQrlStore.qrlInstance.requestManager, "send").mockReturnValueOnce(read.promise);
+      show("qrl_signTypedData", 7);
+      await advance(1500);
+      // Taps while the check is pending do nothing.
+      await tapApprove();
+      await tapApprove();
+      expect(decrypts()).toBe(0);
+      await act(async () => { read.resolve("0x1"); await read.promise; });
+      expect(screen.getByRole("alert").textContent).toContain("differs from the connected chain (1)");
+      expect(approveDisabled()).toBe(true);
+      await tapApprove();
+      await advance(APPROVAL_ARMING_MS - 1);
+      await tapApprove();
+      expect(decrypts()).toBe(0);
+      await advance(2);
+      expect(approveDisabled()).toBe(false);
+      await tapApprove();
+      expect(decrypts()).toBe(1);
+    });
+
+    it("a transaction: the fee fails, Retry, the fee arrives", async () => {
+      jest.spyOn(logger, "warn").mockImplementation(() => undefined);
+      const second = deferred<FeeQuote>();
+      jest.mocked(quoteFees).mockReset()
+        .mockRejectedValueOnce(new Error("RPC unavailable"))
+        .mockReturnValueOnce(second.promise);
+      show("qrl_sendTransaction", 8);
+      await advance(APPROVAL_ARMING_MS + 100);
+      expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+      expect(approveDisabled()).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await act(async () => { second.resolve(fee); await second.promise; });
+      expect(approveDisabled()).toBe(true);
+      await tapApprove();
+      expect(decrypts()).toBe(0);
+      await advance(APPROVAL_ARMING_MS - 1);
+      await tapApprove();
+      expect(decrypts()).toBe(0);
+      await advance(2);
+      expect(approveDisabled()).toBe(false);
+      await tapApprove();
+      expect(decrypts()).toBe(1);
+    });
+
+    it("a transaction whose first fee arrives 300 ms after the dialog is live one second after the fee, never earlier", async () => {
+      const first = deferred<FeeQuote>();
+      jest.mocked(quoteFees).mockReset().mockReturnValueOnce(first.promise);
+      show("qrl_sendTransaction", 9);
+      await advance(300);
+      await act(async () => { first.resolve(fee); await first.promise; });
+      // The dialog itself is long past one second from here on.
+      await advance(APPROVAL_ARMING_MS - 1);
+      expect(approveDisabled()).toBe(true);
+      await tapApprove();
+      expect(decrypts()).toBe(0);
+      await advance(2);
+      expect(approveDisabled()).toBe(false);
+    });
+
+    it("a message signature has no check: live one second after it shows", async () => {
+      show("qrl_signMessage", 10);
+      await advance(APPROVAL_ARMING_MS - 1);
+      expect(approveDisabled()).toBe(true);
+      await advance(1);
+      expect(approveDisabled()).toBe(false);
+    });
+
+    it("typing the PIN does not close Approve; an account change in place does", async () => {
+      mockNativePin = "";
+      show("qrl_signMessage", 11);
+      await advance(APPROVAL_ARMING_MS);
+      expect(approveDisabled()).toBe(false);
+      fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "1234" } });
+      fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "12345" } });
+      expect(approveDisabled()).toBe(false);
+      act(() => { mockQrlStore.activeAccount.accountAddress = `Q${"c".repeat(128)}`; });
+      expect(approveDisabled()).toBe(true);
+      await advance(APPROVAL_ARMING_MS);
+      expect(approveDisabled()).toBe(false);
+      mockQrlStore.activeAccount.accountAddress = address;
+    });
   });
 
   it.each([false, true])("a second tap right after the first never signs the promoted request (v3=%s)", async (v3) => {

@@ -11,7 +11,7 @@ import { formatUnits } from "@/utils/web3/units";
  * Single source of truth for all dApp request approvals.
  */
 
-import { useState, useCallback, useEffect, useEffectEvent, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef } from "react";
 import { toJS } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useStore } from "@/stores/store";
@@ -326,7 +326,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   // on the X must not reject a request the user never saw rendered.
   const approvalShownAtRef = useRef(0);
   // Approve ignores taps for a moment after the dialog is shown (see the hook).
-  const { armed, isArmed } = useArmingWindow();
+  const { armed, isArmed, rearm } = useArmingWindow();
   /**
    * The fee this approval may sign, read at the moment of the tap.
    *
@@ -1489,6 +1489,25 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
     isTransaction,
     approvedFee,
   });
+
+  // Approve was waiting for a fee or a network check: when it stops waiting,
+  // new information has just appeared, so the arming window starts again. It
+  // starts again as well when the reviewed content changes in place. Nothing
+  // else restarts it (not typing, not a re-render, not a signature in flight).
+  // Layout effects, so the window is closed in the same commit that shows the
+  // new information: no frame is painted, and no tap is handled, with an
+  // enabled button in between.
+  const approveBlocking = feeApprovalPending || chainApprovalPending;
+  const wasBlockingRef = useRef(approveBlocking);
+  useLayoutEffect(() => {
+    if (wasBlockingRef.current && !approveBlocking) rearm();
+    wasBlockingRef.current = approveBlocking;
+  }, [approveBlocking, rearm]);
+  const shownContentRef = useRef(reviewedContent);
+  useLayoutEffect(() => {
+    if (shownContentRef.current !== reviewedContent) rearm();
+    shownContentRef.current = reviewedContent;
+  }, [reviewedContent, rearm]);
   useEffect(() => {
     approvedFeeRef.current = approvedFee;
   }, [approvedFee]);
