@@ -46,6 +46,11 @@ import {
 } from "./accountBinding";
 import { SessionStore } from "./SessionStore";
 import {
+  connectDiagnostic,
+  requestClass,
+  type ConnectDiagnosticCode,
+} from "./connectDiagnostics";
+import {
   PENDING_DAPP_INFO,
   dappInfoEquals,
   parseDAppInfo,
@@ -153,6 +158,26 @@ function isExpectedDappFrame(
 }
 
 const ACCOUNT_STATE_WAIT_MS = 20_000;
+
+/** The fixed word the app's diagnostics gets for each fail-closed reason. */
+type FailClosedReason =
+  | "relay send outcome unknown"
+  | "wallet chain id unavailable"
+  | "session checkpoint failed"
+  | "invalid dApp origin metadata"
+  | "dApp origin metadata changed after being pinned"
+  | "session status persistence failed"
+  | "message encryption failed";
+
+const FAIL_CLOSED_CODES: Readonly<Record<FailClosedReason, ConnectDiagnosticCode>> = {
+  "relay send outcome unknown": "send_outcome_unknown",
+  "wallet chain id unavailable": "chain_id_unavailable",
+  "session checkpoint failed": "checkpoint_failed",
+  "invalid dApp origin metadata": "origin_invalid",
+  "dApp origin metadata changed after being pinned": "origin_changed",
+  "session status persistence failed": "status_persist_failed",
+  "message encryption failed": "encrypt_failed",
+};
 
 /** The slice of the wallet store the first reconnect needs. */
 export interface AccountStateSource {
@@ -587,6 +612,7 @@ export class DAppConnectService {
       requireTombstone: boolean;
       completion: Promise<void>;
       success: boolean;
+      why: ConnectDiagnosticCode;
     }
   >();
   // Consecutive post-handshake AEAD open failures per channel (desync detector).
@@ -706,7 +732,7 @@ export class DAppConnectService {
       .then(async () => {
         await Promise.all(
           staleChannels.map((channelId) =>
-            this.teardownSession(channelId, true, false, false, false),
+            this.teardownSession(channelId, true, false, false, false, "epoch"),
           ),
         );
         this.handlers?.onSessionsChanged();
@@ -882,7 +908,7 @@ export class DAppConnectService {
       },
       onTerminated: () => {
         // Auto-rejoin saw the channel tombstoned (dApp closed it). Tear down.
-        void this.disconnectSession(channelId, false);
+        void this.disconnectSession(channelId, false, "dapp");
       },
     });
 
@@ -1373,7 +1399,7 @@ export class DAppConnectService {
           // the correct behaviour on a security failure (prevents any
           // subsequent buffered message on this compromised channel from
           // being processed during the 800ms TERMINATE flush window).
-          await this.disconnectSession(channelId, false).catch((err: unknown) =>
+          await this.disconnectSession(channelId, false, "fail_closed").catch((err: unknown) =>
             {
               logger.error("[DAppConnect] disconnect-on-ack-fail failed:", err);
             },
@@ -1454,11 +1480,12 @@ export class DAppConnectService {
         logger.error("[DAppConnect] Failed to decrypt message:", opened.error);
         const failures = (this.decryptFailures.get(channelId) ?? 0) + 1;
         this.decryptFailures.set(channelId, failures);
+        connectDiagnostic("decrypt_failure", channelId, { n: failures });
         if (failures >= MAX_DECRYPT_FAILURES) {
           dlog(`AEAD stream desynced on ${channelId}; terminating session`);
           // explicit=true tombstones the channel (close_channel): an
           // encrypted TERMINATE would be undecipherable to a desynced dApp.
-          await this.teardownSession(channelId, true, false, true, false);
+          await this.teardownSession(channelId, true, false, true, false, "desync");
           return "abort";
         }
         // A failed open advances `last` (marked above) and is confirmed.
@@ -1543,6 +1570,7 @@ export class DAppConnectService {
         } catch {
           const id = msg["id"];
           if (RequestHandler.isValidJsonRpcId(id)) {
+            connectDiagnostic("request_in", channelId, { code: "other" });
             await this.sendJsonRpcResponse(channelId, {
               jsonrpc: "2.0",
               id,
@@ -1552,6 +1580,9 @@ export class DAppConnectService {
           return;
         }
         const { method, id, params } = request;
+        // Every request that will get a response is reported, so request_in and
+        // request_out pair; "other" when no class is known.
+        connectDiagnostic("request_in", channelId, { code: requestClass(method) });
 
         if (!conn.originatorInfoReceived) {
           await this.sendJsonRpcResponse(channelId, {
@@ -1697,6 +1728,7 @@ export class DAppConnectService {
       }
 
       case MessageType.TERMINATE: {
+        connectDiagnostic("terminate_received", channelId);
         // Await the teardown: the message queue is per-channel, so
         // halting it while we finalize this same channel is the correct
         // behaviour - any further buffered messages for a channel that's
@@ -1704,7 +1736,7 @@ export class DAppConnectService {
         // TERMINATE is a remote close (the dApp already left on its side), so
         // it should emit leave_channel and record a non-explicit disconnect,
         // matching the relay 'close' path, with a transient leave.
-        await this.disconnectSession(channelId, false).catch((err: unknown) =>
+        await this.disconnectSession(channelId, false, "dapp").catch((err: unknown) =>
           {
             logger.error("[DAppConnect] disconnect-on-terminate failed:", err);
           },
@@ -2026,7 +2058,11 @@ export class DAppConnectService {
     }
   }
 
-  async disconnectSession(channelId: string, explicit = true): Promise<boolean> {
+  async disconnectSession(
+    channelId: string,
+    explicit = true,
+    why: ConnectDiagnosticCode = "user",
+  ): Promise<boolean> {
     if (
       !this.ownership.owns(channelId) &&
       !(await this.ownership.acquire(channelId))
@@ -2056,6 +2092,7 @@ export class DAppConnectService {
         return false;
       }
       this.ownership.release(channelId);
+      connectDiagnostic("session_removed", channelId, { code: why });
       this.handlers?.onSessionDisconnected(channelId);
       this.handlers?.onSessionsChanged();
       // An offline pairing removed from the banner: without this the app's
@@ -2063,7 +2100,7 @@ export class DAppConnectService {
       this.notifyNativeDisconnected(channelId, true);
       return true;
     }
-    return this.teardownSession(channelId, explicit, true);
+    return this.teardownSession(channelId, explicit, true, true, explicit, why);
   }
 
   private async tombstoneStoredSession(session: DAppSession): Promise<boolean> {
@@ -2115,7 +2152,7 @@ export class DAppConnectService {
       logger.warn(
         `[DAppConnect] relay will not take ${channelId} back and a sealed frame is undelivered; retiring the pairing`,
       );
-      void this.teardownSession(channelId, false, false, false, false).catch(
+      void this.teardownSession(channelId, false, false, false, false, "fail_closed").catch(
         (err: unknown) => {
           logger.error("[DAppConnect] retire after abandon failed:", err);
         },
@@ -2164,6 +2201,7 @@ export class DAppConnectService {
     sendTerminate: boolean,
     awaitInflight = true,
     requireTombstone = explicit,
+    why: ConnectDiagnosticCode = "user",
   ): Promise<boolean> {
     dlog(`disconnectSession called for ${channelId}`);
     this.clearDappLeaveTimeout(channelId);
@@ -2181,6 +2219,7 @@ export class DAppConnectService {
     // produces the durable tombstone rather than a transient leave.
     const inflight = this.finalizing.get(channelId);
     if (inflight) {
+      if (explicit && !inflight.explicit) inflight.why = why;
       if (explicit) inflight.explicit = true;
       if (!sendTerminate) inflight.sendTerminate = false;
       if (requireTombstone) inflight.requireTombstone = true;
@@ -2197,6 +2236,7 @@ export class DAppConnectService {
       requireTombstone,
       completion,
       success: false,
+      why,
     };
     this.finalizing.set(channelId, teardown);
     const isExplicitDisconnect = (): boolean => teardown.explicit;
@@ -2278,6 +2318,11 @@ export class DAppConnectService {
         teardown.success = false;
       }
       this.ownership.release(channelId);
+      // Only a removal that went through: finalize can still return false and
+      // keep the pairing.
+      if (teardown.success) {
+        connectDiagnostic("session_removed", channelId, { code: teardown.why });
+      }
       this.handlers?.onSessionDisconnected(channelId);
       this.handlers?.onSessionsChanged();
 
@@ -2300,12 +2345,16 @@ export class DAppConnectService {
         conn.keyExchange.areKeysExchanged() &&
         conn.socketClient.isJoined()
       ) {
-        await Promise.race([
+        const terminateOutcome = await Promise.race([
           this.sendEncrypted(channelId, { type: MessageType.TERMINATE }),
-          new Promise((resolve) =>
-            setTimeout(resolve, TERMINATE_SEND_TIMEOUT_MS),
+          new Promise<"timeout">((resolve) =>
+            setTimeout(() => {
+              resolve("timeout");
+            }, TERMINATE_SEND_TIMEOUT_MS),
           ),
         ]);
+        // Reported once the send resolved as sent; a failure or timeout says nothing.
+        if (terminateOutcome === "sent") connectDiagnostic("terminate_sent", channelId);
       }
     } finally {
       // Always release the in-flight guard, even if finalize() throws (e.g. a
@@ -2477,7 +2526,7 @@ export class DAppConnectService {
             onTerminated: () => {
               // The dApp closed the channel while we were transiently away
               // (auto-rejoin saw the tombstone). Drop the dead session.
-              void this.disconnectSession(session.id, false);
+              void this.disconnectSession(session.id, false, "dapp");
             },
           });
 
@@ -2817,11 +2866,12 @@ export class DAppConnectService {
     // close_channel, so we do not bounce a redundant close back to the relay.
     if (data.event === "close") {
       this.clearDappLeaveTimeout(channelId);
-      void this.disconnectSession(channelId, false);
+      void this.disconnectSession(channelId, false, "dapp");
       return;
     }
 
     if (data.event === "join" && data.clientType === "dapp") {
+      connectDiagnostic("dapp_back", channelId);
       this.clearDappLeaveTimeout(channelId);
       // If the handshake is still open, the (re)joining dApp may have
       // missed our SYNACK; re-send it (idempotent on the dApp side).
@@ -2835,6 +2885,7 @@ export class DAppConnectService {
     ) {
       const conn = this.connections.get(channelId);
       if (!conn) return;
+      connectDiagnostic("dapp_left", channelId);
       if (!conn.keyExchange.areKeysExchanged() && data.event === "leave") {
         // The dApp DELIBERATELY left (leave_channel) before the handshake
         // completed. There is no established session to grace-hold, and an
@@ -2843,7 +2894,7 @@ export class DAppConnectService {
         // closed now; it also stops a later relay-buffered ACK completing
         // the handshake into a ghost CONNECTED session.
         dlog(`dApp left before handshake completed; tearing down ${channelId}`);
-        void this.disconnectSession(channelId, false);
+        void this.disconnectSession(channelId, false, "dapp");
         return;
       }
       // Transient pre-handshake socket drop ('disconnect') gets the normal
@@ -2905,7 +2956,7 @@ export class DAppConnectService {
       // after this reap is told the channel is terminated and shows
       // Disconnected, never "unreachable, session kept". Fire-and-forget: this
       // is a setTimeout callback, nothing to await into.
-      void this.disconnectSession(channelId, true);
+      void this.disconnectSession(channelId, true, "stale");
     }, DAPP_REJOIN_GRACE_MS);
     this.dappLeaveTimers.set(channelId, timeout);
     dlog(`Scheduled stale-session timeout for channel ${channelId}`);
@@ -3323,15 +3374,18 @@ export class DAppConnectService {
   private async failClosedCryptoState(
     channelId: string,
     conn: ActiveConnection,
-    reason: string,
+    reason: FailClosedReason,
   ): Promise<void> {
     if (this.connections.get(channelId) !== conn) return;
     conn.cryptoUsable = false;
+    connectDiagnostic("fail_closed", channelId, {
+      code: FAIL_CLOSED_CODES[reason],
+    });
     dlog(`Failing closed for ${channelId}: ${reason}`);
     // Do not attempt an encrypted TERMINATE: the durable counter state is
     // unknown. A relay tombstone communicates permanent teardown without
     // consuming another AEAD nonce.
-    await this.teardownSession(channelId, true, false, false, false).catch(
+    await this.teardownSession(channelId, true, false, false, false, "fail_closed").catch(
       (err: unknown) =>
         {
           logger.error("[DAppConnect] Fail-closed teardown failed:", err);
@@ -3350,6 +3404,9 @@ export class DAppConnectService {
     // The SDK rejects error messages over 1024 characters. Bound every error
     // before encryption and queuing so validation failures always get an answer.
     const error = response.error;
+    connectDiagnostic("request_out", channelId, {
+      code: error ? (error.code === 4001 ? "declined" : "error") : "approved",
+    });
     const boundedResponse = error && error.message.length > 512
       ? { ...response, error: { ...error, message: `${error.message.slice(0, 509)}...` } }
       : response;
