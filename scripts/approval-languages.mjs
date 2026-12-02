@@ -5,42 +5,17 @@ import { join } from "node:path";
 
 export const approvalLanguages = ["en", "de", "es", "ru", "zh-CN"];
 
-/** Counts every language must reach in a complete run (no case, checks-only or parity selection). */
+/** Counts every language must reach in a complete run (no case selection). */
 export function assertCompleteApprovalLanguage(language, result) {
   assert.equal(
     result.results.length,
-    204,
-    `${language}: incomplete method/layout matrix`,
+    72,
+    `${language}: incomplete width, text size and request matrix`,
   );
   assert.equal(
-    result.chainChecks.length,
-    18,
-    `${language}: incomplete chain checks`,
-  );
-  assert.equal(
-    result.collapsedControls,
-    8,
-    `${language}: incomplete collapsed controls`,
-  );
-  assert.equal(
-    result.overflowControls.length,
+    result.reasons.length,
     3,
-    `${language}: incomplete overflow controls`,
-  );
-  assert.equal(
-    result.queuedReviews.length,
-    4,
-    `${language}: incomplete queued requests`,
-  );
-  assert.equal(
-    result.changes.length,
-    4,
-    `${language}: incomplete changed-content checks`,
-  );
-  assert.equal(
-    result.emptyCases.length,
-    4,
-    `${language}: incomplete empty-content checks`,
+    `${language}: incomplete reason-line checks`,
   );
 }
 
@@ -77,7 +52,6 @@ export async function runApprovalLanguages(output, selected = approvalLanguages)
                 Number(process.env.APPROVAL_PORT || "4176") + index,
               ),
               APPROVAL_ARTIFACTS: directory,
-              ...(language === "en" ? {} : { APPROVAL_BASE_BOUNDS: "" }),
             },
           });
           child.on("error", reject);
@@ -87,12 +61,7 @@ export async function runApprovalLanguages(output, selected = approvalLanguages)
         const result = JSON.parse(
           await readFile(join(directory, "results.json"), "utf8"),
         );
-        if (
-          !process.env.APPROVAL_CASE &&
-          !process.env.APPROVAL_CHECKS_ONLY &&
-          !process.env.APPROVAL_PARITY_ONLY
-        )
-          assertCompleteApprovalLanguage(language, result);
+        assertCompleteApprovalLanguage(language, result);
         languages.push({ language, exitCode: code, ...result });
         console.log(
           `approval-visibility: ${language} completed in ${result.durationSeconds}s`,

@@ -1,30 +1,16 @@
 import assert from "node:assert/strict";
 import { address, fixture, methods } from "./approval-fixtures.mjs";
 
-/** Scroll through short synthetic reviews. The independent full visibility matrix is smoke:approvals. */
+/** The action is enabled as soon as the dialog is up: no scrolling is required. The independent browser smoke is smoke:approvals. */
 async function readReview(page, action) {
-  await page.evaluate(async () => {
-    const dialog = document.querySelector("[role=dialog]");
-    const frame = () =>
-      new Promise((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      );
-    const seen = new Set();
-    for (let i = 0; i < 1000; i++) {
-      const tile = [...dialog.querySelectorAll("[data-review-tile]")].find(
-        (node) => !seen.has(node),
-      );
-      if (!tile) break;
-      tile.scrollIntoView({ block: "center", inline: "nearest" });
-      await frame();
-      seen.add(tile);
-    }
-  });
-  await page.getByRole("button", { name: action, exact: true }).waitFor();
-  assert.equal(
-    await page.getByRole("button", { name: action, exact: true }).isEnabled(),
-    true,
-  );
+  const button = page.getByRole("button", { name: action, exact: true });
+  await button.waitFor();
+  // A transaction waits for its fee quote, which arrives within moments.
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (await button.isEnabled()) return;
+    await page.waitForTimeout(100);
+  }
+  assert.fail(`${action} stayed disabled`);
 }
 
 /** Display fixtures only. The invalid consent code fails before any relay handshake. */

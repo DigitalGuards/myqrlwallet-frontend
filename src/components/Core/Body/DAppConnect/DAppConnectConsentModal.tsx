@@ -127,7 +127,7 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
         <div
           role="region"
           aria-label={t("dapps:connectionDetails")}
-          className="review-text min-h-32 flex-1 space-y-2 overflow-y-auto overscroll-contain text-sm"
+          className="review-text min-h-16 flex-1 space-y-2 overflow-y-auto overscroll-contain text-sm"
         >
           <p className="break-all text-muted-foreground">{t("dapps:relay")}{" "}<span className="font-mono">{relayOrigin}</span>
           </p>
@@ -138,7 +138,7 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
           {error && <p role="alert" className="break-words text-destructive">{error}</p>}
         </div>
 
-        <DialogFooter className="shrink-0 gap-2">
+        <DialogFooter className="shrink-0 flex-row gap-2 [&>button]:h-auto [&>button]:min-w-0 [&>button]:flex-1 [&>button]:whitespace-normal [&>button]:py-2">
           <Button variant="outline" onClick={handleCancel} disabled={connecting}>{t("common:cancel")}</Button>
           <Button type="button" onClick={() => void handleConnect()} disabled={connecting || !hasAccount || reviewedUri !== uri}>
             {connecting ? (

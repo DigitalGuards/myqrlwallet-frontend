@@ -244,7 +244,7 @@ jobs:
           EMBEDDED_RESULT: ${{ needs.embedded-checks.result }}
         run: test "$EMBEDDED_RESULT" = success
 
-  # Decides whether the approval visibility smoke runs. It always runs on
+  # Decides whether the approval screen smoke runs. It always runs on
   # promotion and release pull requests into main, the weekly run and dispatch,
   # so everything reaching production passed it. Other pull requests, including
   # Dependabot's into main, run it when they change what the approval screens
@@ -293,7 +293,7 @@ jobs:
             exit 0
           fi
           changed="$(git diff --name-only 'HEAD^1' HEAD)"
-          approval_paths='^(src/components/Core/Body/DAppConnect/|src/stores/dappConnectStore\.ts$|src/components/UI/|src/locales/[^/]+/(dapps|common)\.json$|src/index\.css$|scripts/(smoke-approval-visibility\.mjs|check-approval-shards\.(test\.)?mjs|approval-[^/]+)$|\.github/workflows/ci\.yml$|\.github/actions/setup-chromium/)'
+          approval_paths='^(src/components/Core/Body/DAppConnect/|src/stores/dappConnectStore\.ts$|src/components/UI/|src/locales/[^/]+/(dapps|common)\.json$|src/index\.css$|src/utils/approvalPinSetting\.ts$|src/hooks/useAskPinAtApproval\.ts$|scripts/(smoke-approval-visibility\.mjs|check-approval-shards\.(test\.)?mjs|approval-[^/]+)$|\.github/workflows/ci\.yml$|\.github/actions/setup-chromium/)'
           # Test-only files never reach the bundle the smoke serves.
           matched="$(printf '%s\n' "$changed" | { grep -v '/__tests__/' || true; } | { grep -E "$approval_paths" || true; })"
           if [ -n "$matched" ]; then
@@ -303,11 +303,12 @@ jobs:
             decide false "no approval paths changed; skipped, and the check passes."
           fi
 
-  # The approval-screen visibility smoke (scripts/smoke-approval-visibility.mjs):
-  # seven approval methods plus pairing consent at six layouts with delayed
-  # chain, overflow, queued and empty controls, one language per job. Each job
-  # keeps the per-language count checks. The probe launches channel
-  # "chromium", so it uses the full Chromium build.
+  # The approval-screen smoke (scripts/smoke-approval-visibility.mjs): six
+  # request kinds at three phone widths and four text sizes, the dialog's
+  # opening position, an enabled primary action without scrolling, and the
+  # reason line for a pending or failed fee and network check, one language per
+  # job. The probe launches channel "chromium", so it uses the full Chromium
+  # build.
   approval-smoke-shard:
     needs: approval-scope
     if: ${{ needs.approval-scope.outputs.run == 'true' }}
