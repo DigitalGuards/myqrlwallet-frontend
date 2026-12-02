@@ -427,7 +427,7 @@ describe('restarts the approval arming window under the lock cover', () => {
     return { heard, stop: () => { window.removeEventListener(APPROVAL_REARM_EVENT, heard); } };
   };
 
-  it('when the app reports it is active again, not for other states', () => {
+  it('only when the app reports it is active again', () => {
     jest.spyOn(dappConnectService, 'reconnectAll').mockResolvedValue(undefined);
     const { heard, stop } = rearmed();
     receive({ type: 'APP_STATE', payload: { state: 'background' } });

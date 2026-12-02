@@ -310,8 +310,11 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   const askPinEveryTime = useAskPinAtApproval();
   // Digits typed before Device Login supplied the PIN must not reappear,
   // still filled in, once the app locks and the field returns.
+  // The field is gone while the injected PIN is in use, so a change of
+  // hasNativePin starts it empty; with "ask at every approval" the field stays
+  // visible and what was typed stays.
   useEffect(() => {
-    setPin("");
+    if (!readAskPinAtApproval()) setPin("");
   }, [hasNativePin]);
   /**
    * Guards a second approve in the same tick. `loading` is React state and
@@ -1493,6 +1496,12 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
     approvedFeeRef.current = approvedFee;
   }, [approvedFee]);
 
+  // The error line and the PIN field live in the fixed bottom area; the
+  // wrapper renders only when it holds one of them.
+  const showPinField = needsPin && (!hasNativePin || askPinEveryTime) && !isDesktop;
+  const showPrompt =
+    !signingFailure && !isTxTerminal && !isTxInProgress && (error !== null || showPinField);
+
   // The one reason Approve is disabled right now, shown under the buttons;
   // null while it is enabled or only waiting out the arming window. A vault
   // block never clears, so it comes first. A failed check comes next because
@@ -1559,7 +1568,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
         <div
           role="region"
           aria-label={t("dapps:requestDetails")}
-          className={`review-text min-h-20 flex-1 space-y-4 overflow-y-auto overscroll-contain ${
+          className={`review-text min-h-[60px] flex-1 space-y-4 overflow-y-auto overscroll-contain ${
             method === 'qrl_requestAccounts' && qrlStore.activeAccount.accountAddress ? 'px-6 py-0'
               : requestedChainId !== undefined ? 'px-6 py-2' : 'p-6'
           } max-[240px]:p-3`}
@@ -1685,7 +1694,6 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
                       ? feePreview.display
                       : undefined
                   }
-                  
                 />
               )}
 
@@ -1755,13 +1763,13 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
 
         {/* Footer buttons */}
         <div className="shrink-0 border-t border-border px-4 py-4">
-          {!signingFailure && !isTxTerminal && !isTxInProgress && (
+          {showPrompt && (
             <div className="mb-2 space-y-2">
             {error !== null && <p className="text-sm text-destructive">{formatDAppRequestError(error, method)}</p>}
 
             {/* PIN entry is web/native only. On desktop the signer session is
                 already unlocked and signing does not re-prompt. */}
-            {needsPin && (!hasNativePin || askPinEveryTime) && !isDesktop && (
+            {showPinField && (
               <div>
                 <label className="mb-1 block text-sm font-medium">{t("dapps:pinToSign")}</label>
                 <input
@@ -1819,7 +1827,9 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
                 }}
                 disabled={loading || !armed || feeApprovalPending || chainApprovalPending || vaultBlocked}
                 aria-describedby={[
-                  approveHint && approveHint !== "chainPending" && "approval-reason",
+                  // Each blocking reason is named once: the details already carry
+                  // the text of a network check and of a vault block.
+                  (approveHint === "feePending" || approveHint === "feeFailed") && "approval-reason",
                   chainApprovalPending && "approval-chain-hint",
                   vaultBlocked && "vault-refund-error",
                 ].filter(Boolean).join(" ") || undefined}

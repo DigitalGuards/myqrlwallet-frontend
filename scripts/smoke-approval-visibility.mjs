@@ -123,6 +123,13 @@ try {
     });
     await page.goto(origin);
     await page.waitForFunction((l) => document.documentElement.lang === l && Boolean(window.__APP_STORE__), language);
+    // The wallet overwrites the active account while it loads, so measure
+    // only a wallet that has finished loading.
+    await page.waitForFunction(
+      () =>
+        Boolean(window.__APP_STORE__.qrlStore.qrlInstance) &&
+        !window.__APP_STORE__.qrlStore.qrlAccounts.isLoading,
+    );
     await page.addStyleTag({ content: `html{font-size:${font}px !important}` });
     await page.evaluate(() => document.fonts.ready);
     return { context, page, errors };
@@ -248,9 +255,6 @@ try {
       try {
         // A promoted request appears under the finger that answered the one
         // before it: a second tap 150 ms later must not reach it.
-        // Let the wallet finish loading its stored account first, or it would
-        // overwrite the fixture account while the second request is read.
-        await page.waitForTimeout(1500);
         const message = `0x${Buffer.from("A long message the user never scrolled through. ".repeat(80)).toString("hex")}`;
         await page.evaluate(({ address, message }) => {
           const { dappConnectStore: store, qrlStore } = window.__APP_STORE__;

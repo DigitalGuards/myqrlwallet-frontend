@@ -1294,6 +1294,28 @@ describe("ask for my PIN at every approval", () => {
     expect(jest.mocked(decryptStoredSeedWithPin).mock.calls[0]?.[3]).toBe(TYPED);
   });
 
+  it.each([true, false])("typed digits survive the app's PIN arriving only while the field stays (setting on=%s)", async (setting) => {
+    if (setting) saveAskPinAtApproval(true);
+    mockNativePin = "";
+    const pending = request("qrl_signMessage");
+    mockDappStore.pendingRequests = [pending];
+    mockDappStore.currentApproval = pending;
+    mockDappStore.approvalModalOpen = true;
+    const view = render(<DAppApprovalModal />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(400); });
+    fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "1234" } });
+    // The app hands its PIN over; typing once more renders the dialog again.
+    mockNativePin = NATIVE;
+    fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "12345" } });
+    if (setting) {
+      expect(screen.getByPlaceholderText<HTMLInputElement>("Enter PIN").value).toBe("12345");
+    } else {
+      // The field is gone while the app's PIN is in use.
+      expect(screen.queryByPlaceholderText("Enter PIN")).toBeNull();
+    }
+    view.unmount();
+  });
+
   it("setting on: the connection consent still needs no PIN", async () => {
     saveAskPinAtApproval(true);
     mockDappStore.desktopConnectUri = "qrlconnect://?q=fixture";

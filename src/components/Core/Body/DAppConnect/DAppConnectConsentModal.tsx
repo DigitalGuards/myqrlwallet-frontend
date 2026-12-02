@@ -130,7 +130,7 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
         <div
           role="region"
           aria-label={t("dapps:connectionDetails")}
-          className="review-text min-h-16 flex-1 space-y-2 overflow-y-auto overscroll-contain text-sm"
+          className="review-text min-h-[48px] flex-1 space-y-2 overflow-y-auto overscroll-contain text-sm"
         >
           <p className="break-all text-muted-foreground">{t("dapps:relay")}{" "}<span className="font-mono">{relayOrigin}</span>
           </p>
