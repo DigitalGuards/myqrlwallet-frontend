@@ -1,5 +1,5 @@
-/* Long addresses, hashes and values wrap inside the details region instead of
-   widening it, so a review always fits the phone width. */
+/* Long addresses, hashes and values wrap inside the details region, so a
+   review always fits the phone width. */
 .review-text,
 .review-text * {
   overflow-wrap: anywhere;
