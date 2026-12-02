@@ -10,6 +10,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export const APPROVAL_ARMING_MS = 1000;
 
 /**
+ * Dispatched on `window` when the phone app lifts its lock cover or hands the
+ * wallet its PIN. While the app is locked the page keeps running under an
+ * opaque native cover and sees no `visibilitychange` or `focus`, so the bridge
+ * sends this signal to start the window again.
+ */
+export const APPROVAL_REARM_EVENT = "qrl-wallet:approval-rearm";
+
+/**
  * `armed` turns true once the window has passed without the page being hidden
  * in between. `isArmed` reads the same state without waiting for a render, for
  * the handler that must refuse a tap that raced the state update.
@@ -37,10 +45,12 @@ export function useArmingWindow(ms: number = APPROVAL_ARMING_MS): {
     arm();
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", arm);
+    window.addEventListener(APPROVAL_REARM_EVENT, arm);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", arm);
+      window.removeEventListener(APPROVAL_REARM_EVENT, arm);
     };
   }, [ms]);
   const isArmed = useCallback(() => armedRef.current, []);

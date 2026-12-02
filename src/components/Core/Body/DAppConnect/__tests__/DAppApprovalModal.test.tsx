@@ -19,7 +19,7 @@ import type { PendingDAppRequest } from "@/services/dappConnect/types";
 
 import { decryptStoredSeedWithPin } from "@/utils/crypto";
 import { saveAskPinAtApproval } from "@/utils/approvalPinSetting";
-import { APPROVAL_ARMING_MS } from "@/hooks/useArmingWindow";
+import { APPROVAL_ARMING_MS, APPROVAL_REARM_EVENT } from "@/hooks/useArmingWindow";
 import { checkLockout, getRemainingAttempts } from "@/utils/crypto/pinAttemptTracker";
 import { PinVerificationError } from "@/utils/crypto/verifyPinWithLimit";
 import { logger } from "@/utils/log";
@@ -1380,6 +1380,30 @@ describe("arming window after a dialog is shown", () => {
     expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(true);
     await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS); });
     expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("a dialog that mounted under the lock cover is disarmed again when the app hands over the PIN or is active again", async () => {
+    mockNativePin = "";
+    const signingModule = await import("@/utils/signing");
+    const signSpy = jest.spyOn(signingModule, "signMessage");
+    mockDappStore.pendingRequests = [request("qrl_signMessage", 5)];
+    mockDappStore.currentApproval = mockDappStore.pendingRequests[0] ?? null;
+    mockDappStore.approvalModalOpen = true;
+    render(<DAppApprovalModal />);
+    // Mounted long ago, for longer than the window.
+    await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS * 10); });
+    const button = () => screen.getByRole("button", { name: "Approve" });
+    expect(button().hasAttribute("disabled")).toBe(false);
+    for (const _signal of ["pin handover", "app active again"]) {
+      act(() => { window.dispatchEvent(new Event(APPROVAL_REARM_EVENT)); });
+      expect(button().hasAttribute("disabled")).toBe(true);
+      fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "123456" } });
+      await act(async () => { fireEvent.click(button()); for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+      expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
+      expect(signSpy).not.toHaveBeenCalled();
+      await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS); });
+      expect(button().hasAttribute("disabled")).toBe(false);
+    }
   });
 
   it("Connect waits for the window, connects once for two quick taps, and restaging starts a fresh window", async () => {

@@ -15,7 +15,7 @@ Approve (Connect for a pairing) has no scroll requirement. It is disabled only w
 
 ## Arming window
 
-A request promoted from the queue appears under the finger that answered the one before it. For `APPROVAL_ARMING_MS` (1000 ms, `hooks/useArmingWindow.ts`) after any approval or connection dialog is shown, Approve and Connect are disabled and the approve handler returns at once, so a second tap, Enter in the PIN field or a stale enabled button cannot reach the new request. The window starts again when the page becomes visible (`visibilitychange`) or the window gets focus, so a dialog that mounted unseen is not already armed when the user first sees it.
+A request promoted from the queue appears under the finger that answered the one before it. For `APPROVAL_ARMING_MS` (1000 ms, `hooks/useArmingWindow.ts`) after any approval or connection dialog is shown, Approve and Connect are disabled and the approve handler returns at once, so a second tap, Enter in the PIN field or a stale enabled button cannot reach the new request. The window starts again when the page becomes visible (`visibilitychange`) or the window gets focus, so a dialog that mounted unseen is not already armed when the user first sees it. In the phone app the page keeps running under the lock cover and sees neither, so the bridge dispatches `APPROVAL_REARM_EVENT` when the app reports `APP_STATE` active and when it hands over the PIN (`UNLOCK_WITH_PIN`); the hook listens to that event and imports nothing from the bridge.
 
 ## What is signed is what was shown
 

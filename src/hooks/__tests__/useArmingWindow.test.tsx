@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { APPROVAL_ARMING_MS, useArmingWindow } from "../useArmingWindow";
+import { APPROVAL_ARMING_MS, APPROVAL_REARM_EVENT, useArmingWindow } from "../useArmingWindow";
 
 function Probe() {
   const { armed, isArmed } = useArmingWindow();
@@ -53,4 +53,14 @@ it("is not armed again for a dialog that mounts anew", () => {
   first.unmount();
   render(<Probe />);
   expect(state()).toBe("false/false");
+});
+
+it("starts again on the app's re-arm signal", () => {
+  render(<Probe />);
+  act(() => { jest.advanceTimersByTime(APPROVAL_ARMING_MS * 5); });
+  expect(state()).toBe("true/true");
+  act(() => { window.dispatchEvent(new Event(APPROVAL_REARM_EVENT)); });
+  expect(state()).toBe("false/false");
+  act(() => { jest.advanceTimersByTime(APPROVAL_ARMING_MS); });
+  expect(state()).toBe("true/true");
 });
