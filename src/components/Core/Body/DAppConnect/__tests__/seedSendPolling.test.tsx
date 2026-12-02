@@ -10,8 +10,6 @@ import Web3, { utils } from "@theqrl/web3";
 import { configure } from "mobx";
 import { TextEncoder } from "node:util";
 import type { ComponentProps, ReactNode } from "react";
-import { mockReviewObservers } from "@/test-utils/reviewObserver";
-let visibility: ReturnType<typeof mockReviewObservers>;
 import QrlStore from "@/stores/qrlStore";
 import { transactionHistoryStore } from "@/stores/transactionHistoryStore";
 import { isRecord } from "@/utils/guards";
@@ -46,6 +44,11 @@ const mockDappStore = {
   rejectRequestById: jest.fn(),
 };
 
+// These tests exercise other behaviour; the arming window has its own tests.
+jest.mock("@/hooks/useArmingWindow", () => ({
+  APPROVAL_ARMING_MS: 1000,
+  useArmingWindow: () => ({ armed: true, isArmed: () => true, rearm: () => undefined }),
+}));
 jest.mock("@/stores/store", () => ({
   useStore: () => ({ qrlStore: mockQrlStore, dappConnectStore: mockDappStore }),
 }));
@@ -122,7 +125,6 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  visibility = mockReviewObservers();
   configure({ enforceActions: "never" });
   jest.useFakeTimers();
   jest.clearAllMocks();
@@ -134,7 +136,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  visibility.restore();
   jest.clearAllTimers();
   jest.useRealTimers();
   jest.restoreAllMocks();
@@ -260,7 +261,6 @@ it("keeps shared polling unchanged after a seed send and uses it for a later dAp
   await act(async () => {
     await jest.advanceTimersByTimeAsync(1);
   });
-  act(() => { visibility.settle(); });
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await jest.advanceTimersByTimeAsync(1);

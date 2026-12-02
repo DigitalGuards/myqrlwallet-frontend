@@ -30,6 +30,7 @@ import {
   hashEncryptedSeed,
   sendToNative,
 } from "@/utils/nativeApp";
+import { notifyApprovalLocked, rearmApprovalWindow } from "@/hooks/useArmingWindow";
 import { resolveNativeBack } from "@/utils/nativeBack";
 import { isLanguage } from "@/i18n/languages";
 import { applyNativeLanguage, reportNativeLanguage } from "@/i18n/nativeLanguage";
@@ -494,6 +495,8 @@ const NativeAppBridge: React.FC = () => {
           logToNative(`App state changed: ${state}`);
           // Reconnect dApp sessions when app returns to foreground
           if (state === "active") {
+            // The page sees no focus change under the native cover.
+            rearmApprovalWindow();
             dappConnectService.reconnectAll().catch((error: unknown) => {
               logError("[Bridge] Error reconnecting dApp sessions:", error);
               logToNative("DApp reconnection failed");
@@ -506,7 +509,17 @@ const NativeAppBridge: React.FC = () => {
         // document reset): the old Device Login PIN must not survive it.
         case "APP_LOCKED": {
           clearNativeInjectedPin();
+          // Digits typed into an open approval dialog must not outlive the lock.
+          notifyApprovalLocked();
           logToNative("App locked");
+          break;
+        }
+
+        // The app's lock cover lifted. The page runs on under the cover and
+        // sees no focus or visibility change, so an open approval dialog
+        // starts its arming window again here.
+        case "APP_UNLOCKED": {
+          rearmApprovalWindow();
           break;
         }
 
@@ -702,6 +715,8 @@ const NativeAppBridge: React.FC = () => {
           }
           logToNative("PIN received from native app");
           setNativeInjectedPin(pin);
+          // A dialog that mounted under the lock cover starts its window again.
+          rearmApprovalWindow();
           // The PIN is now available for transaction signing via getNativeInjectedPin()
           break;
         }

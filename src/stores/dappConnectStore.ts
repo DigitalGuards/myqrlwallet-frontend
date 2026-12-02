@@ -16,6 +16,7 @@ import {
   USER_REJECTED_CODE,
   USER_REJECTED_MESSAGE,
 } from "@/services/dappConnect/types";
+import type { AccountStateSource } from "@/services/dappConnect/DAppConnectService";
 import { isDesktop, desktopSigner } from "@/desktop/bridge";
 import { logger } from "@/utils/log";
 
@@ -68,8 +69,11 @@ class DAppConnectStore {
   /** Fresh object for every staged consent, including a repeated URI. */
   desktopConnectReview = {};
 
-  constructor() {
+  constructor(accountState?: AccountStateSource) {
     makeAutoObservable(this);
+    // Handed in because the root store is still being constructed here, so its
+    // singleton cannot be read. Without it the first reconnect does not wait.
+    if (accountState) dappConnectService.setAccountStateSource(accountState);
 
     // Wire up service callbacks
     dappConnectService.setHandlers({

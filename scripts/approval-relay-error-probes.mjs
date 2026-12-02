@@ -137,26 +137,7 @@ export async function relayErrorProbes({ origin, language, output }) {
         );
         await page.getByRole("dialog").waitFor();
         await page.evaluate(() => document.fonts.ready);
-        // Match the review reproduction: let the modal finish its opening
-        // transition before scrolling painted tiles through the visibility gate.
         await page.waitForTimeout(500);
-        await page.waitForFunction(() =>
-          document.querySelector("[data-review-tile]"),
-        );
-        await page.evaluate(async () => {
-          const seen = new Set();
-          for (let i = 0; i < 2000; i++) {
-            const tile = [
-              ...document.querySelectorAll("[role=dialog] [data-review-tile]"),
-            ].find((node) => !seen.has(node));
-            if (!tile) break;
-            tile.scrollIntoView({ block: "center", inline: "nearest" });
-            await new Promise((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(resolve)),
-            );
-            seen.add(tile);
-          }
-        });
         await page.screenshot({
           path: join(output, `relay-${kind}-before.png`),
         });

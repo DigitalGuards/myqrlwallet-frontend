@@ -4,8 +4,15 @@
 
 import { logger } from "@/utils/log";
 import type { Socket } from 'socket.io-client';
-import type { RelayMessage } from './types';
+import {
+  isDeliveryCount,
+  isDeliveryEpoch,
+  type DeliveryState,
+  type RedeliveryAck,
+  type RelayMessage,
+} from './types';
 import { logToNative } from '@/utils/nativeApp';
+import { connectDiagnostic, joinRefusalCode } from './connectDiagnostics';
 import { isArray, isRecord, toError } from '@/utils/guards';
 
 type SocketIoLoader = () => Promise<Pick<typeof import('socket.io-client'), 'io'>>;
@@ -43,6 +50,25 @@ interface JoinChannelResult {
   terminated: boolean;
   /** The other members at join time; null when the relay did not say. */
   participants: RelayRoster | null;
+  /**
+   * The relay's redelivery answer. Null means the relay does not run it for
+   * this socket. When present, the listed messages were already handed to
+   * `onMessage` inside the acknowledgement callback.
+   */
+  redelivery: RedeliveryAck | null;
+}
+
+function parseRedelivery(value: unknown): RedeliveryAck | null {
+  if (value === undefined) return null;
+  if (
+    !isRecord(value) ||
+    value['v'] !== 1 ||
+    !isDeliveryEpoch(value['epoch']) ||
+    !isDeliveryCount(value['through'], 0)
+  ) {
+    throw new Error('Relay returned a malformed redelivery acknowledgement');
+  }
+  return { epoch: value['epoch'], through: value['through'] };
 }
 
 function parseRoster(value: unknown): RelayRoster | null {
@@ -58,14 +84,24 @@ function parseRoster(value: unknown): RelayRoster | null {
 function isRelayMessage(value: unknown): value is RelayMessage {
   if (!isRecord(value)) return false;
   const message = value['message'];
+  const usableBody =
+    (typeof message === 'string' &&
+      message.length <= MAX_RELAY_MESSAGE_STRING_LENGTH) ||
+    isRecord(message);
   return (
     typeof value['id'] === 'string' &&
     value['id'].length > 0 &&
     value['id'].length <= 128 &&
     (value['clientType'] === 'dapp' || value['clientType'] === 'wallet') &&
-    ((typeof message === 'string' &&
-      message.length <= MAX_RELAY_MESSAGE_STRING_LENGTH) ||
-      isRecord(message))
+    (usableBody ||
+      // A numbered entry with an unusable body (a number, a boolean, an array,
+      // an oversized string) still carries a number the receiver has to
+      // consume, or the relay lists it at every join and no join can succeed.
+      // Same test as the service's consume-only frame: a body must exist.
+      (message !== undefined &&
+        message !== null &&
+        isDeliveryEpoch(value['deliveryEpoch']) &&
+        isDeliveryCount(value['deliveryNumber'], 1)))
   );
 }
 
@@ -91,6 +127,8 @@ function parseJoinResponse(response: unknown): JoinChannelResult {
     throw new Error('Relay returned a malformed buffered message');
   }
 
+  const redelivery = parseRedelivery(response['redelivery']);
+
   const rawPublicKey = response['channelPublicKey'];
   if (
     rawPublicKey !== undefined &&
@@ -108,11 +146,29 @@ function parseJoinResponse(response: unknown): JoinChannelResult {
     channelPublicKey: typeof rawPublicKey === 'string' ? rawPublicKey : null,
     terminated: response['terminated'],
     participants: parseRoster(response['participants']),
+    redelivery,
   };
 }
 
 type SocketEventHandler = {
-  onMessage: (data: unknown) => void;
+  /** `fromList` is true for a frame taken from a redelivery join list. */
+  onMessage: (data: unknown, fromList?: boolean) => void;
+  /**
+   * Checks a redelivery join list before anything in the acknowledgement is
+   * applied. A list that fails queues nothing and the join fails.
+   */
+  validateList?: (list: RelayMessage[]) => boolean;
+  /**
+   * The receiver's redelivery state, sent with every join. Absent means this
+   * client does not take part (the join carries no redelivery field).
+   */
+  getDeliveryState?: () => DeliveryState;
+  /**
+   * Called synchronously inside a join acknowledgement, before the listed
+   * messages reach `onMessage` and before any later `message` event. `null`
+   * means the relay answered without redelivery.
+   */
+  onDeliveryAck?: (ack: RedeliveryAck | null) => void;
   onConnected: () => void;
   onDisconnected: (reason: string) => void;
   /** `participants` is the relay's roster of the other members, when given. */
@@ -259,6 +315,15 @@ export class SocketClient {
    * rate limit until it refused and the wallet abandoned a working channel.
    */
   private rejoinGeneration = 0;
+  /** The latest join acknowledgement carried `redelivery`. */
+  private redeliveryActive = false;
+  /**
+   * A join acknowledgement has been applied on the current transport. Until
+   * then a numbered `message` is dropped: the relay keeps it until confirmed
+   * and lists it at the next join, whereas handling it now could mark `last`
+   * past a list this client never received.
+   */
+  private joinApplied = false;
   private connectedAt: number | null = null;
   private relayUrl: string;
   private channelId: string | null = null;
@@ -336,7 +401,9 @@ export class SocketClient {
     this.socket = socket;
 
     socket.on('connect', () => {
+      connectDiagnostic('socket_up', this.channelId);
       this.connectedAt = Date.now();
+      this.joinApplied = false;
       // The budget is NOT reset here. The relay refuses inside its own
       // connection handler, so a refused socket still sees `connect` first:
       // resetting on connect made the budget unreachable and turned the
@@ -356,6 +423,7 @@ export class SocketClient {
     });
 
     socket.on('disconnect', (reason, description) => {
+      connectDiagnostic('socket_down', this.channelId);
       // Diagnostic context for on-device transport flaps: which transport
       // died, how long it lived, what the engine said, and whether the
       // WebView was visible at that instant.
@@ -380,6 +448,8 @@ export class SocketClient {
       // Membership dies with the transport. Anything sealed from here on must
       // be held rather than handed to a socket the relay does not know.
       this.joined = false;
+      this.redeliveryActive = false;
+      this.joinApplied = false;
       // The join that went out on this transport will never be acknowledged.
       // Retire its generation so its timeout, which lands ten seconds later on
       // whatever connection exists by then, changes nothing.
@@ -391,6 +461,14 @@ export class SocketClient {
     });
 
     socket.on('message', (data: unknown) => {
+      if (
+        !this.joinApplied &&
+        isRecord(data) &&
+        (data['deliveryEpoch'] !== undefined || data['deliveryNumber'] !== undefined)
+      ) {
+        logToNative('[SocketClient] dropped a numbered message before the join answer');
+        return;
+      }
       this.handlers.onMessage(data);
     });
 
@@ -417,8 +495,15 @@ export class SocketClient {
     this.assertLifecycleCurrent(generation);
   }
 
+  /**
+   * `deferList` keeps the listed messages out of `onMessage` even when the
+   * relay answered with redelivery, for a caller that queues them itself at a
+   * later point (a first pairing queues them after its SYNACK). The state
+   * update still happens inside the acknowledgement.
+   */
   async joinChannel(
-    channelId: string
+    channelId: string,
+    options: { deferList?: boolean } = {}
   ): Promise<JoinChannelResult> {
     if (this.joinPromise) {
       if (this.joiningChannelId !== channelId) {
@@ -427,7 +512,7 @@ export class SocketClient {
       return this.joinPromise;
     }
     this.joiningChannelId = channelId;
-    const task = this.joinChannelNow(channelId).finally(() => {
+    const task = this.joinChannelNow(channelId, options.deferList === true).finally(() => {
       if (this.joinPromise === task) {
         this.joinPromise = null;
         this.joiningChannelId = null;
@@ -462,8 +547,8 @@ export class SocketClient {
       generation === this.rejoinGeneration &&
       this.socket === socket &&
       this.channelId === channelId;
-    this.emitJoinChannel(socket, channelId)
-      .then(({ bufferedMessages, terminated, participants }) => {
+    this.emitJoinChannel(socket, channelId, isCurrent)
+      .then(({ bufferedMessages, terminated, participants, redelivery }) => {
         if (!isCurrent()) return;
         this.rejoinInFlight = false;
         if (terminated) {
@@ -476,8 +561,11 @@ export class SocketClient {
         }
         this.joined = true;
         this.rejoinAttempts = 0;
-        for (const msg of bufferedMessages) {
-          this.handlers.onMessage(msg);
+        // With redelivery the list was queued inside the acknowledgement.
+        if (redelivery === null) {
+          for (const msg of bufferedMessages) {
+            this.handlers.onMessage(msg);
+          }
         }
         // A completed rejoin is the first moment the relay has actually
         // taken this channel back, so the retry budget is refilled here.
@@ -503,6 +591,8 @@ export class SocketClient {
       logger.warn(
         `[SocketClient] relay refused ${this.rejoinAttempts} rejoins; giving up on the channel`
       );
+      // Channel rejoins given up; reconnects given up share this word (see below).
+      connectDiagnostic('rejoin_abandoned', this.channelId, { n: REJOIN_ATTEMPTS });
       this.rejoinAttempts = 0;
       this.handlers.onRejoinAbandoned?.();
       return;
@@ -535,6 +625,7 @@ export class SocketClient {
    */
   private loseMembership(): void {
     this.joined = false;
+    this.redeliveryActive = false;
     if (this.rejoinInFlight || this.rejoinTimer !== null) return;
     this.rejoinAttempts = 0;
     this.attemptRejoin();
@@ -547,7 +638,10 @@ export class SocketClient {
     }
   }
 
-  private async joinChannelNow(channelId: string): Promise<JoinChannelResult> {
+  private async joinChannelNow(
+    channelId: string,
+    deferList: boolean
+  ): Promise<JoinChannelResult> {
     this.channelId = channelId;
     const socket = this.socket;
     if (!socket) {
@@ -559,7 +653,7 @@ export class SocketClient {
       // trying to connect, corrupting our session state.
       await this.waitForConnect(socket, 20000, this.lifecycleGeneration);
     }
-    const result = await this.emitJoinChannel(socket, channelId);
+    const result = await this.emitJoinChannel(socket, channelId, undefined, deferList);
     this.hasJoinedOnce = true;
     // An explicit join supersedes any rejoin still on the wire.
     this.rejoinGeneration += 1;
@@ -610,7 +704,9 @@ export class SocketClient {
 
   private emitJoinChannel(
     socket: Socket,
-    channelId: string
+    channelId: string,
+    isCurrent: () => boolean = () => true,
+    deferList = false
   ): Promise<JoinChannelResult> {
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -628,12 +724,39 @@ export class SocketClient {
         RELAY_ACK_TIMEOUT_MS
       );
       try {
+        const state = this.handlers.getDeliveryState?.();
         socket.emit(
           'join_channel',
-          { channelId, clientType: 'wallet' },
+          {
+            channelId,
+            clientType: 'wallet',
+            ...(state
+              ? { redelivery: { v: 1, epoch: state.epoch, last: state.last } }
+              : {}),
+          },
           (response: unknown) => {
+            let parsed: JoinChannelResult;
             try {
-              finish(parseJoinResponse(response));
+              parsed = parseJoinResponse(response);
+            } catch (error) {
+              // A refusal (or malformed answer) that came from the relay's reply.
+              if (!settled) {
+                connectDiagnostic('join_refused', channelId, {
+                  n: this.rejoinAttempts,
+                  code: joinRefusalCode(toError(error).message),
+                });
+              }
+              finish(toError(error));
+              return;
+            }
+            try {
+              // A late acknowledgement (after the timeout) or one for a
+              // superseded rejoin changes nothing.
+              const current = !settled && isCurrent();
+              if (current) this.applyJoinAck(parsed, deferList);
+              // Membership only counts for a current, applied, live channel.
+              if (current && !parsed.terminated) connectDiagnostic('join_ok', channelId);
+              finish(parsed);
             } catch (error) {
               finish(toError(error));
             }
@@ -643,6 +766,56 @@ export class SocketClient {
         finish(toError(error));
       }
     });
+  }
+
+  /**
+   * Runs synchronously inside the join acknowledgement (rule C3): the state
+   * update and the queueing of the listed messages come before any `message`
+   * event that follows the acknowledgement.
+   */
+  private applyJoinAck(result: JoinChannelResult, deferList: boolean): void {
+    if (
+      !result.terminated &&
+      result.redelivery !== null &&
+      this.handlers.validateList &&
+      !this.handlers.validateList(result.bufferedMessages)
+    ) {
+      throw new Error('Relay returned a malformed buffered message');
+    }
+    this.joinApplied = true;
+    if (result.terminated) {
+      this.redeliveryActive = false;
+      return;
+    }
+    this.redeliveryActive = result.redelivery !== null;
+    if (result.redelivery !== null && result.bufferedMessages.length > 0) {
+      connectDiagnostic('redelivery_list', this.channelId, { n: result.bufferedMessages.length });
+    }
+    this.handlers.onDeliveryAck?.(result.redelivery);
+    if (result.redelivery !== null && !deferList) {
+      for (const msg of result.bufferedMessages) {
+        this.handlers.onMessage(msg, true);
+      }
+    }
+  }
+
+  /**
+   * Tell the relay everything up to `through` in `epoch` was processed. Sent
+   * only while connected and only when the latest join acknowledgement carried
+   * `redelivery`. A relay event outside the encrypted channel; it consumes no
+   * send number. Returns whether it was emitted.
+   */
+  confirmDelivery(epoch: string, through: number): boolean {
+    const socket = this.socket;
+    if (!socket?.connected || !this.channelId || !this.redeliveryActive) {
+      return false;
+    }
+    try {
+      socket.emit('delivery_ack', { channelId: this.channelId, epoch, through });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   sendMessage(data: RelayMessage): Promise<void> {
@@ -672,6 +845,7 @@ export class SocketClient {
       };
       const timer = setTimeout(
         () => {
+          if (!settled) connectDiagnostic('send_ack_timeout', this.channelId);
           finish(new Error('Relay send acknowledgement timeout'));
         },
         RELAY_ACK_TIMEOUT_MS
@@ -792,6 +966,7 @@ export class SocketClient {
     this.rejoinInFlight = false;
     this.rejoinGeneration += 1;
     this.joined = false;
+    this.joinApplied = false;
     for (const cancel of [...this.pendingConnectCancellations]) cancel();
     this.pendingConnectCancellations.clear();
     this.connectPromise = null;
@@ -905,6 +1080,8 @@ export class SocketClient {
       logger.warn(
         `[SocketClient] relay refused ${this.manualReconnectAttempts} reconnects; giving up`
       );
+      // Socket reconnects given up: same word as above, told apart only by `n`.
+      connectDiagnostic('rejoin_abandoned', this.channelId, { n: MANUAL_RECONNECT_ATTEMPTS });
       this.manualReconnectAttempts = 0;
       this.handlers.onReconnectAbandoned?.();
       return;

@@ -50,6 +50,8 @@ export type WebToNativeMessageType =
   | 'DAPP_DISCONNECTED'     // Notify native that a dApp disconnected
   | 'DAPP_DISCONNECT_RESPONSE' // Correlated durable disconnect result
   | 'DAPP_HAPTIC'           // Trigger haptic for dApp approve/reject
+  | 'CONNECT_DIAGNOSTIC'    // A fixed-word connection event for the app's diagnostics, sent
+                            // only when the app advertised connectDiagnostics
   | 'DAPP_RETURN'           // Hand the user back to the dApp after an answered
                             // request. The app backgrounds its own task on
                             // Android, so the browser tab the user came from
@@ -73,6 +75,7 @@ const NATIVE_TO_WEB_MESSAGE_TYPES = [
   'BIOMETRIC_SUCCESS',
   'APP_STATE',
   'APP_LOCKED',            // Native authorization was invalidated (a real lock)
+  'APP_UNLOCKED',          // The app's lock cover lifted: open approval dialogs start their arming window again
   'CLIPBOARD_SUCCESS',
   'SHARE_SUCCESS',
   'ERROR',

@@ -28,7 +28,7 @@ const DAppMessageReview: React.FC<DAppMessageReviewProps> = ({ messageHex, diges
 
   return (
     <div className={`space-y-3 rounded-md border border-border bg-muted/30 ${padding} text-sm`}>
-      <div data-review-block className="flex justify-between text-xs">
+      <div className="flex justify-between text-xs">
         <span className="text-muted-foreground">{t("dapps:message")}</span>
         <span className="text-muted-foreground">
           {t("dapps:bytes", { count: byteLength })}
@@ -37,7 +37,6 @@ const DAppMessageReview: React.FC<DAppMessageReviewProps> = ({ messageHex, diges
       {decoded.ok ? (
         <>
           <p
-            data-review-block data-review-value={messageHex}
             className="max-h-32 overflow-auto break-words font-mono text-sm"
             dir="ltr"
           >
@@ -52,7 +51,7 @@ const DAppMessageReview: React.FC<DAppMessageReviewProps> = ({ messageHex, diges
         </>
       ) : (
         <div>
-          <p data-review-block className="text-xs text-muted-foreground italic">
+          <p className="text-xs text-muted-foreground italic">
             {whitespace
               ? t("dapps:invisibleMessage")
               : decoded.reason === 'invisible-chars'
@@ -60,7 +59,6 @@ const DAppMessageReview: React.FC<DAppMessageReviewProps> = ({ messageHex, diges
                 : t("dapps:binaryMessage")}
           </p>
           <p
-            data-review-block
             className="mt-1 max-h-32 overflow-auto break-all font-mono text-xs"
             dir="ltr"
           >

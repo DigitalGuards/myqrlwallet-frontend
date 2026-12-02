@@ -299,13 +299,39 @@ export function desktopSigningError(error: unknown): {
 // ---------------------------------------------------------------------------
 
 /**
+ * True when a Unicode code point is permitted by Desktop's DAPP_NAME_SAFE
+ * schema: excludes C0/C1 controls, DEL, Unicode line/paragraph separators
+ * (U+2028/U+2029), bidi marks (U+200E/U+200F), bidi embeddings/overrides
+ * (U+202A-U+202E), and bidi isolates (U+2066-U+2069).
+ */
+function isAllowedDappNameCodePoint(codePoint: number): boolean {
+  if (codePoint <= 0x1f) return false;
+  if (codePoint >= 0x7f && codePoint <= 0x9f) return false;
+  if (codePoint === 0x200e || codePoint === 0x200f) return false;
+  if (codePoint === 0x2028 || codePoint === 0x2029) return false;
+  if (codePoint >= 0x202a && codePoint <= 0x202e) return false;
+  if (codePoint >= 0x2066 && codePoint <= 0x2069) return false;
+  return true;
+}
+
+/** Truncate to at most `maxUtf16Length` UTF-16 units without splitting astral pairs. */
+function clampUtf16CodePoints(value: string, maxUtf16Length: number): string {
+  let out = "";
+  for (const ch of value) {
+    if (out.length + ch.length > maxUtf16Length) break;
+    out += ch;
+  }
+  return out;
+}
+
+/**
  * Build a desktop-schema-safe origin block from dApp-supplied session info.
- * The desktop main process zod-rejects oversized / control-char / non-http(s)
- * values outright, and a rejected signature request would strand the dApp, so
- * sanitise here: clamp lengths, strip control chars, and map an unusable URL
- * to '' (the confirm modal shows "(not provided)"). Returns undefined only
- * when the channelId itself is unusable, in which case the request proceeds
- * without provenance rather than failing.
+ * The desktop main process zod-rejects oversized, control/bidi-bearing, or
+ * non-http(s) values outright, so sanitise here: strip every forbidden code
+ * point, clamp cleanly within 64 UTF-16 units, and map an unusable URL to ''
+ * (the confirm modal shows "(not provided)"). Returns undefined only when the
+ * channelId itself is unusable, in which case the request proceeds without
+ * provenance.
  */
 export function buildDappOrigin(
   name: string | undefined,
@@ -313,15 +339,14 @@ export function buildDappOrigin(
   channelId: string,
 ): DAppOriginMeta | undefined {
   if (!/^[0-9a-fA-F-]{1,64}$/.test(channelId)) return undefined;
-  const cleanName =
-    Array.from(name ?? "")
-      .filter((character) => {
-        const code = character.charCodeAt(0);
-        return code > 31 && code !== 127;
-      })
-      .join("")
-      .trim()
-      .slice(0, 64) || "Unknown dApp";
+  const filtered = Array.from(name ?? "")
+    .filter((character) => {
+      const cp = character.codePointAt(0);
+      return cp !== undefined && isAllowedDappNameCodePoint(cp);
+    })
+    .join("")
+    .trim();
+  const cleanName = clampUtf16CodePoints(filtered, 64).trim() || "Unknown dApp";
   let cleanUrl = "";
   // Validate the WHOLE url, then accept it only if it is a well-formed http(s)
   // URL within the schema's 256-char cap. Slicing before parsing would truncate

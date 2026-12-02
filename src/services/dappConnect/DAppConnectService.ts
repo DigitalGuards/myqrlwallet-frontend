@@ -46,6 +46,11 @@ import {
 } from "./accountBinding";
 import { SessionStore } from "./SessionStore";
 import {
+  connectDiagnostic,
+  requestClass,
+  type ConnectDiagnosticCode,
+} from "./connectDiagnostics";
+import {
   PENDING_DAPP_INFO,
   dappInfoEquals,
   parseDAppInfo,
@@ -53,12 +58,16 @@ import {
 import {
   type DAppInfo,
   type DAppSession,
+  type DeliveryState,
   type PendingDAppRequest,
+  type RedeliveryAck,
   type RelayMessage,
   type JsonRpcResponse,
   KeyExchangeMessageType,
   MessageType,
   SessionStatus,
+  isDeliveryCount,
+  isDeliveryEpoch,
 } from "./types";
 import {
   isInNativeApp,
@@ -148,6 +157,34 @@ function isExpectedDappFrame(
   );
 }
 
+const ACCOUNT_STATE_WAIT_MS = 20_000;
+
+/** The fixed word the app's diagnostics gets for each fail-closed reason. */
+type FailClosedReason =
+  | "relay send outcome unknown"
+  | "wallet chain id unavailable"
+  | "session checkpoint failed"
+  | "invalid dApp origin metadata"
+  | "dApp origin metadata changed after being pinned"
+  | "session status persistence failed"
+  | "message encryption failed";
+
+const FAIL_CLOSED_CODES: Readonly<Record<FailClosedReason, ConnectDiagnosticCode>> = {
+  "relay send outcome unknown": "send_outcome_unknown",
+  "wallet chain id unavailable": "chain_id_unavailable",
+  "session checkpoint failed": "checkpoint_failed",
+  "invalid dApp origin metadata": "origin_invalid",
+  "dApp origin metadata changed after being pinned": "origin_changed",
+  "session status persistence failed": "status_persist_failed",
+  "message encryption failed": "encrypt_failed",
+};
+
+/** The slice of the wallet store the first reconnect needs. */
+export interface AccountStateSource {
+  readonly accountStateEstablished: boolean;
+  whenAccountStateEstablished(): Promise<void>;
+}
+
 function requestIdKey(id: string | number): string {
   return `${typeof id}:${String(id)}`;
 }
@@ -173,6 +210,33 @@ function requestedAccount(method: string, params: unknown[] | undefined): string
   return null;
 }
 
+function isUsableBody(message: unknown): boolean {
+  return (
+    (typeof message === "string" && message.length <= MAX_CIPHERTEXT_LENGTH) ||
+    isRecord(message)
+  );
+}
+
+/**
+ * Correct identity and a well-formed delivery stamp, but a body the wallet can
+ * never open. Its number is consumed without an open, so it stops being listed.
+ */
+function isConsumeOnlyFrame(
+  value: unknown,
+  channelId: string,
+): value is RelayMessage {
+  return (
+    isRecord(value) &&
+    value["id"] === channelId &&
+    value["clientType"] === "dapp" &&
+    isDeliveryEpoch(value["deliveryEpoch"]) &&
+    isDeliveryCount(value["deliveryNumber"], 1) &&
+    value["message"] !== undefined &&
+    value["message"] !== null &&
+    !isUsableBody(value["message"])
+  );
+}
+
 function validateBufferedMessages(
   value: unknown,
   channelId: string,
@@ -182,12 +246,90 @@ function validateBufferedMessages(
   }
   const messages: RelayMessage[] = [];
   for (const item of value) {
-    if (!isExpectedDappFrame(item, channelId)) {
+    if (
+      !isExpectedDappFrame(item, channelId) &&
+      !isConsumeOnlyFrame(item, channelId)
+    ) {
       throw new Error("Relay returned a malformed buffered message");
     }
     messages.push(item);
   }
   return messages;
+}
+
+/**
+ * `last` is the in-memory mark the filter uses. `durable` is the highest number
+ * whose effects are stored; only it is claimed in a join or confirmed, so the
+ * relay never hears about a frame before its checkpoint has been written.
+ */
+interface DeliveryTracker extends DeliveryState {
+  durable: number;
+  confirmed: number;
+}
+
+function newDeliveryTracker(stored?: DAppSession["delivery"]): DeliveryTracker {
+  return stored
+    ? {
+        epoch: stored.epoch,
+        last: stored.last,
+        durable: stored.last,
+        confirmed: stored.last,
+      }
+    : { epoch: null, last: 0, durable: 0, confirmed: 0 };
+}
+
+/**
+ * Rule C2 and C3, applied synchronously inside a join acknowledgement. No
+ * redelivery means legacy until the next join. A new epoch resets to the
+ * relay's `through`; the same epoch keeps the higher `last`. `confirmed` is
+ * what the relay says it holds as processed. A frame that finished between the
+ * join request and this answer is above it, so a later confirmation (or the
+ * discard of its re-listed copy) sends it.
+ */
+export function applyDeliveryAck(
+  tracker: DeliveryTracker,
+  ack: RedeliveryAck | null,
+): void {
+  if (ack === null) {
+    tracker.epoch = null;
+    tracker.last = 0;
+    tracker.durable = 0;
+    tracker.confirmed = 0;
+    return;
+  }
+  if (tracker.epoch !== ack.epoch) {
+    tracker.epoch = ack.epoch;
+    tracker.last = ack.through;
+    tracker.durable = ack.through;
+  } else {
+    tracker.last = Math.max(tracker.last, ack.through);
+    tracker.durable = Math.max(tracker.durable, ack.through);
+  }
+  tracker.confirmed = ack.through;
+}
+
+/** What a join claims: the durable number, never the in-memory mark. */
+function deliveryClaim(tracker: DeliveryTracker): DeliveryState {
+  return { epoch: tracker.epoch, last: tracker.durable };
+}
+
+function isValidBufferedList(list: RelayMessage[], channelId: string): boolean {
+  try {
+    validateBufferedMessages(list, channelId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The relay's delivery stamp on an envelope, or null when it has none. */
+function readDeliveryStamp(
+  data: RelayMessage,
+): { epoch: string; number: number } | null {
+  const epoch = data.deliveryEpoch;
+  const number = data.deliveryNumber;
+  if (!isDeliveryEpoch(epoch) || !isDeliveryCount(number, 1)) return null;
+  return { epoch, number };
 }
 
 function decodeRelayPublicKey(value: unknown): Uint8Array {
@@ -351,6 +493,19 @@ interface ActiveConnection {
   // and outbound crypto can advance different counters concurrently; allowing
   // their async exports to write out of order could regress one on disk.
   persistenceQueue: Promise<void>;
+  /**
+   * Relay redelivery state (receiver rules C1 to C9): the relay's epoch and the
+   * highest delivery number processed in it, plus the highest number already
+   * confirmed to the relay. (null, 0, 0) while the relay does not run it.
+   * Lives and dies with the connection; restored from the stored session.
+   */
+  delivery: DeliveryTracker;
+  /**
+   * First pairing only: numbered live frames that arrived before the deferred
+   * join list was queued. They are queued right behind it, so a live frame
+   * can never be marked and confirmed ahead of a list frame it follows.
+   */
+  heldLive: RelayMessage[] | null;
   // Every wallet ciphertext for this channel (including TERMINATE) passes
   // through one encrypt -> checkpoint -> relay-send queue. This preserves
   // contiguous counter order even when UI/RPC callers send concurrently.
@@ -457,6 +612,7 @@ export class DAppConnectService {
       requireTombstone: boolean;
       completion: Promise<void>;
       success: boolean;
+      why: ConnectDiagnosticCode;
     }
   >();
   // Consecutive post-handshake AEAD open failures per channel (desync detector).
@@ -466,6 +622,19 @@ export class DAppConnectService {
     Map<string, PendingRestrictedRequestState>
   >();
   private reconnectInFlight: Promise<void> | null = null;
+  /** The first-validation wait runs once per page load. */
+  private accountStateWaitDone = false;
+  /**
+   * Where the wallet's account state comes from. Handed in by whoever wires the
+   * stores, because the first `reconnectAll()` runs from inside the root
+   * store's constructor, when the `store` singleton does not exist yet. Without
+   * a source the reconnect does not wait.
+   */
+  private accountStateSource: AccountStateSource | null = null;
+
+  setAccountStateSource(source: AccountStateSource | null): void {
+    this.accountStateSource = source;
+  }
   private handlers: ServiceEventHandler | null = null;
   private walletEpoch = getWalletEpoch();
   private epochTeardown: Promise<void> = Promise.resolve();
@@ -563,7 +732,7 @@ export class DAppConnectService {
       .then(async () => {
         await Promise.all(
           staleChannels.map((channelId) =>
-            this.teardownSession(channelId, true, false, false, false),
+            this.teardownSession(channelId, true, false, false, false, "epoch"),
           ),
         );
         this.handlers?.onSessionsChanged();
@@ -678,9 +847,20 @@ export class DAppConnectService {
       onKeysExchanged: () => this.onKeysExchanged(channelId),
     });
 
+    const delivery = newDeliveryTracker();
     const socketClient = new SocketClient(relayUrl, {
-      onMessage: (data) => {
-        this.enqueueRelayMessage(channelId, data);
+      onMessage: (data, fromList) => {
+        this.enqueueRelayMessage(
+          channelId,
+          data,
+          fromList === true,
+          socketClient,
+        );
+      },
+      validateList: (list) => isValidBufferedList(list, channelId),
+      getDeliveryState: () => deliveryClaim(delivery),
+      onDeliveryAck: (ack) => {
+        applyDeliveryAck(delivery, ack);
       },
       onConnected: () => {
         dlog(`Socket connected to relay for channel ${channelId}`);
@@ -728,7 +908,7 @@ export class DAppConnectService {
       },
       onTerminated: () => {
         // Auto-rejoin saw the channel tombstoned (dApp closed it). Tear down.
-        void this.disconnectSession(channelId, false);
+        void this.disconnectSession(channelId, false, "dapp");
       },
     });
 
@@ -740,6 +920,8 @@ export class DAppConnectService {
       originatorInfoReceived: false,
       messageQueue: Promise.resolve(),
       persistenceQueue: Promise.resolve(),
+      delivery,
+      heldLive: [],
       outboundQueue: Promise.resolve(),
       offlineOutbox: [],
       flushing: false,
@@ -766,7 +948,11 @@ export class DAppConnectService {
       // MUST be awaited or joinChannel races it and throws on a null socket.
       await socketClient.connect();
       this.assertEpochCurrent(operationEpoch);
-      const joinResult = await socketClient.joinChannel(channelId);
+      // A first pairing queues the list itself, after the SYNACK has gone out,
+      // exactly where it always did: the keys do not exist before that.
+      const joinResult = await socketClient.joinChannel(channelId, {
+        deferList: true,
+      });
       this.assertEpochCurrent(operationEpoch);
       const bufferedMessages = validateBufferedMessages(
         joinResult.bufferedMessages,
@@ -814,7 +1000,17 @@ export class DAppConnectService {
       this.assertEpochCurrent(operationEpoch);
 
       for (const msg of bufferedMessages) {
-        this.enqueueRelayMessage(channelId, msg);
+        this.enqueueRelayMessage(
+          channelId,
+          msg,
+          joinResult.redelivery != null,
+          socketClient,
+        );
+      }
+      const held = connection.heldLive ?? [];
+      connection.heldLive = null;
+      for (const msg of held) {
+        this.enqueueRelayMessage(channelId, msg, false, socketClient);
       }
 
       return { success: true };
@@ -928,9 +1124,17 @@ export class DAppConnectService {
   ): Promise<void> {
     const conn = expectedConnection ?? this.connections.get(channelId);
     if (!conn) return;
-    const task = conn.persistenceQueue.then(() =>
+    return this.runOnPersistenceQueue(conn, () =>
       this.persistSessionNow(channelId, conn),
     );
+  }
+
+  /** One task at a time per connection, in call order; a failure does not stall the queue. */
+  private runOnPersistenceQueue<T>(
+    conn: ActiveConnection,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const task = conn.persistenceQueue.then(work);
     conn.persistenceQueue = task.then(
       () => undefined,
       () => undefined,
@@ -982,6 +1186,16 @@ export class DAppConnectService {
         lastActivity: Date.now(),
         walletEpoch: operationEpoch,
         ...(conn.chainId === null ? {} : { chainId: conn.chainId }),
+        // Read in the same synchronous step as the other fields, after the
+        // last await, so the pair written with the counters is one snapshot.
+        ...(conn.delivery.epoch === null
+          ? {}
+          : {
+              delivery: {
+                epoch: conn.delivery.epoch,
+                last: conn.delivery.last,
+              },
+            }),
       };
       if (
         !this.isCurrentConnection(channelId, conn) ||
@@ -1004,16 +1218,53 @@ export class DAppConnectService {
     }
   }
 
-  private enqueueRelayMessage(channelId: string, data: unknown): void {
-    if (!isExpectedDappFrame(data, channelId)) return;
+  private enqueueRelayMessage(
+    channelId: string,
+    data: unknown,
+    fromList = false,
+    origin?: SocketClient,
+  ): void {
+    if (
+      !isExpectedDappFrame(data, channelId) &&
+      !isConsumeOnlyFrame(data, channelId)
+    ) {
+      return;
+    }
     const conn = this.connections.get(channelId);
     if (!conn || !conn.cryptoUsable || !this.isEpochCurrent(conn.walletEpoch))
       return;
-    this.clearDappLeaveTimeout(channelId);
+    // A live frame shows the dApp is present. A frame listed by a redelivery
+    // join is old by definition and says nothing about presence: the roster
+    // that came with the same answer is the truth.
+    const redelivered = fromList && readDeliveryStamp(data) !== null;
+    // A frame the wallet will only consume says nothing about presence either.
+    if (!redelivered && !isConsumeOnlyFrame(data, channelId)) {
+      this.clearDappLeaveTimeout(channelId);
+    }
+    if (
+      !fromList &&
+      conn.heldLive !== null &&
+      readDeliveryStamp(data) !== null
+    ) {
+      conn.heldLive.push(data);
+      return;
+    }
     // .catch keeps the queue alive: a single rejected handler (tag-fail,
     // bad JSON) must not starve every subsequent message on this channel.
+    // A numbered frame remembers the socket client that delivered it, so that
+    // handling can tell it is foreign: queued on a connection that was replaced
+    // since. The origin is passed by the caller; looking the connection up here
+    // would bind a late frame to its replacement. An unnumbered frame is looked
+    // up by channel id when it runs, as it always was.
+    const stamped = readDeliveryStamp(data) !== null;
     conn.messageQueue = conn.messageQueue
-      .then(() => this.handleRelayMessage(channelId, data))
+      .then(() =>
+        this.handleRelayMessage(
+          channelId,
+          data,
+          stamped ? (origin ?? conn.socketClient) : undefined,
+        ),
+      )
       .catch((err: unknown) => {
         dlog(
           `messageQueue error on ${channelId}: ${err instanceof Error ? err.message : String(err)}`,
@@ -1024,13 +1275,111 @@ export class DAppConnectService {
   private async handleRelayMessage(
     channelId: string,
     data: RelayMessage,
+    origin?: SocketClient,
   ): Promise<void> {
     const conn = this.connections.get(channelId);
     if (!conn || !conn.cryptoUsable || !this.isEpochCurrent(conn.walletEpoch)) {
       dlog(`handleRelayMessage: no connection for ${channelId}`);
       return;
     }
+    // A foreign numbered frame (queued on a connection that was replaced) is
+    // handled by the current connection as before, with one difference: it
+    // moves the delivery state only through a successful open. Anything else it
+    // causes changes nothing, so the relay's copy stays authoritative.
+    const foreign = origin !== undefined && conn.socketClient !== origin;
 
+    // Rule C4: the filter is the first step, before any presence effect and
+    // before any open, so a repeat costs no open and no failure count.
+    const stamp = readDeliveryStamp(data);
+    const tracked =
+      stamp !== null &&
+      conn.delivery.epoch !== null &&
+      stamp.epoch === conn.delivery.epoch
+        ? stamp
+        : null;
+    if (tracked !== null && tracked.number <= conn.delivery.last) {
+      dlog(`discarding repeated delivery ${tracked.number} on ${channelId}`);
+      // The relay listed it again because it never saw our confirmation.
+      this.confirmDelivery(channelId, conn);
+      return;
+    }
+
+    if (!isUsableBody(data.message)) {
+      // Consume-only: marked, confirmed, never opened and never counted as a
+      // failure. A stamp of another epoch was not tracked and is dropped.
+      if (tracked !== null && !foreign) {
+        logger.warn(
+          `[DAppConnect] consuming delivery ${tracked.number} on ${channelId}: unusable message body`,
+        );
+        this.markDelivered(conn, tracked);
+        this.markDurable(conn, tracked);
+        this.confirmDelivery(channelId, conn);
+      }
+      return;
+    }
+
+    const outcome = await this.processRelayMessage(
+      channelId,
+      conn,
+      data,
+      tracked,
+      foreign,
+    );
+    if (outcome === "handled" && !foreign) {
+      // Handled without an open (handshake message, ciphertext ignored before
+      // the keys exist, failed open): rule C6 sets `last` when the handling
+      // ends, and rule C8 confirms it at once.
+      this.markDelivered(conn, tracked);
+      this.markDurable(conn, tracked);
+      this.confirmDelivery(channelId, conn);
+    }
+  }
+
+  /** Rule C6: `last` follows a numbered envelope of the current epoch. */
+  private markDelivered(
+    conn: ActiveConnection,
+    tracked: { epoch: string; number: number } | null,
+  ): void {
+    if (tracked === null) return;
+    // The state can move to a new epoch while a handler is running; a number
+    // of the old epoch must not land in the new one.
+    if (conn.delivery.epoch !== tracked.epoch) return;
+    if (tracked.number > conn.delivery.last) conn.delivery.last = tracked.number;
+  }
+
+  /** The effects of a numbered envelope are stored (or it has none to store). */
+  private markDurable(
+    conn: ActiveConnection,
+    tracked: { epoch: string; number: number } | null,
+  ): void {
+    if (tracked === null || conn.delivery.epoch !== tracked.epoch) return;
+    if (tracked.number > conn.delivery.durable) {
+      conn.delivery.durable = tracked.number;
+    }
+  }
+
+  /** Rule C8: confirm the durable number to the relay once it is safe to forget it. */
+  private confirmDelivery(channelId: string, conn: ActiveConnection): void {
+    const { epoch, durable, confirmed } = conn.delivery;
+    if (epoch === null || durable <= confirmed) return;
+    if (!this.isCurrentConnection(channelId, conn) || !conn.cryptoUsable) return;
+    if (conn.socketClient.confirmDelivery(epoch, durable)) {
+      conn.delivery.confirmed = durable;
+    }
+  }
+
+  /**
+   * "handled": nothing is left to write for this envelope, the caller marks and
+   * confirms it. "settled": the open already marked and confirmed it. "abort":
+   * the session was torn down or failed closed; nothing is confirmed.
+   */
+  private async processRelayMessage(
+    channelId: string,
+    conn: ActiveConnection,
+    data: RelayMessage,
+    tracked: { epoch: string; number: number } | null,
+    foreign: boolean,
+  ): Promise<"handled" | "settled" | "abort"> {
     const message = data.message;
 
     if (isRecord(message)) {
@@ -1050,59 +1399,106 @@ export class DAppConnectService {
           // the correct behaviour on a security failure (prevents any
           // subsequent buffered message on this compromised channel from
           // being processed during the 800ms TERMINATE flush window).
-          await this.disconnectSession(channelId, false).catch((err: unknown) =>
+          await this.disconnectSession(channelId, false, "fail_closed").catch((err: unknown) =>
             {
               logger.error("[DAppConnect] disconnect-on-ack-fail failed:", err);
             },
           );
+          return "abort";
         }
-        return;
+        return "handled";
       }
       if (
         messageKind === KeyExchangeMessageType.SYN ||
         messageKind === KeyExchangeMessageType.SYNACK
       ) {
         dlog(`Unexpected ${messageKind} on wallet side, ignoring`);
-        return;
+        return "handled";
       }
     }
 
     if (typeof message === "string" && conn.keyExchange.areKeysExchanged()) {
-      // The failure counter is scoped STRICTLY to the AEAD open. JSON.parse
-      // or dispatch errors happen after recvSeq advanced and say nothing
-      // about stream health, so they must never count toward a teardown.
-      let decrypted: string;
+      // Rule C7: the open, the mark and the storage write are ONE task on the
+      // persistence queue, so no write can hold an advanced receive counter
+      // without the matching `last`, or the reverse. The failure counter is
+      // scoped STRICTLY to the AEAD open: JSON.parse or dispatch errors happen
+      // after recvSeq advanced and say nothing about stream health.
+      type Opened =
+        | { ok: true; plaintext: string }
+        | { ok: false; error: unknown }
+        | { ok: "skip" };
+      let opened: Opened;
       try {
-        decrypted = await conn.keyExchange.decryptMessage(message);
+        opened = await this.runOnPersistenceQueue(conn, async () => {
+          // Two handlers can pass the filter in the same moment (a queued copy
+          // and a listed copy). The first one's mark is visible here, so the
+          // second never opens.
+          if (tracked !== null && tracked.number <= conn.delivery.last) {
+            return { ok: "skip" };
+          }
+          let result: Opened;
+          try {
+            result = {
+              ok: true,
+              plaintext: await conn.keyExchange.decryptMessage(message),
+            };
+          } catch (error) {
+            result = { ok: false, error };
+          }
+          if (result.ok || !foreign) this.markDelivered(conn, tracked);
+          // decryptMessage() advanced recvSeq. Persist that advanced counter,
+          // with `last`, before JSON parsing or dispatching plaintext;
+          // otherwise a reload can restore the old counter and accept this
+          // ciphertext as a replay.
+          if (result.ok) await this.persistSessionNow(channelId, conn);
+          // Only now may a join claim or a confirmation name this number.
+          if (result.ok || !foreign) this.markDurable(conn, tracked);
+          return result;
+        });
       } catch (err) {
-        logger.error("[DAppConnect] Failed to decrypt message:", err);
-        const failures = (this.decryptFailures.get(channelId) ?? 0) + 1;
-        this.decryptFailures.set(channelId, failures);
-        if (failures >= MAX_DECRYPT_FAILURES) {
-          dlog(`AEAD stream desynced on ${channelId}; terminating session`);
-          // explicit=true tombstones the channel (close_channel): an
-          // encrypted TERMINATE would be undecipherable to a desynced dApp.
-          await this.teardownSession(channelId, true, false, true, false);
-        }
-        return;
-      }
-      this.decryptFailures.delete(channelId);
-
-      // decryptMessage() advanced recvSeq. Persist that advanced counter
-      // before JSON parsing or dispatching plaintext; otherwise a reload can
-      // restore the old counter and accept this ciphertext as a replay.
-      try {
-        await this.persistSession(channelId, conn);
-      } catch (err) {
+        // A failed checkpoint already failed the connection closed (today's
+        // teardown). Nothing is confirmed for this frame.
         logger.error(
           "[DAppConnect] Failed to checkpoint received message:",
           err,
         );
-        return;
+        return "abort";
       }
 
+      if (opened.ok === "skip") {
+        // A repeat of a frame another handler just opened.
+        this.confirmDelivery(channelId, conn);
+        return "settled";
+      }
+      if (!opened.ok) {
+        if (foreign) {
+          // The frame was queued on a replaced connection and does not fit this
+          // one. The relay may still list it; it counts and confirms nothing.
+          dlog(`foreign frame failed to open on ${channelId}; ignoring`);
+          return "settled";
+        }
+        logger.error("[DAppConnect] Failed to decrypt message:", opened.error);
+        const failures = (this.decryptFailures.get(channelId) ?? 0) + 1;
+        this.decryptFailures.set(channelId, failures);
+        connectDiagnostic("decrypt_failure", channelId, { n: failures });
+        if (failures >= MAX_DECRYPT_FAILURES) {
+          dlog(`AEAD stream desynced on ${channelId}; terminating session`);
+          // explicit=true tombstones the channel (close_channel): an
+          // encrypted TERMINATE would be undecipherable to a desynced dApp.
+          await this.teardownSession(channelId, true, false, true, false, "desync");
+          return "abort";
+        }
+        // A failed open advances `last` (marked above) and is confirmed.
+        this.confirmDelivery(channelId, conn);
+        return "settled";
+      }
+      this.decryptFailures.delete(channelId);
+
+      // Rule C8: the write has returned. Confirm before dispatch.
+      this.confirmDelivery(channelId, conn);
+
       try {
-        const parsed: unknown = JSON.parse(decrypted);
+        const parsed: unknown = JSON.parse(opened.plaintext);
         if (!isRecord(parsed)) {
           throw new Error("decrypted message is not an object");
         }
@@ -1110,7 +1506,9 @@ export class DAppConnectService {
       } catch (err) {
         logger.error("[DAppConnect] Failed to handle decrypted message:", err);
       }
+      return "settled";
     }
+    return "handled";
   }
 
   private async handleDecryptedMessage(
@@ -1172,6 +1570,7 @@ export class DAppConnectService {
         } catch {
           const id = msg["id"];
           if (RequestHandler.isValidJsonRpcId(id)) {
+            connectDiagnostic("request_in", channelId, { code: "other" });
             await this.sendJsonRpcResponse(channelId, {
               jsonrpc: "2.0",
               id,
@@ -1181,6 +1580,9 @@ export class DAppConnectService {
           return;
         }
         const { method, id, params } = request;
+        // Every request that will get a response is reported, so request_in and
+        // request_out pair; "other" when no class is known.
+        connectDiagnostic("request_in", channelId, { code: requestClass(method) });
 
         if (!conn.originatorInfoReceived) {
           await this.sendJsonRpcResponse(channelId, {
@@ -1326,6 +1728,7 @@ export class DAppConnectService {
       }
 
       case MessageType.TERMINATE: {
+        connectDiagnostic("terminate_received", channelId);
         // Await the teardown: the message queue is per-channel, so
         // halting it while we finalize this same channel is the correct
         // behaviour - any further buffered messages for a channel that's
@@ -1333,7 +1736,7 @@ export class DAppConnectService {
         // TERMINATE is a remote close (the dApp already left on its side), so
         // it should emit leave_channel and record a non-explicit disconnect,
         // matching the relay 'close' path, with a transient leave.
-        await this.disconnectSession(channelId, false).catch((err: unknown) =>
+        await this.disconnectSession(channelId, false, "dapp").catch((err: unknown) =>
           {
             logger.error("[DAppConnect] disconnect-on-terminate failed:", err);
           },
@@ -1655,7 +2058,11 @@ export class DAppConnectService {
     }
   }
 
-  async disconnectSession(channelId: string, explicit = true): Promise<boolean> {
+  async disconnectSession(
+    channelId: string,
+    explicit = true,
+    why: ConnectDiagnosticCode = "user",
+  ): Promise<boolean> {
     if (
       !this.ownership.owns(channelId) &&
       !(await this.ownership.acquire(channelId))
@@ -1685,6 +2092,7 @@ export class DAppConnectService {
         return false;
       }
       this.ownership.release(channelId);
+      connectDiagnostic("session_removed", channelId, { code: why });
       this.handlers?.onSessionDisconnected(channelId);
       this.handlers?.onSessionsChanged();
       // An offline pairing removed from the banner: without this the app's
@@ -1692,12 +2100,16 @@ export class DAppConnectService {
       this.notifyNativeDisconnected(channelId, true);
       return true;
     }
-    return this.teardownSession(channelId, explicit, true);
+    return this.teardownSession(channelId, explicit, true, true, explicit, why);
   }
 
   private async tombstoneStoredSession(session: DAppSession): Promise<boolean> {
     const socket = new SocketClient(session.relayUrl || DEFAULT_RELAY_URL, {
       onMessage: () => undefined,
+      getDeliveryState: () => ({
+        epoch: session.delivery?.epoch ?? null,
+        last: session.delivery?.last ?? 0,
+      }),
       onConnected: () => undefined,
       onDisconnected: () => undefined,
       onReconnected: () => undefined,
@@ -1740,7 +2152,7 @@ export class DAppConnectService {
       logger.warn(
         `[DAppConnect] relay will not take ${channelId} back and a sealed frame is undelivered; retiring the pairing`,
       );
-      void this.teardownSession(channelId, false, false, false, false).catch(
+      void this.teardownSession(channelId, false, false, false, false, "fail_closed").catch(
         (err: unknown) => {
           logger.error("[DAppConnect] retire after abandon failed:", err);
         },
@@ -1751,6 +2163,9 @@ export class DAppConnectService {
     logger.warn(
       `[DAppConnect] relay will not take ${channelId} back for now; keeping the session for a later retry`,
     );
+    // The count belongs to the connection being dropped; a relisted frame must
+    // not meet a stale failure.
+    this.decryptFailures.delete(channelId);
     if (conn) {
       // Anything held was queued for this connection and cannot outlive it.
       conn.offlineOutbox = [];
@@ -1786,6 +2201,7 @@ export class DAppConnectService {
     sendTerminate: boolean,
     awaitInflight = true,
     requireTombstone = explicit,
+    why: ConnectDiagnosticCode = "user",
   ): Promise<boolean> {
     dlog(`disconnectSession called for ${channelId}`);
     this.clearDappLeaveTimeout(channelId);
@@ -1803,6 +2219,7 @@ export class DAppConnectService {
     // produces the durable tombstone rather than a transient leave.
     const inflight = this.finalizing.get(channelId);
     if (inflight) {
+      if (explicit && !inflight.explicit) inflight.why = why;
       if (explicit) inflight.explicit = true;
       if (!sendTerminate) inflight.sendTerminate = false;
       if (requireTombstone) inflight.requireTombstone = true;
@@ -1819,6 +2236,7 @@ export class DAppConnectService {
       requireTombstone,
       completion,
       success: false,
+      why,
     };
     this.finalizing.set(channelId, teardown);
     const isExplicitDisconnect = (): boolean => teardown.explicit;
@@ -1900,6 +2318,11 @@ export class DAppConnectService {
         teardown.success = false;
       }
       this.ownership.release(channelId);
+      // Only a removal that went through: finalize can still return false and
+      // keep the pairing.
+      if (teardown.success) {
+        connectDiagnostic("session_removed", channelId, { code: teardown.why });
+      }
       this.handlers?.onSessionDisconnected(channelId);
       this.handlers?.onSessionsChanged();
 
@@ -1922,12 +2345,16 @@ export class DAppConnectService {
         conn.keyExchange.areKeysExchanged() &&
         conn.socketClient.isJoined()
       ) {
-        await Promise.race([
+        const terminateOutcome = await Promise.race([
           this.sendEncrypted(channelId, { type: MessageType.TERMINATE }),
-          new Promise((resolve) =>
-            setTimeout(resolve, TERMINATE_SEND_TIMEOUT_MS),
+          new Promise<"timeout">((resolve) =>
+            setTimeout(() => {
+              resolve("timeout");
+            }, TERMINATE_SEND_TIMEOUT_MS),
           ),
         ]);
+        // Reported once the send resolved as sent; a failure or timeout says nothing.
+        if (terminateOutcome === "sent") connectDiagnostic("terminate_sent", channelId);
       }
     } finally {
       // Always release the in-flight guard, even if finalize() throws (e.g. a
@@ -1958,8 +2385,39 @@ export class DAppConnectService {
     return this.reconnectInFlight;
   }
 
+  /**
+   * Right after a page load the wallet's active account is empty until the
+   * store's first validation has run, and a request the relay hands over at a
+   * join would meet that empty account. Hold the first reconnect back until the
+   * store knows its account, at most ACCOUNT_STATE_WAIT_MS. Once per page load:
+   * after it has ended, by the signal or by the bound, nothing waits again.
+   */
+  private async awaitFirstAccountState(): Promise<void> {
+    if (this.accountStateWaitDone) return;
+    const source = this.accountStateSource;
+    if (source === null) return;
+    if (source.accountStateEstablished) {
+      this.accountStateWaitDone = true;
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const bound = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ACCOUNT_STATE_WAIT_MS);
+    });
+    try {
+      await Promise.race([source.whenAccountStateEstablished(), bound]);
+    } finally {
+      clearTimeout(timer);
+      this.accountStateWaitDone = true;
+    }
+  }
+
   private async reconnectStoredSessions(): Promise<void> {
     dlog(`reconnectAll called`);
+    // Before the epoch is captured and before the maintenance lock is taken: a
+    // logout or identity change during the wait ends in no reconnect for the
+    // old identity.
+    await this.awaitFirstAccountState();
     const operationEpoch = this.walletEpoch;
     if (!this.isEpochCurrent(operationEpoch)) return;
     if (!(await this.ownership.acquire(STORE_MAINTENANCE_CHANNEL))) {
@@ -1981,20 +2439,29 @@ export class DAppConnectService {
       for (const channelId of this.lastResumeCheckAt.keys()) {
         if (!storedIds.has(channelId)) this.lastResumeCheckAt.delete(channelId);
       }
-      for (const session of sessions) {
+      for (const listed of sessions) {
         this.assertEpochCurrent(operationEpoch);
-        const live = this.connections.get(session.id);
+        const live = this.connections.get(listed.id);
         if (live && (await this.resumeLiveConnection(live, operationEpoch))) {
           continue;
         }
 
         // A rebuilt connection learns whether the dApp is present from the
         // join roster below; a stale timer must not outlive the old socket.
-        this.clearDappLeaveTimeout(session.id);
-        if (!(await this.ownership.acquire(session.id))) {
+        this.clearDappLeaveTimeout(listed.id);
+        if (!(await this.ownership.acquire(listed.id))) {
           dlog(
-            `Skipping stored session ${session.id}; another wallet tab owns it`,
+            `Skipping stored session ${listed.id}; another wallet tab owns it`,
           );
+          continue;
+        }
+
+        // The list above was read before the awaits. A frame opened and saved
+        // since then moved both counters and `last`; rebuilding from the old
+        // copy would reopen that frame and reuse a send number.
+        const session = SessionStore.get(listed.id);
+        if (!session) {
+          this.ownership.release(listed.id);
           continue;
         }
 
@@ -2009,9 +2476,20 @@ export class DAppConnectService {
           });
 
           const reconnectRelayUrl = session.relayUrl || DEFAULT_RELAY_URL;
+          const restoredDelivery = newDeliveryTracker(session.delivery);
           const socketClient = new SocketClient(reconnectRelayUrl, {
-            onMessage: (data) => {
-              this.enqueueRelayMessage(session.id, data);
+            onMessage: (data, fromList) => {
+              this.enqueueRelayMessage(
+                session.id,
+                data,
+                fromList === true,
+                socketClient,
+              );
+            },
+            validateList: (list) => isValidBufferedList(list, session.id),
+            getDeliveryState: () => deliveryClaim(restoredDelivery),
+            onDeliveryAck: (ack) => {
+              applyDeliveryAck(restoredDelivery, ack);
             },
             onConnected: () =>
               {
@@ -2048,7 +2526,7 @@ export class DAppConnectService {
             onTerminated: () => {
               // The dApp closed the channel while we were transiently away
               // (auto-rejoin saw the tombstone). Drop the dead session.
-              void this.disconnectSession(session.id, false);
+              void this.disconnectSession(session.id, false, "dapp");
             },
           });
 
@@ -2060,6 +2538,8 @@ export class DAppConnectService {
             originatorInfoReceived: session.originatorInfoReceived,
             messageQueue: Promise.resolve(),
             persistenceQueue: Promise.resolve(),
+            delivery: restoredDelivery,
+            heldLive: null,
             outboundQueue: Promise.resolve(),
             offlineOutbox: [],
             flushing: false,
@@ -2109,8 +2589,10 @@ export class DAppConnectService {
             continue;
           }
 
-          for (const msg of bufferedMessages) {
-            this.enqueueRelayMessage(session.id, msg);
+          if (!joinResult.redelivery) {
+            for (const msg of bufferedMessages) {
+              this.enqueueRelayMessage(session.id, msg, false, socketClient);
+            }
           }
           this.applyJoinRoster(session.id, joinResult.participants);
 
@@ -2135,6 +2617,7 @@ export class DAppConnectService {
           if (failed) {
             failed.socketClient.disconnect();
             this.connections.delete(session.id);
+            this.decryptFailures.delete(session.id);
           }
           try {
             if (this.isEpochCurrent(operationEpoch)) {
@@ -2213,6 +2696,9 @@ export class DAppConnectService {
     dlog(`Connection for ${channelId} cannot recover; rebuilding`);
     client.disconnect();
     this.connections.delete(channelId);
+    // The count belongs to the dropped connection: a frame that failed to open
+    // there is listed again and must not meet a stale failure.
+    this.decryptFailures.delete(channelId);
     return false;
   }
 
@@ -2380,11 +2866,12 @@ export class DAppConnectService {
     // close_channel, so we do not bounce a redundant close back to the relay.
     if (data.event === "close") {
       this.clearDappLeaveTimeout(channelId);
-      void this.disconnectSession(channelId, false);
+      void this.disconnectSession(channelId, false, "dapp");
       return;
     }
 
     if (data.event === "join" && data.clientType === "dapp") {
+      connectDiagnostic("dapp_back", channelId);
       this.clearDappLeaveTimeout(channelId);
       // If the handshake is still open, the (re)joining dApp may have
       // missed our SYNACK; re-send it (idempotent on the dApp side).
@@ -2398,6 +2885,7 @@ export class DAppConnectService {
     ) {
       const conn = this.connections.get(channelId);
       if (!conn) return;
+      connectDiagnostic("dapp_left", channelId);
       if (!conn.keyExchange.areKeysExchanged() && data.event === "leave") {
         // The dApp DELIBERATELY left (leave_channel) before the handshake
         // completed. There is no established session to grace-hold, and an
@@ -2406,7 +2894,7 @@ export class DAppConnectService {
         // closed now; it also stops a later relay-buffered ACK completing
         // the handshake into a ghost CONNECTED session.
         dlog(`dApp left before handshake completed; tearing down ${channelId}`);
-        void this.disconnectSession(channelId, false);
+        void this.disconnectSession(channelId, false, "dapp");
         return;
       }
       // Transient pre-handshake socket drop ('disconnect') gets the normal
@@ -2468,7 +2956,7 @@ export class DAppConnectService {
       // after this reap is told the channel is terminated and shows
       // Disconnected, never "unreachable, session kept". Fire-and-forget: this
       // is a setTimeout callback, nothing to await into.
-      void this.disconnectSession(channelId, true);
+      void this.disconnectSession(channelId, true, "stale");
     }, DAPP_REJOIN_GRACE_MS);
     this.dappLeaveTimers.set(channelId, timeout);
     dlog(`Scheduled stale-session timeout for channel ${channelId}`);
@@ -2886,15 +3374,18 @@ export class DAppConnectService {
   private async failClosedCryptoState(
     channelId: string,
     conn: ActiveConnection,
-    reason: string,
+    reason: FailClosedReason,
   ): Promise<void> {
     if (this.connections.get(channelId) !== conn) return;
     conn.cryptoUsable = false;
+    connectDiagnostic("fail_closed", channelId, {
+      code: FAIL_CLOSED_CODES[reason],
+    });
     dlog(`Failing closed for ${channelId}: ${reason}`);
     // Do not attempt an encrypted TERMINATE: the durable counter state is
     // unknown. A relay tombstone communicates permanent teardown without
     // consuming another AEAD nonce.
-    await this.teardownSession(channelId, true, false, false, false).catch(
+    await this.teardownSession(channelId, true, false, false, false, "fail_closed").catch(
       (err: unknown) =>
         {
           logger.error("[DAppConnect] Fail-closed teardown failed:", err);
@@ -2913,6 +3404,9 @@ export class DAppConnectService {
     // The SDK rejects error messages over 1024 characters. Bound every error
     // before encryption and queuing so validation failures always get an answer.
     const error = response.error;
+    connectDiagnostic("request_out", channelId, {
+      code: error ? (error.code === 4001 ? "declined" : "error") : "approved",
+    });
     const boundedResponse = error && error.message.length > 512
       ? { ...response, error: { ...error, message: `${error.message.slice(0, 509)}...` } }
       : response;

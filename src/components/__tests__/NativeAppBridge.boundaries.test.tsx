@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+import { APPROVAL_LOCK_EVENT, APPROVAL_REARM_EVENT } from '@/hooks/useArmingWindow';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import NativeAppBridge from '../NativeAppBridge';
@@ -37,6 +38,8 @@ jest.mock('@/utils/nativeApp', () => ({
   confirmWalletCleared: jest.fn(),
   clearNativeInjectedPin: jest.fn(),
   clearNativeInjectedPinForAppState: jest.fn(),
+  setNativeInjectedPin: jest.fn(),
+  nativeDeclaresAndroid: () => true,
   hasNativeInjectedPin: () => false,
   notifyWebAppReady: jest.fn(),
   logToNative: jest.fn(),
@@ -414,5 +417,57 @@ describe('NATIVE_BACK goes where the page Back goes', () => {
     receive({ type: 'NATIVE_BACK' });
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(sendToNative).toHaveBeenCalledWith('BACK_AT_ROOT');
+  });
+});
+
+describe('restarts the approval arming window under the lock cover', () => {
+  const rearmed = () => {
+    const heard = jest.fn();
+    window.addEventListener(APPROVAL_REARM_EVENT, heard);
+    return { heard, stop: () => { window.removeEventListener(APPROVAL_REARM_EVENT, heard); } };
+  };
+
+  it('only when the app reports it is active again', () => {
+    jest.spyOn(dappConnectService, 'reconnectAll').mockResolvedValue(undefined);
+    const { heard, stop } = rearmed();
+    receive({ type: 'APP_STATE', payload: { state: 'background' } });
+    receive({ type: 'APP_STATE', payload: { state: 'inactive' } });
+    expect(heard).not.toHaveBeenCalled();
+    receive({ type: 'APP_STATE', payload: { state: 'active' } });
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('when the app reports that its lock cover lifted, and for nothing else it sends while locked', () => {
+    const { heard, stop } = rearmed();
+    receive({ type: 'APP_LOCKED' });
+    expect(heard).not.toHaveBeenCalled();
+    receive({ type: 'APP_UNLOCKED' });
+    expect(heard).toHaveBeenCalledTimes(1);
+    receive({ type: 'APP_UNLOCKED' });
+    expect(heard).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('when the app hands over the PIN', () => {
+    const { heard, stop } = rearmed();
+    receive({ type: 'UNLOCK_WITH_PIN', payload: { pin: 'not a pin' } });
+    expect(heard).not.toHaveBeenCalled();
+    receive({ type: 'UNLOCK_WITH_PIN', payload: { pin: '123456' } });
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
+  });
+});
+
+describe('tells open approval dialogs that the app locked', () => {
+  it('on APP_LOCKED only', () => {
+    const heard = jest.fn();
+    window.addEventListener(APPROVAL_LOCK_EVENT, heard);
+    receive({ type: 'APP_UNLOCKED' });
+    receive({ type: 'APP_STATE', payload: { state: 'background' } });
+    expect(heard).not.toHaveBeenCalled();
+    receive({ type: 'APP_LOCKED' });
+    expect(heard).toHaveBeenCalledTimes(1);
+    window.removeEventListener(APPROVAL_LOCK_EVENT, heard);
   });
 });
