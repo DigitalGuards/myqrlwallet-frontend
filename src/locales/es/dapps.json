@@ -62,8 +62,6 @@
   "bytes_many": "{{count}} bytes",
   "bytes_other": "{{count}} bytes",
   "requestedChainId": "ID de cadena solicitada",
-  "approvalVisibility": "Desplázate para ver todos los detalles antes de aprobar",
-  "consentVisibility": "Desplázate para ver todos los detalles antes de conectar",
   "emptyMessage": "Mensaje vacío (0 bytes).",
   "invisibleMessage": "El mensaje contiene solo espacios en blanco o caracteres invisibles. Bytes firmados sin procesar (hex):",
   "unsafeMessage": "No es una cadena UTF-8 que pueda mostrarse de forma segura. Bytes firmados sin procesar (hex):",

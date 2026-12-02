@@ -18,14 +18,15 @@ import type { SignatureResult } from "@/desktop/bridge";
 import type { PendingDAppRequest } from "@/services/dappConnect/types";
 
 import { decryptStoredSeedWithPin } from "@/utils/crypto";
+import { saveAskPinAtApproval } from "@/utils/approvalPinSetting";
+import { APPROVAL_ARMING_MS, APPROVAL_REARM_EVENT } from "@/hooks/useArmingWindow";
 import { checkLockout, getRemainingAttempts } from "@/utils/crypto/pinAttemptTracker";
 import { PinVerificationError } from "@/utils/crypto/verifyPinWithLimit";
 import { logger } from "@/utils/log";
 import StorageUtil from "@/utils/storage/storage";
-import { mockReviewObservers } from "@/test-utils/reviewObserver";
 import { deferred } from "@/test-utils/deferred";
 import { SignTypedDataParamsSchema } from "@/utils/signing";
-let visibility: ReturnType<typeof mockReviewObservers>;
+let mockNativePin = "";
 let mockDesktop = true;
 const address = `Q${"a".repeat(128)}`;
 let mockDappStore: DAppConnectStore;
@@ -42,8 +43,21 @@ const mockQrlStore = {
 };
 let mockV3Profile = false;
 
+// The arming window is real only where a test turns it on.
+let mockRealArming = false;
+jest.mock("@/hooks/useArmingWindow", () => {
+  const actual = jest.requireActual<typeof import("@/hooks/useArmingWindow")>("@/hooks/useArmingWindow");
+  return {
+    ...actual,
+    useArmingWindow: (ms?: number) =>
+      mockRealArming ? actual.useArmingWindow(ms) : { armed: true, isArmed: () => true },
+  };
+});
 jest.mock("@/stores/store", () => ({
-  useStore: () => ({ dappConnectStore: mockDappStore, qrlStore: mockQrlStore }),
+  useStore: () => ({
+    dappConnectStore: mockDappStore,
+    qrlStore: mockQrlStore,
+  }),
 }));
 jest.mock("react-router", () => ({ useNavigate: () => jest.fn() }));
 jest.mock("@/stores/qrlStore", () => ({
@@ -77,9 +91,9 @@ jest.mock("@/config/runtimeProfile", () => ({
 jest.mock("@/utils/crypto", () => ({ decryptStoredSeedWithPin: jest.fn(), DeviceCredentialUnavailableError: class extends Error {} }));
 jest.mock("@/utils/storage/storage", () => ({ __esModule: true, default: { getBlockChain: () => Promise.resolve("TEST_NET"), getEncryptedSeed: () => Promise.resolve("fixture") } }));
 jest.mock("@/utils/nativeWalletMutation", () => ({ walletMutations: { captureGeneration: () => 0, isCurrent: () => true } }));
-jest.mock("@/utils/nativeApp", () => ({ isIOSNativeApp: () => false, getNativeInjectedPin: () => "" }));
+jest.mock("@/utils/nativeApp", () => ({ isIOSNativeApp: () => false, getNativeInjectedPin: () => mockNativePin, clearNativeInjectedPin: jest.fn() }));
 jest.mock("@/hooks/useHasNativeInjectedPin", () => ({
-  useHasNativeInjectedPin: () => false,
+  useHasNativeInjectedPin: () => Boolean(mockNativePin),
 }));
 jest.mock("@/utils/formatting", () => ({ formatQuantaValue: () => "0" }));
 jest.mock("@/utils", () =>
@@ -97,9 +111,10 @@ jest.mock("@/utils/signing", () => {
     configurable: true,
     value: TextDecoder,
   });
-  return jest.requireActual<typeof import("@/utils/signing")>(
-    "@/utils/signing",
-  );
+  return {
+    __esModule: true,
+    ...jest.requireActual<typeof import("@/utils/signing")>("@/utils/signing"),
+  };
 });
 
 function request(method: string, id: string | number = 1): PendingDAppRequest {
@@ -147,12 +162,13 @@ function request(method: string, id: string | number = 1): PendingDAppRequest {
 }
 
 beforeEach(() => {
+  mockRealArming = false;
+  mockNativePin = "";
   mockDesktop = true;
   localStorage.clear();
   configure({ enforceActions: "never" });
   jest.useFakeTimers();
   jest.clearAllMocks();
-  visibility = mockReviewObservers();
   jest.mocked(quoteFees).mockReset().mockResolvedValue({
     maxFeePerGas: 1n,
     maxPriorityFeePerGas: 1n,
@@ -193,25 +209,18 @@ describe.each([false, true])("typed-data chain check (desktop=%s)", (desktop) =>
     signTypedDataSpy = jest.spyOn(desktopSigner, "signTypedData").mockReturnValue(new Promise(() => undefined));
   });
 
-  it.each(["0x301825", "0x1"])("waits for %s and requires any new mismatch warning to be seen", async (chainId) => {
-    visibility.hold();
+  it.each(["0x301825", "0x1"])("waits for %s and shows any mismatch warning", async (chainId) => {
     const read = deferred<string>();
     const send = jest.spyOn(mockQrlStore.qrlInstance.requestManager, "send").mockReturnValueOnce(read.promise);
     await showApproval("qrl_signTypedData");
-    act(() => { visibility.emit(); });
     expect(screen.getByText("Checking the network...")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Approve" }).getAttribute("aria-describedby")).toBe("approval-chain-hint");
     attemptBlockedApproval();
-    const oldTargets = visibility.targets;
     await act(async () => { read.resolve(chainId); await read.promise; });
     expect(screen.queryByText("Checking the network...")).toBeNull();
     if (chainId === "0x1") {
       const warning = screen.getByRole("alert");
       expect(warning.textContent).toContain("differs from the connected chain (1)");
-      expect(warning.hasAttribute("data-review-block")).toBe(true);
-      act(() => { visibility.emitQueued(oldTargets); });
-      attemptBlockedApproval();
-      act(() => { visibility.emit(visibility.targets.filter((target) => target.parentElement === warning)); });
     } else {
       expect(screen.queryByRole("alert")).toBeNull();
     }
@@ -234,16 +243,18 @@ describe.each([false, true])("typed-data chain check (desktop=%s)", (desktop) =>
     );
     const failure = screen.getByRole("alert");
     expect(failure.textContent).toBe("The wallet could not check its network, so this request cannot be approved yet.");
-    expect(failure.hasAttribute("data-review-block")).toBe(true);
+    // The hint under the buttons names the failed check.
+    expect(document.getElementById("approval-reason")?.textContent).toBe(
+      "The wallet could not check its network, so this request cannot be approved yet.",
+    );
     attemptBlockedApproval();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    act(() => { visibility.settle(); });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.getByText("Checking the network...")).toBeTruthy();
+    expect(document.getElementById("approval-reason")?.textContent).toBe("Waiting for the network check");
     attemptBlockedApproval();
     await act(async () => { retry.resolve("0x301825"); await retry.promise; });
-    act(() => { visibility.settle(); });
     expect(send).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(false);
   });
@@ -285,14 +296,12 @@ describe.each([false, true])("typed-data chain check (desktop=%s)", (desktop) =>
       else old.resolve("0x1");
       await Promise.resolve();
     });
-    act(() => { visibility.settle(); });
     expect(send).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.getByText("Checking the network...")).toBeTruthy();
     attemptBlockedApproval();
     await act(async () => { next.resolve("0x301825"); await next.promise; });
-    act(() => { visibility.settle(); });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(false);
   });
@@ -346,13 +355,11 @@ describe("fee preview lifetime", () => {
       await jest.advanceTimersByTimeAsync(1);
     });
     expect(quoteFees).toHaveBeenCalledTimes(2);
-    act(() => { visibility.settle(); });
     expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(false);
   });
 });
 afterEach(() => {
   cleanup();
-  visibility.restore();
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
@@ -367,12 +374,10 @@ async function showApproval(method: string, params?: unknown[]): Promise<Pending
   await act(async () => {
     await jest.advanceTimersByTimeAsync(400);
   });
-  act(() => { visibility.settle(); });
   return pending;
 }
 
 async function approve(): Promise<void> {
-  act(() => { visibility.settle(); });
   await act(() => {
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     return Promise.resolve();
@@ -435,7 +440,7 @@ describe("transaction network row", () => {
     mockActiveNetwork = { name };
     await showApproval("qrl_sendTransaction");
     const value = screen.getByText(shown);
-    expect(value.closest("[data-review-block]")?.textContent).toBe(`Network${shown}`);
+    expect(value.parentElement?.textContent).toBe(`Network${shown}`);
   });
 
   it("shows no network row before the wallet knows its network", async () => {
@@ -462,7 +467,7 @@ describe("network request details", () => {
       const value = screen.getByText(chainId);
       expect(value.getAttribute("dir")).toBe("ltr");
       expect(value.classList.contains("font-mono")).toBe(true);
-      expect(value.closest("[data-review-block]")?.textContent).toBe(`Requested chain ID${chainId}`);
+      expect(value.parentElement?.textContent).toBe(`Requested chain ID${chainId}`);
       expect(screen.queryByText("Wallet chain ID")).toBeNull();
       expect(send).not.toHaveBeenCalled();
     },
@@ -499,10 +504,8 @@ describe("network request details", () => {
     },
   );
 
-  it("requires fresh visibility when the requested switch ID changes", async () => {
-    visibility.hold();
+  it("refuses a tap when the requested switch ID changed after it was shown", async () => {
     await showApproval("wallet_switchQrlChain");
-    act(() => { visibility.emit(); });
     expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(false);
     act(() => {
       const approval = mockDappStore.currentApproval;
@@ -511,11 +514,6 @@ describe("network request details", () => {
     });
     expect(approveRequestSpy).not.toHaveBeenCalled();
     expect(rejectRequestSpy).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(true);
-    act(() => {
-      visibility.emit(visibility.targets.filter((target) => target.parentElement?.textContent === "Requested chain ID0x003018aB"));
-    });
-    expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(false);
   });
 
   it.each([false, true])("keeps add-network rejection (desktop=%s)", async (desktop) => {
@@ -546,7 +544,7 @@ describe("network request details", () => {
   });
 });
 
-describe('visibility gate', () => {
+describe('approval binding and reasons', () => {
   function collisionRequest(second: boolean, id: string | number) {
     const pending = request('qrl_signTypedData', id);
     pending.params = [address, {
@@ -564,7 +562,6 @@ describe('visibility gate', () => {
   }
 
   it.each(['1', 1, 'other'])('starts fresh after rejecting a queued collision request with ID %p', async (id) => {
-    visibility.hold();
     mockDesktop = false;
     const first = collisionRequest(false, 1);
     const second = collisionRequest(true, id);
@@ -574,9 +571,7 @@ describe('visibility gate', () => {
     const digest = (pending: PendingDAppRequest) => signing.computeTypedDataDigest(signing.SignTypedDataParamsSchema.parse(pending.params)[1]);
     expect(digest(first)).not.toEqual(digest(second));
     await showApproval(first.method, first.params);
-    act(() => { visibility.emit(); });
     expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(false);
-    const oldTargets = visibility.targets;
     // The real store queue rejects numeric 1 independently of string "1".
     // Reuse of the same envelope ID is also a fresh review object.
     if (id === 1) {
@@ -592,30 +587,27 @@ describe('visibility gate', () => {
     }
     await act(async () => { await jest.advanceTimersByTimeAsync(400); });
     expect(mockDappStore.currentApproval?.id).toBe(id);
-    act(() => { visibility.emitQueued(oldTargets); });
-    expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(screen.queryByText('Please enter your PIN')).toBeNull();
     expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
-    act(() => { visibility.emit(); });
     await approve();
     expect(screen.getByText('Please enter your PIN')).toBeTruthy();
   });
 
-  it('re-gates a colliding typed subtree edited in place, including its type definition', async () => {
-    visibility.hold();
+  it('refuses a tap after a colliding typed subtree was edited in place, including its type definition', async () => {
+    mockDesktop = false;
     const first = collisionRequest(false, 1);
     await showApproval(first.method, first.params);
-    act(() => { visibility.emit(); });
-    const oldTargets = visibility.targets;
+    fireEvent.change(screen.getByPlaceholderText('Enter PIN'), { target: { value: '123456' } });
     act(() => {
       const approval = mockDappStore.currentApproval;
       if (approval) approval.params = collisionRequest(true, 1).params;
+      fireEvent.keyDown(screen.getByPlaceholderText('Enter PIN'), { key: 'Enter' });
     });
-    act(() => { visibility.emitQueued(oldTargets); });
-    expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(true);
-    act(() => { visibility.emit(); });
-    expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(false);
+    expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
+    // The unlock would start within moments of an accepted tap.
+    await act(async () => { await jest.advanceTimersByTimeAsync(400); });
+    expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
+    expect(approveRequestSpy).not.toHaveBeenCalled();
   });
 
   it('rejects a same-tick replacement object with identical content before React commits', async () => {
@@ -629,66 +621,55 @@ describe('visibility gate', () => {
     expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
   });
 
-  it('starts a fresh consent when the same URI is staged again', async () => {
-    visibility.hold();
-    mockDappStore.desktopConnectUri = 'qrlconnect://?q=fixture';
-    render(<DAppConnectConsentModal />);
-    await act(async () => { await jest.advanceTimersByTimeAsync(400); });
-    act(() => { visibility.emit(); });
-    expect(screen.getByRole('button', { name: 'Connect' }).hasAttribute('disabled')).toBe(false);
-    const stale = visibility.targets;
-    act(() => { mockDappStore.desktopConnectReview = {}; });
-    act(() => { visibility.emitQueued(stale); });
-    expect(screen.getByRole('button', { name: 'Connect' }).hasAttribute('disabled')).toBe(true);
+  it('focuses the PIN field without scrolling the review away from its first lines', async () => {
+    mockDesktop = false;
+    const focus = jest.spyOn(HTMLElement.prototype, 'focus');
+    await showApproval('qrl_sendTransaction');
+    const pinField = screen.getByPlaceholderText('Enter PIN');
+    expect(focus.mock.contexts).toContain(pinField);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
   });
 
-  it.each(['qrl_requestAccounts', 'wallet_addQrlChain', 'wallet_switchQrlChain', 'qrl_sendTransaction', 'qrl_signTransaction', 'qrl_signMessage', 'qrl_signTypedData'])(
-    'blocks %s until seen and keeps rejection working', async (method) => {
-      visibility.hold();
-      const pending = await showApproval(method);
-      const button = screen.getByRole('button', { name: 'Approve' });
-      expect(button.hasAttribute('disabled')).toBe(true);
-      expect(screen.getByRole('status').textContent).toBe('Scroll to see every detail before approving');
-      fireEvent.click(button);
-      fireEvent.submit(screen.getByRole('dialog'));
-      expect(approveRequestSpy).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
-      expect(rejectRequestSpy).toHaveBeenCalledWith(pending.sessionId, pending.id, "User rejected the request", 4001);
+  it.each(['qrl_requestAccounts', 'wallet_switchQrlChain', 'qrl_signMessage', 'qrl_signTypedData'])(
+    'enables Approve for %s without any scrolling and shows no reason', async (method) => {
+      await showApproval(method);
+      expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(false);
+      expect(document.getElementById('approval-reason')).toBeNull();
     },
   );
 
-  it('blocks PIN Enter and exposes only a button action', async () => {
-    visibility.hold(); mockDesktop = false;
-    await showApproval('qrl_signMessage');
-    const input = screen.getByPlaceholderText('Enter PIN');
-    fireEvent.change(input, { target: { value: '123456' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('type')).toBe('button');
-  });
-
-  it('requires a newly arrived fee even after every earlier row was seen', async () => {
-    visibility.hold(); mockDesktop = false;
+  it('names the fee check while a transaction quote is pending, then enables Approve', async () => {
+    mockDesktop = false;
     let finish: (quote: FeeQuote) => void = () => { throw new Error('Quote not started'); };
     jest.mocked(quoteFees).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     await showApproval('qrl_sendTransaction');
-    act(() => { visibility.emit(); });
     expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(true);
+    expect(document.getElementById('approval-reason')?.textContent).toBe('Waiting for the network fee');
     await act(async () => {
       finish({ maxFeePerGas: 2n, maxPriorityFeePerGas: 1n, expectedFeePerGas: 1n });
       await Promise.resolve();
     });
-    expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(true);
-    act(() => { visibility.emit(visibility.targets.filter((target) => target.parentElement?.textContent.includes('Max network fee'))); });
     expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(false);
+    expect(document.getElementById('approval-reason')).toBeNull();
   });
 
-  it('re-gates in-place message edits without resetting seen identity', async () => {
-    visibility.hold();
+  it('names a failed fee check and keeps Approve disabled', async () => {
+    mockDesktop = false;
+    jest.mocked(quoteFees).mockReset().mockRejectedValue(new Error('RPC unavailable'));
+    jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    await showApproval('qrl_sendTransaction');
+    expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(true);
+    expect(document.getElementById('approval-reason')?.textContent).toBe(
+      'The network fee could not be checked, so this cannot be approved yet.',
+    );
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  it('refuses PIN Enter after an in-place message edit', async () => {
     mockDesktop = false;
     await showApproval('qrl_signMessage');
     fireEvent.change(screen.getByPlaceholderText('Enter PIN'), { target: { value: '123456' } });
-    act(() => { visibility.emit(); });
     act(() => {
       const approval = mockDappStore.currentApproval;
       if (approval?.params) approval.params[1] = '0x776f726c64';
@@ -696,26 +677,30 @@ describe('visibility gate', () => {
     });
     expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
     expect(screen.getByText('world')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(true);
-    act(() => { visibility.emit(visibility.targets.filter((target) => target.parentElement?.textContent === 'world')); });
-    expect(screen.getByRole('button', { name: 'Approve' }).hasAttribute('disabled')).toBe(false);
+    await act(async () => { await jest.advanceTimersByTimeAsync(400); });
+    expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
+    expect(approveRequestSpy).not.toHaveBeenCalled();
   });
 
-  it.each(['Escape', 'Close', 'Cancel'])('keeps consent %s available while gated', async (action) => {
-    visibility.hold();
+  it('connects without any scrolling', async () => {
+    const connect = jest.spyOn(mockDappStore, 'confirmDesktopConnect').mockResolvedValue({ success: true });
     mockDappStore.desktopConnectUri = 'qrlconnect://?q=fixture';
-    const connect = jest.spyOn(mockDappStore, 'confirmDesktopConnect');
     render(<DAppConnectConsentModal />);
     await act(async () => { await jest.advanceTimersByTimeAsync(400); });
-    const button = screen.getByRole('button', { name: 'Connect' });
-    expect(button.hasAttribute('disabled')).toBe(true);
-    expect(button.getAttribute('type')).toBe('button');
-    fireEvent.click(button);
-    fireEvent.submit(screen.getByRole('dialog'));
-    expect(connect).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Connect' }).hasAttribute('disabled')).toBe(false);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Connect' })); await Promise.resolve(); });
+    expect(connect).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['Escape', 'Close', 'Cancel'])('keeps consent %s available', async (action) => {
+    const connect = jest.spyOn(mockDappStore, 'confirmDesktopConnect');
+    mockDappStore.desktopConnectUri = 'qrlconnect://?q=fixture';
+    render(<DAppConnectConsentModal />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(400); });
     if (action === 'Escape') fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     else fireEvent.click(screen.getByRole('button', { name: action }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(connect).not.toHaveBeenCalled();
   });
 });
 
@@ -723,7 +708,6 @@ describe('visibility gate', () => {
 // origin/dev b1785b8). Settle mock IO before capture: fitted content is enabled.
 describe('English fitted rendering', () => {
   function snapshot(action: 'Approve' | 'Connect') {
-    act(() => { visibility.settle(); });
     expect(screen.getByRole('button', { name: action }).hasAttribute('disabled')).toBe(false);
     const copy = screen.getByRole('dialog').cloneNode(true);
     if (!(copy instanceof HTMLElement)) throw new Error('Missing dialog');
@@ -1040,17 +1024,6 @@ it.each(["qrl_signMessage", "qrl_signTypedData", "qrl_sendTransaction"])(
   },
 );
 
-it.each(["12a4", "123", "1234567"])("refuses the malformed PIN %p without spending an unlock attempt", async (pin) => {
-  mockDesktop = false;
-  await showApproval("qrl_signMessage");
-  const input = screen.getByPlaceholderText("Enter PIN");
-  expect(input.hasAttribute("maxlength")).toBe(false);
-  fireEvent.change(input, { target: { value: pin } });
-  await approve();
-  expect(screen.getByText("PIN must be 4 to 6 digits")).toBeTruthy();
-  expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
-});
-
 describe("answer codes for a desktop transaction that did not complete", () => {
   const txParams = () => [{ from: address, to: address, chainId: "0x301825" }];
 
@@ -1134,5 +1107,219 @@ describe("answer codes for a web wallet that cannot sign", () => {
     expect(rejectRequestSpy).toHaveBeenCalledWith(
       pending.sessionId, pending.id, "No encrypted seed found", -32603,
     );
+  });
+});
+
+describe("ask for my PIN at every approval", () => {
+  const NATIVE = "654321";
+  const TYPED = "123456";
+
+  beforeEach(() => {
+    mockDesktop = false;
+    mockNativePin = NATIVE;
+    jest.mocked(decryptStoredSeedWithPin).mockReset();
+  });
+
+  it.each(["qrl_signMessage", "qrl_signTypedData", "qrl_sendTransaction"])(
+    "setting off: %s uses the app's PIN and shows no PIN field", async (method) => {
+      jest.mocked(decryptStoredSeedWithPin).mockRejectedValue(new Error("stop"));
+      await showApproval(method);
+      expect(screen.queryByPlaceholderText("Enter PIN")).toBeNull();
+      await approve();
+      expect(decryptStoredSeedWithPin).toHaveBeenCalledTimes(1);
+      expect(jest.mocked(decryptStoredSeedWithPin).mock.calls[0]?.[3]).toBe(NATIVE);
+    },
+  );
+
+  it.each(["qrl_signMessage", "qrl_signTypedData", "qrl_sendTransaction"])(
+    "setting on: %s shows the PIN field and refuses an empty PIN", async (method) => {
+      saveAskPinAtApproval(true);
+      await showApproval(method);
+      expect(screen.getByPlaceholderText("Enter PIN")).toBeTruthy();
+      await approve();
+      expect(screen.getByText("Please enter your PIN")).toBeTruthy();
+      expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
+      expect(approveRequestSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("setting on: a wrong typed PIN is refused with the existing error and signs nothing", async () => {
+    saveAskPinAtApproval(true);
+    jest.mocked(decryptStoredSeedWithPin).mockRejectedValue(
+      Object.assign(new Error("Incorrect PIN"), { code: "INCORRECT_PIN" }),
+    );
+    await showApproval("qrl_signMessage");
+    fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "111111" } });
+    await approve();
+    expect(jest.mocked(decryptStoredSeedWithPin).mock.calls[0]?.[3]).toBe("111111");
+    expect(screen.getByText("Incorrect PIN. 4 attempts remaining.")).toBeTruthy();
+    expect(approveRequestSpy).not.toHaveBeenCalled();
+    expect(screen.getByPlaceholderText("Enter PIN")).toBeTruthy();
+  });
+
+  it("setting on: the typed PIN, never the app's PIN, unlocks the seed", async () => {
+    saveAskPinAtApproval(true);
+    jest.mocked(decryptStoredSeedWithPin).mockRejectedValue(new Error("stop"));
+    await showApproval("qrl_signMessage");
+    fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: TYPED } });
+    await approve();
+    expect(decryptStoredSeedWithPin).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(decryptStoredSeedWithPin).mock.calls[0]?.[3]).toBe(TYPED);
+  });
+
+  it.each([true, false])("typed digits survive the app's PIN arriving only while the field stays (setting on=%s)", async (setting) => {
+    if (setting) saveAskPinAtApproval(true);
+    mockNativePin = "";
+    const pending = request("qrl_signMessage");
+    mockDappStore.pendingRequests = [pending];
+    mockDappStore.currentApproval = pending;
+    mockDappStore.approvalModalOpen = true;
+    const view = render(<DAppApprovalModal />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(400); });
+    fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "1234" } });
+    // The app hands its PIN over; typing once more renders the dialog again.
+    mockNativePin = NATIVE;
+    fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "12345" } });
+    if (setting) {
+      expect(screen.getByPlaceholderText<HTMLInputElement>("Enter PIN").value).toBe("12345");
+    } else {
+      // The field is gone while the app's PIN is in use.
+      expect(screen.queryByPlaceholderText("Enter PIN")).toBeNull();
+    }
+    view.unmount();
+  });
+
+  it("setting on: the connection consent still needs no PIN", async () => {
+    saveAskPinAtApproval(true);
+    mockDappStore.desktopConnectUri = "qrlconnect://?q=fixture";
+    render(<DAppConnectConsentModal />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(400); });
+    expect(screen.queryByPlaceholderText("Enter PIN")).toBeNull();
+    expect(screen.getByRole("button", { name: "Connect" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("setting on: desktop shows no PIN field", async () => {
+    saveAskPinAtApproval(true);
+    mockDesktop = true;
+    await showApproval("qrl_signMessage");
+    expect(screen.queryByPlaceholderText("Enter PIN")).toBeNull();
+  });
+});
+
+describe("arming window after a dialog is shown", () => {
+  const NATIVE = "654321";
+
+  beforeEach(() => {
+    mockRealArming = true;
+    mockDesktop = false;
+    mockNativePin = NATIVE;
+    jest.mocked(decryptStoredSeedWithPin).mockReset().mockResolvedValue({ mnemonic: "", hexSeed: "00".repeat(48) });
+  });
+
+  async function showQueue() {
+    const first = request("qrl_requestAccounts", 1);
+    const second = request("qrl_signMessage", 2);
+    second.params = [address, `0x${Buffer.from("A long message the user never scrolled through. ".repeat(80)).toString("hex")}`];
+    mockDappStore.pendingRequests = [first, second];
+    mockDappStore.currentApproval = first;
+    mockDappStore.approvalModalOpen = true;
+    render(<DAppApprovalModal />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS + 100); });
+    return { first, second };
+  }
+  const tapApprove = () => act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+  });
+
+  it.each([false, true])("a second tap right after the first never signs the promoted request (v3=%s)", async (v3) => {
+    mockV3Profile = v3;
+    const signingModule = await import("@/utils/signing");
+    const signSpy = jest.spyOn(signingModule, "signMessage");
+    const { second } = await showQueue();
+    await tapApprove();
+    expect(mockDappStore.currentApproval?.id).toBe(2);
+    await tapApprove();
+    expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
+    expect(signSpy).not.toHaveBeenCalled();
+    expect(approveRequestSpy).not.toHaveBeenCalledWith(second.sessionId, 2, expect.anything());
+    expect(mockDappStore.currentApproval?.id).toBe(2);
+    expect(mockDappStore.pendingRequests.map((pending) => pending.id)).toContain(2);
+    expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("Approve works once the window has passed, and Enter in the PIN field waits too", async () => {
+    mockNativePin = "";
+    mockDappStore.pendingRequests = [request("qrl_signMessage", 3)];
+    mockDappStore.currentApproval = mockDappStore.pendingRequests[0] ?? null;
+    mockDappStore.approvalModalOpen = true;
+    render(<DAppApprovalModal />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS - 200); });
+    const input = screen.getByPlaceholderText("Enter PIN");
+    fireEvent.change(input, { target: { value: "123456" } });
+    expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(true);
+    await act(async () => { fireEvent.keyDown(input, { key: "Enter" }); await Promise.resolve(); });
+    expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
+    await act(async () => { await jest.advanceTimersByTimeAsync(300); });
+    expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(false);
+    await tapApprove();
+    expect(decryptStoredSeedWithPin).toHaveBeenCalledTimes(1);
+  });
+
+  it("a dialog that was shown while the page was hidden arms only after the page is visible again", async () => {
+    mockNativePin = "";
+    await showApproval("qrl_signMessage");
+    await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS); });
+    expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(false);
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(true);
+    await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS); });
+    expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("a dialog that mounted under the lock cover is disarmed again when the app hands over the PIN or is active again", async () => {
+    mockNativePin = "";
+    const signingModule = await import("@/utils/signing");
+    const signSpy = jest.spyOn(signingModule, "signMessage");
+    mockDappStore.pendingRequests = [request("qrl_signMessage", 5)];
+    mockDappStore.currentApproval = mockDappStore.pendingRequests[0] ?? null;
+    mockDappStore.approvalModalOpen = true;
+    render(<DAppApprovalModal />);
+    // Mounted long ago, for longer than the window.
+    await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS * 10); });
+    const button = () => screen.getByRole("button", { name: "Approve" });
+    expect(button().hasAttribute("disabled")).toBe(false);
+    for (const _signal of ["pin handover", "app active again"]) {
+      act(() => { window.dispatchEvent(new Event(APPROVAL_REARM_EVENT)); });
+      expect(button().hasAttribute("disabled")).toBe(true);
+      fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "123456" } });
+      await act(async () => { fireEvent.click(button()); for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+      expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
+      expect(signSpy).not.toHaveBeenCalled();
+      await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS); });
+      expect(button().hasAttribute("disabled")).toBe(false);
+    }
+  });
+
+  it("Connect waits for the window, connects once for two quick taps, and restaging starts a fresh window", async () => {
+    // The connection stays pending, so the second tap meets a busy button.
+    const connect = jest.spyOn(mockDappStore, "confirmDesktopConnect").mockReturnValue(new Promise(() => undefined));
+    mockDappStore.desktopConnectUri = "qrlconnect://?q=fixture";
+    render(<DAppConnectConsentModal />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(400); });
+    const button = () => screen.getByRole("button", { name: /^Connect/ });
+    expect(button().hasAttribute("disabled")).toBe(true);
+    expect(button().getAttribute("type")).toBe("button");
+    fireEvent.click(button());
+    fireEvent.submit(screen.getByRole("dialog"));
+    expect(connect).not.toHaveBeenCalled();
+    await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS); });
+    expect(button().hasAttribute("disabled")).toBe(false);
+    act(() => { mockDappStore.desktopConnectReview = {}; });
+    expect(button().hasAttribute("disabled")).toBe(true);
+    await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS); });
+    await act(async () => { fireEvent.click(button()); await Promise.resolve(); });
+    await act(async () => { fireEvent.click(button()); await Promise.resolve(); });
+    expect(connect).toHaveBeenCalledTimes(1);
   });
 });

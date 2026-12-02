@@ -25,7 +25,6 @@ import { clearNativeInjectedPin } from "@/utils/nativeApp";
 import { logger } from "@/utils/log";
 import * as signing from "@/utils/signing";
 import { deferred } from "@/test-utils/deferred";
-import { mockReviewObservers } from "@/test-utils/reviewObserver";
 
 const ADDRESS = `Q${"a".repeat(128)}`;
 const OTHER_ADDRESS = `Q${"b".repeat(128)}`;
@@ -92,6 +91,11 @@ const mockQrlStore = observable(
 );
 const mockTokenStore = { tokenList: [] };
 
+// These tests exercise other behaviour; the arming window has its own tests.
+jest.mock("@/hooks/useArmingWindow", () => ({
+  APPROVAL_ARMING_MS: 1000,
+  useArmingWindow: () => ({ armed: true, isArmed: () => true }),
+}));
 jest.mock("@/stores/store", () => ({
   useStore: () => ({
     dappConnectStore: mockDappStore,
@@ -242,7 +246,6 @@ function requestParams(method: Method, changed = false): unknown[] {
   }
 }
 
-let visibility: ReturnType<typeof mockReviewObservers>;
 let rejectRequestSpy: jest.SpiedFunction<typeof dappConnectService.rejectRequest>;
 let approveRequestSpy: jest.SpiedFunction<typeof dappConnectService.approveRequest>;
 let signMessageSpy: jest.SpiedFunction<typeof signing.signMessage>;
@@ -282,7 +285,6 @@ beforeEach(() => {
     domain: payload.domain,
   }));
   logSpy = jest.spyOn(logger, "log").mockImplementation(() => undefined);
-  visibility = mockReviewObservers();
   mockDappStore = new DAppConnectStore();
   rejectRequestSpy = jest.spyOn(dappConnectService, "rejectRequest");
   approveRequestSpy = jest.spyOn(dappConnectService, "approveRequest");
@@ -300,7 +302,6 @@ afterEach(async () => {
   }
   releaseUnlock = null;
   cleanup();
-  visibility.restore();
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
@@ -332,7 +333,6 @@ async function approveIntoUnlock(method: Method) {
       target: { value: "123456" },
     });
   }
-  act(() => { visibility.settle(); });
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await jest.advanceTimersByTimeAsync(1);

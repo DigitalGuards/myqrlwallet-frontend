@@ -8,8 +8,6 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
-import { mockReviewObservers } from "@/test-utils/reviewObserver";
-let visibility: ReturnType<typeof mockReviewObservers>;
 import DAppApprovalModal from "../DAppApprovalModal";
 import { transactionHistoryStore } from "@/stores/transactionHistoryStore";
 
@@ -50,6 +48,11 @@ const mockQrlStore = {
   },
 };
 
+// These tests exercise other behaviour; the arming window has its own tests.
+jest.mock("@/hooks/useArmingWindow", () => ({
+  APPROVAL_ARMING_MS: 1000,
+  useArmingWindow: () => ({ armed: true, isArmed: () => true }),
+}));
 jest.mock("@/stores/store", () => ({
   useStore: () => ({ dappConnectStore: mockDappStore, qrlStore: mockQrlStore }),
 }));
@@ -111,7 +114,6 @@ let logSpy: jest.SpyInstance;
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
-  visibility = mockReviewObservers();
   localStorage.clear();
   transactionHistoryStore.clear();
   mockApproval.method = "qrl_sendTransaction";
@@ -120,7 +122,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  visibility.restore();
   jest.restoreAllMocks();
   jest.useRealTimers();
 });

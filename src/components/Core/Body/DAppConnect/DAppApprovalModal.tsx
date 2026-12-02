@@ -26,7 +26,6 @@ import { Button } from "@/components/UI/Button";
 import DAppTransactionReview from "./DAppTransactionReview";
 import DAppMessageReview from "./DAppMessageReview";
 import DAppTypedDataReview from "./DAppTypedDataReview";
-import { useReviewVisibility } from "./useReviewVisibility";
 import { reviewGeneration, reviewValueKey } from "./reviewIdentity";
 import { formatDAppRequestError } from "./requestError";
 import { utils } from "@theqrl/web3";
@@ -40,6 +39,9 @@ import {
   isIOSNativeApp,
 } from "@/utils/nativeApp";
 import { useHasNativeInjectedPin } from "@/hooks/useHasNativeInjectedPin";
+import { useAskPinAtApproval } from "@/hooks/useAskPinAtApproval";
+import { useArmingWindow } from "@/hooks/useArmingWindow";
+import { readAskPinAtApproval } from "@/utils/approvalPinSetting";
 import { shouldPromptReturnToBrowser } from "./returnToBrowserHint";
 import {
   approvedFeeForRequest,
@@ -144,6 +146,16 @@ const GAS_ESTIMATE_BUFFER_MULTIPLIER = 1.2;
 // dApp requests carry no fee selector; sign at the send screen's default level.
 const DAPP_FEE_LEVEL: FeeLevel = "medium";
 
+/**
+ * The PIN this signing tap unlocks with. The injected Device Login PIN is
+ * used unless the user asked for the PIN at every approval; the setting is
+ * read from storage at the tap so a stale render cannot skip the prompt.
+ */
+function pinForSigning(typedPin: string): { usedNativePin: boolean; pinToUse: string } {
+  const injected = readAskPinAtApproval() ? null : getNativeInjectedPin();
+  return { usedNativePin: Boolean(injected), pinToUse: injected || typedPin };
+}
+
 function reviewContentKey(request: PendingDAppRequest | null, account: string, chain: unknown): string {
   return reviewValueKey(
     [request?.sessionId, request?.id, request?.method, toJS(request?.params),
@@ -186,7 +198,7 @@ async function resolveDAppGasLimit(
   return 21000;
 }
 
-/** "Up to N Quanta", the ceiling rather than the expected cost. */
+/** "Up to N Quanta", the approved fee ceiling. */
 function formatMaxNetworkFee(gasLimit: number, maxFeePerGas: bigint): string {
   return formatQuantaValue(BigInt(gasLimit) * maxFeePerGas);
 }
@@ -292,10 +304,16 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   // Device Login can finish while this dialog is open; the PIN field must
   // follow the injected PIN as it arrives or is cleared.
   const hasNativePin = useHasNativeInjectedPin();
+  // "Ask for my PIN at every approval": the typed PIN is required even when
+  // the app has handed over its own.
+  const askPinEveryTime = useAskPinAtApproval();
   // Digits typed before Device Login supplied the PIN must not reappear,
   // still filled in, once the app locks and the field returns.
+  // The field is gone while the injected PIN is in use, so a change of
+  // hasNativePin starts it empty; with "ask at every approval" the field stays
+  // visible and what was typed stays.
   useEffect(() => {
-    setPin("");
+    if (!readAskPinAtApproval()) setPin("");
   }, [hasNativePin]);
   /**
    * Guards a second approve in the same tick. `loading` is React state and
@@ -309,6 +327,8 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   // the previous one is answered), briefly ignore dismissals: a double-click
   // on the X must not reject a request the user never saw rendered.
   const approvalShownAtRef = useRef(0);
+  // Approve ignores taps for a moment after the dialog is shown (see the hook).
+  const { armed, isArmed } = useArmingWindow();
   /**
    * The fee this approval may sign, read at the moment of the tap.
    *
@@ -322,14 +342,18 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   }, [generation]);
 
   const blockchain = qrlStore.qrlConnection.blockchain;
-  const { ref: reviewRef, ready: reviewReady, canApprove } = useReviewVisibility(generation);
+  // Focus the PIN field without scrolling the details to it. The browser's own
+  // focus scroll would open the review already scrolled past its first lines.
+  const focusPinField = useCallback((element: HTMLInputElement | null) => {
+    element?.focus({ preventScroll: true });
+  }, []);
   const reviewedContent = reviewContentKey(currentApproval, qrlStore.activeAccount.accountAddress, blockchain);
 
   /**
    * Preview for the two signing methods. Read nested observable params on
    * every render so an in-place edit updates the review and its visibility
-   * requirement. Pre-validate so the user sees a clear "this request
-   * is malformed" reason rather than only learning at Approve time.
+   * requirement. Pre-validation gives malformed requests a clear explanation
+   * before the user approves.
    *
    */
   const signingPreview = (() => {
@@ -418,7 +442,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   const connectedChainId = currentChainPreview?.status === "ready" ? currentChainPreview.chainId : undefined;
 
   const handleApprove = useCallback(async () => {
-    if (!currentApproval || currentApproval !== dappConnectStore.currentApproval || !canApprove()) return;
+    if (!isArmed() || !currentApproval || currentApproval !== dappConnectStore.currentApproval) return;
     // A store update and a keyboard event can share a tick before React commits
     // the new review. Bind this action to the content of its rendered review.
     if (reviewedContent !== reviewContentKey(dappConnectStore.currentApproval,
@@ -636,8 +660,8 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
         // Desktop is single-network: main builds/signs/broadcasts against its
         // configured RPC + chain id, so honouring a renderer-side switch would
         // silently sign for a different chain than the dApp expects. Reject
-        // with 4902 (EIP-3326 unrecognized/unavailable chain) instead of
-        // flipping renderer state; 4901 would falsely signal a transient
+        // with 4902 (EIP-3326 unrecognized/unavailable chain) and leave the
+        // renderer state unchanged. Code 4901 would falsely signal a transient
         // provider disconnect and invite reconnect loops.
         if (isDesktop) {
           dappConnectStore.rejectRequestById(
@@ -814,8 +838,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
 
         // A Device Login PIN that no longer decrypts (changed since it was
         // injected) is dropped on "Incorrect PIN" so the PIN field returns.
-        const usedNativePin = Boolean(getNativeInjectedPin());
-        const pinToUse = getNativeInjectedPin() || pin;
+        const { usedNativePin, pinToUse } = pinForSigning(pin);
         // Guard empty PIN *before* entering the 'signing' progress state.
         // Once txProgress leaves 'idle' the modal switches to its terminal
         // view (PIN input unmounts, only a Close button remains), so an empty
@@ -1046,8 +1069,8 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
           },
           {
             // Derived from the signed bytes, so it is known before the
-            // broadcast. When the node never answers, this is what the dApp is
-            // given rather than a rejection it would act on by sending again.
+            // broadcast. When the node never answers, the dApp gets this hash,
+            // so it tracks the submitted transaction and does not send it again.
             localHash:
               typeof signedTx.transactionHash === "string"
                 ? signedTx.transactionHash
@@ -1107,8 +1130,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
           setLoading(false);
           return;
         }
-        const usedNativePin = Boolean(getNativeInjectedPin());
-        const pinToUse = getNativeInjectedPin() || pin;
+        const { usedNativePin, pinToUse } = pinForSigning(pin);
         const signingGeneration = walletMutations.captureGeneration();
         const unlocked = await unlockHexSeed(
           pinToUse,
@@ -1153,9 +1175,8 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
             result,
           );
         } catch (e) {
-          // Reject the dApp on a signing failure instead of relying on the
-          // outer catch, so the error message is specific and the request is
-          // always answered (never left hanging).
+          // Reject the dApp here on a signing failure, so the error message is
+          // specific and the request is always answered.
           const errMsg = e instanceof Error ? e.message : String(e);
           setError(`Message signing failed: ${errMsg}`);
           dappConnectStore.rejectRequestById(
@@ -1232,8 +1253,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
           setLoading(false);
           return;
         }
-        const usedNativePin = Boolean(getNativeInjectedPin());
-        const pinToUse = getNativeInjectedPin() || pin;
+        const { usedNativePin, pinToUse } = pinForSigning(pin);
         const signingGeneration = walletMutations.captureGeneration();
         const unlocked = await unlockHexSeed(
           pinToUse,
@@ -1280,8 +1300,8 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
             result,
           );
         } catch (e) {
-          // Reject the dApp on encode/sign failure so its request is answered
-          // rather than left hanging until its own timeout.
+          // Reject the dApp on an encode or sign failure, so its request is
+          // answered before its own timeout.
           const errMsg = e instanceof Error ? e.message : String(e);
           setError(`Typed data signing failed: ${errMsg}`);
           dappConnectStore.rejectRequestById(
@@ -1347,7 +1367,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
       approveInFlightRef.current = false;
       if (isStillCurrent()) setLoading(false);
     }
-  }, [currentApproval, pin, dappConnectStore, qrlStore, blockchain, canApprove, reviewedContent, chainApprovalPending, requiresChainCheck, web3]);
+  }, [currentApproval, pin, dappConnectStore, qrlStore, blockchain, reviewedContent, chainApprovalPending, requiresChainCheck, web3, isArmed]);
 
   const handleReject = useCallback(() => {
     if (signingFailure) {
@@ -1468,6 +1488,23 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
     approvedFeeRef.current = approvedFee;
   }, [approvedFee]);
 
+  // The error line and the PIN field live in the fixed bottom area; the
+  // wrapper renders only when it holds one of them.
+  const showPinField = needsPin && (!hasNativePin || askPinEveryTime) && !isDesktop;
+  const showPrompt =
+    !signingFailure && !isTxTerminal && !isTxInProgress && (error !== null || showPinField);
+
+  // The one reason Approve is disabled right now, shown under the buttons;
+  // null while it is enabled or only waiting out the arming window. A failed
+  // check comes first because it needs the user's Retry; then the checks that
+  // finish by themselves.
+  const approveHint: "chainFailed" | "feeFailed" | "chainPending" | "feePending" | null =
+    chainCheckFailed ? "chainFailed"
+      : feeApprovalPending && feePreview?.status === "failed" ? "feeFailed"
+        : chainApprovalPending ? "chainPending"
+          : feeApprovalPending ? "feePending"
+            : null;
+
   return (
     <Dialog
       open={approvalModalOpen}
@@ -1491,7 +1528,6 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
     >
       {/* Outside clicks leave the decision pending. Escape and X reject it. */}
       <DialogContent
-        ref={reviewRef}
         className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-y-auto p-0"
         aria-describedby={undefined}
         onInteractOutside={(e) => { e.preventDefault(); }}
@@ -1503,16 +1539,16 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
               <Globe className="h-5 w-5 text-secondary" />
             </div>
             <div className="min-w-[4rem] flex-1">
-              <DialogTitle data-review-block className="text-base font-semibold leading-normal text-foreground [overflow-wrap:anywhere]">
+              <DialogTitle className="text-base font-semibold leading-normal text-foreground [overflow-wrap:anywhere]">
                 {dappInfo.name}
               </DialogTitle>
-              <p data-review-block className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                 {dappInfo.url}
               </p>
             </div>
             <div className="flex max-w-full items-center gap-1 rounded-full bg-secondary/10 px-2 py-1">
               <Shield className="h-3 w-3 text-secondary" />
-              <span data-review-block className="text-xs text-secondary font-medium">
+              <span className="text-xs text-secondary font-medium">
                 {label}
               </span>
             </div>
@@ -1523,8 +1559,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
         <div
           role="region"
           aria-label={t("dapps:requestDetails")}
-          data-review-region
-          className={`space-y-4 overflow-y-auto overscroll-contain ${
+          className={`review-text min-h-[60px] flex-1 space-y-4 overflow-y-auto overscroll-contain ${
             method === 'qrl_requestAccounts' && qrlStore.activeAccount.accountAddress ? 'px-6 py-0'
               : requestedChainId !== undefined ? 'px-6 py-2' : 'p-6'
           } max-[240px]:p-3`}
@@ -1621,9 +1656,9 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
             <div className="space-y-4">
               {method === "qrl_requestAccounts" && (
                 <div>
-                  <p data-review-block className="text-sm text-muted-foreground">{t("dapps:accountAccess")}</p>
+                  <p className="text-sm text-muted-foreground">{t("dapps:accountAccess")}</p>
                   {qrlStore.activeAccount.accountAddress && (
-                    <div data-review-block className="flex">
+                    <div className="flex">
                       <QrlAddress address={qrlStore.activeAccount.accountAddress} mode="full" addressClassName="text-xs leading-4 gap-y-0" />
                     </div>
                   )}
@@ -1631,7 +1666,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
               )}
 
               {requestedChainId !== undefined && (
-                <dl data-review-block className="grid min-h-8 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-2 text-sm">
+                <dl className="grid min-h-8 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-2 text-sm">
                   <dt className="text-muted-foreground">{t("dapps:requestedChainId")}</dt>
                   <dd className="break-all font-mono text-xs" dir="ltr">
                     {requestedChainId}
@@ -1650,18 +1685,17 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
                       ? feePreview.display
                       : undefined
                   }
-                  feeReviewValue={reviewValueKey(approvedFee)}
                 />
               )}
 
               {isTransaction && feePreview?.status === "loading" && (
-                <p data-review-block className="flex items-center gap-2 text-sm text-muted-foreground">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader className="h-4 w-4 animate-spin" />{t("dapps:checkingFee")}</p>
               )}
 
               {isTransaction && feePreview?.status === "failed" && (
                 <div className="flex items-center justify-between gap-3">
-                  <p data-review-block className="text-sm text-destructive">{t("dapps:feeUnavailable")}</p>
+                  <p className="text-sm text-destructive">{t("dapps:feeUnavailable")}</p>
                   <Button
                     variant="outline"
                     size="sm"
@@ -1680,7 +1714,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
               {chainApprovalPending && (
                 chainCheckFailed ? (
                   <div className="flex items-center justify-between gap-3">
-                    <p id="approval-chain-hint" data-review-block role="alert" className="text-sm text-destructive">{t("dapps:chainUnavailable")}</p>
+                    <p id="approval-chain-hint" role="alert" className="text-sm text-destructive">{t("dapps:chainUnavailable")}</p>
                     <Button
                       type="button"
                       variant="outline"
@@ -1689,7 +1723,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
                     >{t("dapps:retry")}</Button>
                   </div>
                 ) : (
-                  <p id="approval-chain-hint" data-review-block role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <p id="approval-chain-hint" role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center">
                       <Loader className="h-4 w-4 animate-spin" />
                     </span>{t("dapps:checkingChain")}</p>
@@ -1705,51 +1739,59 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
               )}
 
               {signingPreview?.kind === "invalid" && (
-                <div data-review-block className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">
+                <div className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">
                   <p className="mb-1 font-medium text-destructive">{t("dapps:cannotDecode")}</p>
                   <p className="text-xs text-muted-foreground break-all">
                     {formatDAppRequestError(signingPreview.reason, method)}
                   </p>
                 </div>
               )}
-
-              {/* PIN entry is web/native only. On desktop the signer session is
-                  already unlocked and signing does not re-prompt. */}
-              {needsPin && !hasNativePin && !isDesktop && (
-                <div>
-                  <label data-review-block className="mb-1 block text-sm font-medium">{t("dapps:pinToSign")}</label>
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete="one-time-code"
-                    value={pin}
-                    onChange={(e) => {
-                      setPin(e.target.value);
-                      setError(null);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        if (pin && !loading && !feeApprovalPending && !chainApprovalPending) void handleApprove();
-                      }
-                    }}
-                    placeholder={t("dapps:enterPin")}
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    autoFocus
-                  />
-                </div>
-              )}
-
-              {error !== null && <p data-review-block className="text-sm text-destructive">{formatDAppRequestError(error, method)}</p>}
             </div>
           )}
         </div>
 
         {/* Footer buttons */}
         <div className="shrink-0 border-t border-border px-4 py-4">
-          {!reviewReady && !signingFailure && !isTxInProgress && (
-            <p id="approval-visibility-hint" role="status" className="mb-2 text-xs text-muted-foreground">{t("dapps:approvalVisibility")}</p>
+          {showPrompt && (
+            <div className="mb-2 space-y-2">
+            {error !== null && <p className="text-sm text-destructive">{formatDAppRequestError(error, method)}</p>}
+
+            {/* PIN entry is web/native only. On desktop the signer session is
+                already unlocked and signing does not re-prompt. */}
+            {showPinField && (
+              <div>
+                <label className="mb-1 block text-sm font-medium">{t("dapps:pinToSign")}</label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="one-time-code"
+                  value={pin}
+                  onChange={(e) => {
+                    setPin(e.target.value);
+                    setError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (pin && !loading && !feeApprovalPending && !chainApprovalPending) void handleApprove();
+                    }
+                  }}
+                  placeholder={t("dapps:enterPin")}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  ref={focusPinField}
+                />
+              </div>
+            )}
+            </div>
+          )}
+          {approveHint && !signingFailure && !isTxInProgress && (
+            <p id="approval-reason" role="status" className="mb-2 text-xs text-muted-foreground">{t(
+                approveHint === "chainFailed" ? "dapps:chainUnavailable"
+                  : approveHint === "feeFailed" ? "dapps:feeUnavailable"
+                    : approveHint === "chainPending" ? "dapps:waitingChain"
+                      : "dapps:waitingFee",
+              )}</p>
           )}
           {signingFailure ? (
             <Button onClick={handleReject} className="w-full">{t("common:close")}</Button>
@@ -1771,9 +1813,11 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
                 onClick={() => {
                   void handleApprove();
                 }}
-                disabled={loading || feeApprovalPending || chainApprovalPending || !reviewReady}
+                disabled={loading || !armed || feeApprovalPending || chainApprovalPending}
                 aria-describedby={[
-                  !reviewReady && "approval-visibility-hint",
+                  // Each blocking reason is named once: the details already carry
+                  // the text of a network check.
+                  (approveHint === "feePending" || approveHint === "feeFailed") && "approval-reason",
                   chainApprovalPending && "approval-chain-hint",
                 ].filter(Boolean).join(" ") || undefined}
                 // A transaction cannot be approved before its fee is on

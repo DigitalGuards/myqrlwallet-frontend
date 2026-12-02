@@ -30,6 +30,7 @@ import {
   hashEncryptedSeed,
   sendToNative,
 } from "@/utils/nativeApp";
+import { rearmApprovalWindow } from "@/hooks/useArmingWindow";
 import { resolveNativeBack } from "@/utils/nativeBack";
 import { isLanguage } from "@/i18n/languages";
 import { applyNativeLanguage, reportNativeLanguage } from "@/i18n/nativeLanguage";
@@ -494,6 +495,8 @@ const NativeAppBridge: React.FC = () => {
           logToNative(`App state changed: ${state}`);
           // Reconnect dApp sessions when app returns to foreground
           if (state === "active") {
+            // The page sees no focus change under the native cover.
+            rearmApprovalWindow();
             dappConnectService.reconnectAll().catch((error: unknown) => {
               logError("[Bridge] Error reconnecting dApp sessions:", error);
               logToNative("DApp reconnection failed");
@@ -702,6 +705,8 @@ const NativeAppBridge: React.FC = () => {
           }
           logToNative("PIN received from native app");
           setNativeInjectedPin(pin);
+          // A dialog that mounted under the lock cover starts its window again.
+          rearmApprovalWindow();
           // The PIN is now available for transaction signing via getNativeInjectedPin()
           break;
         }

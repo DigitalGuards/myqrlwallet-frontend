@@ -62,8 +62,6 @@
   "bytes_many": "{{count}} Bytes",
   "bytes_other": "{{count}} Bytes",
   "requestedChainId": "Angeforderte Chain-ID",
-  "approvalVisibility": "Scrollen Sie, um vor der Genehmigung jedes Detail zu sehen",
-  "consentVisibility": "Scrollen Sie, um vor dem Verbinden jedes Detail zu sehen",
   "emptyMessage": "Leere Nachricht (0 Bytes).",
   "invisibleMessage": "Die Nachricht enthält nur Leerraum oder unsichtbare Zeichen. Signierte Rohbytes (Hex):",
   "unsafeMessage": "Keine sicher darstellbare UTF-8-Zeichenfolge. Signierte Rohbytes (Hex):",

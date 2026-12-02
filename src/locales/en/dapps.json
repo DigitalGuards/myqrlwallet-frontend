@@ -62,8 +62,6 @@
   "bytes_many": "{{count}} bytes",
   "bytes_other": "{{count}} bytes",
   "requestedChainId": "Requested chain ID",
-  "approvalVisibility": "Scroll to see every detail before approving",
-  "consentVisibility": "Scroll to see every detail before connecting",
   "emptyMessage": "Empty message (0 bytes).",
   "invisibleMessage": "Message contains only whitespace or invisible characters. Raw signed bytes (hex):",
   "unsafeMessage": "Not a safely printable UTF-8 string. Raw signed bytes (hex):",
