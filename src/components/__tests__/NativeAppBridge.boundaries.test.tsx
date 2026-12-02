@@ -424,7 +424,7 @@ describe('restarts the approval arming window under the lock cover', () => {
   const rearmed = () => {
     const heard = jest.fn();
     window.addEventListener(APPROVAL_REARM_EVENT, heard);
-    return { heard, stop: () => window.removeEventListener(APPROVAL_REARM_EVENT, heard) };
+    return { heard, stop: () => { window.removeEventListener(APPROVAL_REARM_EVENT, heard); } };
   };
 
   it('when the app reports it is active again, not for other states', () => {

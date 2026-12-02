@@ -17,6 +17,11 @@ export const APPROVAL_ARMING_MS = 1000;
  */
 export const APPROVAL_REARM_EVENT = "qrl-wallet:approval-rearm";
 
+/** Starts the window again in every open dialog. */
+export function rearmApprovalWindow(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(APPROVAL_REARM_EVENT));
+}
+
 /**
  * `armed` turns true once the window has passed without the page being hidden
  * in between. `isArmed` reads the same state without waiting for a render, for
