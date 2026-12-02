@@ -38,14 +38,17 @@ export function rearmApprovalWindow(): void {
 /**
  * `armed` turns true once the window has passed without the page being hidden
  * in between. `isArmed` reads the same state without waiting for a render, for
- * the handler that must refuse a tap that raced the state update.
+ * the handler that must refuse a tap that raced the state update. `rearm`
+ * starts the window again on demand, for what Approve was waiting for.
  */
 export function useArmingWindow(ms: number = APPROVAL_ARMING_MS): {
   armed: boolean;
   isArmed: () => boolean;
+  rearm: () => void;
 } {
   const [armed, setArmed] = useState(false);
   const armedRef = useRef(false);
+  const armRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const arm = () => {
@@ -60,6 +63,7 @@ export function useArmingWindow(ms: number = APPROVAL_ARMING_MS): {
     const onVisibility = () => {
       if (document.visibilityState === "visible") arm();
     };
+    armRef.current = arm;
     arm();
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", arm);
@@ -72,5 +76,6 @@ export function useArmingWindow(ms: number = APPROVAL_ARMING_MS): {
     };
   }, [ms]);
   const isArmed = useCallback(() => armedRef.current, []);
-  return { armed, isArmed };
+  const rearm = useCallback(() => { armRef.current(); }, []);
+  return { armed, isArmed, rearm };
 }
