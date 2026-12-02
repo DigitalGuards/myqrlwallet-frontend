@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { APPROVAL_REARM_EVENT } from '@/hooks/useArmingWindow';
+import { APPROVAL_LOCK_EVENT, APPROVAL_REARM_EVENT } from '@/hooks/useArmingWindow';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import NativeAppBridge from '../NativeAppBridge';
@@ -456,5 +456,18 @@ describe('restarts the approval arming window under the lock cover', () => {
     receive({ type: 'UNLOCK_WITH_PIN', payload: { pin: '123456' } });
     expect(heard).toHaveBeenCalledTimes(1);
     stop();
+  });
+});
+
+describe('tells open approval dialogs that the app locked', () => {
+  it('on APP_LOCKED only', () => {
+    const heard = jest.fn();
+    window.addEventListener(APPROVAL_LOCK_EVENT, heard);
+    receive({ type: 'APP_UNLOCKED' });
+    receive({ type: 'APP_STATE', payload: { state: 'background' } });
+    expect(heard).not.toHaveBeenCalled();
+    receive({ type: 'APP_LOCKED' });
+    expect(heard).toHaveBeenCalledTimes(1);
+    window.removeEventListener(APPROVAL_LOCK_EVENT, heard);
   });
 });

@@ -27,7 +27,7 @@ The dialog keeps a 90dvh cap. The identity header and the bottom area stay fixed
 
 ## PIN
 
-The injected Device Login PIN signs when the app handed one over; otherwise the typed PIN in the bottom area does. Whether the app hands the PIN to the page at all is the app's own setting: while its "PIN at every approval" switch is on, the app sends no PIN and the field shows. The connection consent signs nothing and never asks for a PIN.
+The injected Device Login PIN signs when the app handed one over; otherwise the typed PIN in the bottom area does. Whether the app hands the PIN to the page at all is the app's own setting: while its "PIN at every approval" switch is on, the app sends no PIN and the field shows. Digits typed into the field are emptied when the app locks (`APP_LOCKED` dispatches `APPROVAL_LOCK_EVENT`), also when no PIN was ever handed over. The connection consent signs nothing and never asks for a PIN.
 
 ## Evidence
 

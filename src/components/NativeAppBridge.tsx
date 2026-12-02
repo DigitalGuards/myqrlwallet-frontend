@@ -30,7 +30,7 @@ import {
   hashEncryptedSeed,
   sendToNative,
 } from "@/utils/nativeApp";
-import { rearmApprovalWindow } from "@/hooks/useArmingWindow";
+import { notifyApprovalLocked, rearmApprovalWindow } from "@/hooks/useArmingWindow";
 import { resolveNativeBack } from "@/utils/nativeBack";
 import { isLanguage } from "@/i18n/languages";
 import { applyNativeLanguage, reportNativeLanguage } from "@/i18n/nativeLanguage";
@@ -509,6 +509,8 @@ const NativeAppBridge: React.FC = () => {
         // document reset): the old Device Login PIN must not survive it.
         case "APP_LOCKED": {
           clearNativeInjectedPin();
+          // Digits typed into an open approval dialog must not outlive the lock.
+          notifyApprovalLocked();
           logToNative("App locked");
           break;
         }

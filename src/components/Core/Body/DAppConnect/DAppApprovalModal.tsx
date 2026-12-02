@@ -40,7 +40,7 @@ import {
   isIOSNativeApp,
 } from "@/utils/nativeApp";
 import { useHasNativeInjectedPin } from "@/hooks/useHasNativeInjectedPin";
-import { useArmingWindow } from "@/hooks/useArmingWindow";
+import { APPROVAL_LOCK_EVENT, useArmingWindow } from "@/hooks/useArmingWindow";
 import { shouldPromptReturnToBrowser } from "./returnToBrowserHint";
 import {
   approvedFeeForRequest,
@@ -307,6 +307,12 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   useEffect(() => {
     setPin("");
   }, [hasNativePin]);
+  // The app locking empties the field even when no PIN was ever handed over.
+  useEffect(() => {
+    const clear = () => { setPin(""); };
+    window.addEventListener(APPROVAL_LOCK_EVENT, clear);
+    return () => { window.removeEventListener(APPROVAL_LOCK_EVENT, clear); };
+  }, []);
   /**
    * Guards a second approve in the same tick. `loading` is React state and
    * does not update until the next render, so Enter pressed twice quickly

@@ -18,7 +18,7 @@ import type { SignatureResult } from "@/desktop/bridge";
 import type { PendingDAppRequest } from "@/services/dappConnect/types";
 
 import { decryptStoredSeedWithPin } from "@/utils/crypto";
-import { APPROVAL_ARMING_MS, APPROVAL_REARM_EVENT } from "@/hooks/useArmingWindow";
+import { APPROVAL_ARMING_MS, APPROVAL_REARM_EVENT, notifyApprovalLocked } from "@/hooks/useArmingWindow";
 import { checkLockout, getRemainingAttempts } from "@/utils/crypto/pinAttemptTracker";
 import { PinVerificationError } from "@/utils/crypto/verifyPinWithLimit";
 import { logger } from "@/utils/log";
@@ -1306,7 +1306,33 @@ describe("which PIN signs", () => {
     mockNativePin = NATIVE;
     fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "12345" } });
     expect(screen.queryByPlaceholderText("Enter PIN")).toBeNull();
+    // The injected PIN is cleared again (a lock); a change of the request on
+    // screen renders the dialog, and the field returns empty.
+    mockNativePin = "";
+    act(() => {
+      const shown = mockDappStore.currentApproval;
+      if (shown) shown.dappInfo.name = "Test dApp again";
+    });
+    expect(screen.getByPlaceholderText<HTMLInputElement>("Enter PIN").value).toBe("");
     view.unmount();
+  });
+
+  it("the app locking empties typed digits when no PIN was ever handed over, and a tap does not sign", async () => {
+    mockNativePin = "";
+    await showApproval("qrl_signMessage");
+    const field = () => screen.getByPlaceholderText<HTMLInputElement>("Enter PIN");
+    fireEvent.change(field(), { target: { value: "1234" } });
+    // A focus or visibility change in a plain browser leaves them alone.
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(field().value).toBe("1234");
+    act(() => { notifyApprovalLocked(); });
+    expect(field().value).toBe("");
+    await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS); });
+    await approve();
+    expect(screen.getByText("Please enter your PIN")).toBeTruthy();
+    expect(decryptStoredSeedWithPin).not.toHaveBeenCalled();
+    expect(approveRequestSpy).not.toHaveBeenCalled();
   });
 
   it("the connection consent needs no PIN", async () => {
@@ -1397,7 +1423,7 @@ describe("arming window after a dialog is shown", () => {
     expect(screen.getByRole("button", { name: "Approve" }).hasAttribute("disabled")).toBe(false);
   });
 
-  it("a dialog that mounted under the lock cover is disarmed again when the app reports APP_UNLOCKED, hands over the PIN or is active again", async () => {
+  it("an open dialog is disarmed again on the re-arm event, however long it has been open, and a tap inside the window does nothing", async () => {
     mockNativePin = "";
     const signingModule = await import("@/utils/signing");
     const signSpy = jest.spyOn(signingModule, "signMessage");
@@ -1409,7 +1435,7 @@ describe("arming window after a dialog is shown", () => {
     await act(async () => { await jest.advanceTimersByTimeAsync(APPROVAL_ARMING_MS * 10); });
     const button = () => screen.getByRole("button", { name: "Approve" });
     expect(button().hasAttribute("disabled")).toBe(false);
-    for (const _signal of ["APP_UNLOCKED", "pin handover", "app active again"]) {
+    for (let pass = 0; pass < 2; pass += 1) {
       act(() => { window.dispatchEvent(new Event(APPROVAL_REARM_EVENT)); });
       expect(button().hasAttribute("disabled")).toBe(true);
       fireEvent.change(screen.getByPlaceholderText("Enter PIN"), { target: { value: "123456" } });
