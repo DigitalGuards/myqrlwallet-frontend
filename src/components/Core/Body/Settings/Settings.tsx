@@ -47,6 +47,7 @@ import { cn } from "@/utils/cn";
 import { logger } from "@/utils/log";
 import { SettingsRow, SettingsSection } from "./SettingsList";
 import { ExportWalletFile } from "./ExportWalletFile";
+import { AskPinAtApprovalSetting } from "./AskPinAtApprovalSetting";
 import {
   checkLockout,
   getRemainingAttempts,
@@ -362,6 +363,20 @@ const Settings = observer(() => {
   // Security is browser-only here. Native routes Settings to its
   // request-bound PIN flow, and desktop unlocks with a password
   // (Argon2id); neither uses this PIN.
+  // In the phone app the wallet PIN is handed over after Device Login, so
+  // this row is where the typed PIN at every approval can be asked for. In a
+  // plain browser the PIN is always typed, and the desktop signer works
+  // differently, so neither shows it.
+  const phoneSecuritySection =
+    hasEncryptedSeeds && !isDesktop && isInNativeApp() ? (
+      <SettingsSection
+        title={t("settings:security")}
+        headingId="settings-security-title"
+      >
+        <AskPinAtApprovalSetting />
+      </SettingsSection>
+    ) : null;
+
   const securitySection =
     hasEncryptedSeeds && !isDesktop && !isInNativeApp() ? (
             <SettingsSection
@@ -725,12 +740,12 @@ const Settings = observer(() => {
           </SettingsSection>
       ),
     },
-    ...(securitySection
+    ...(securitySection ?? phoneSecuritySection
       ? [
           {
             id: "security",
             label: t("settings:security"),
-            content: securitySection,
+            content: securitySection ?? phoneSecuritySection,
           },
         ]
       : []),

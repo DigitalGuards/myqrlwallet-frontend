@@ -20,7 +20,6 @@ import {
   type VaultAbiValue,
   type VaultCallWarning,
 } from "@/utils/signing/quantaVaultCalldata";
-import { reviewValueKey } from "./reviewIdentity";
 import { chainNumber, escapeVisualControls } from "./typedDataReview";
 
 type Key = ParseKeys<["dapps"]>;
@@ -94,17 +93,13 @@ function VaultAddress({ address }: { address: string }) {
 
 function Row({
   label,
-  value,
   children,
 }: {
   label: string;
-  value: unknown;
   children: ReactNode;
 }) {
   return (
     <dl
-      data-review-block
-      data-review-value={reviewValueKey(value)}
       className="space-y-1"
     >
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -125,7 +120,6 @@ function Warning({
   return (
     <p
       id={blocking ? "vault-refund-error" : undefined}
-      data-review-block
       role="alert"
       className={
         blocking
@@ -245,7 +239,6 @@ function argumentValue(
     );
   return (
     <pre
-      data-review-block
       className="max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-xs"
       dir="ltr"
     >
@@ -269,18 +262,18 @@ function CallReview({
   );
   return (
     <div className="space-y-3">
-      <Row label={t("to")} value={call.to}>
+      <Row label={t("to")}>
         <VaultAddress address={call.to} />
       </Row>
       {call.batchTarget && (
-        <p data-review-block className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {t("vaultZeroTarget")}
         </p>
       )}
-      <Row label={t("value")} value={call.value}>
+      <Row label={t("value")}>
         {formatQuantaValue(call.value)}
       </Row>
-      <Row label={t("vaultOperation")} value={call.operation}>
+      <Row label={t("vaultOperation")}>
         {operationLabel(call.operation, t)}
       </Row>
       {call.warnings.map((warning, index) => (
@@ -289,7 +282,7 @@ function CallReview({
         </Warning>
       ))}
       {call.method && (
-        <Row label={t("vaultFunction")} value={call.data}>
+        <Row label={t("vaultFunction")}>
           <span className="font-mono">{call.method}</span>
         </Row>
       )}
@@ -297,20 +290,18 @@ function CallReview({
         <Row
           key={arg.name}
           label={t(ARGUMENT_LABELS[arg.name] ?? "data")}
-          value={arg}
         >
           {argumentValue(arg.value, arg, token, language, t)}
         </Row>
       ))}
       {call.status === "empty" && (
-        <p data-review-block className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {t("vaultNoData")}
         </p>
       )}
       {(call.status === "unknown" || call.status === "invalid") && (
-        <Row label={t("data")} value={call.data}>
+        <Row label={t("data")}>
           <pre
-            data-review-block
             className="max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-xs"
             dir="ltr"
           >
@@ -320,7 +311,7 @@ function CallReview({
       )}
       {call.children.map((child, i) => (
         <div key={i} className="space-y-3 border-t border-border pt-3">
-          <p data-review-block className="font-medium">
+          <p className="font-medium">
             {t("vaultInnerCall", { index: i + 1 })}
           </p>
           <CallReview call={child} tokens={tokens} language={language} />
@@ -356,18 +347,18 @@ const DAppVaultReview = ({
   const now = BigInt(Math.floor(Date.now() / 1000));
   return (
     <div className="space-y-3">
-      <p data-review-block className="font-semibold">
+      <p className="font-semibold">
         {t(title)}
       </p>
-      <Row label={t("vaultAddress")} value={request.vault}>
+      <Row label={t("vaultAddress")}>
         <VaultAddress address={request.vault} />
       </Row>
       {request.kind === "VaultApproval" && (
-        <Row label={t("vaultOuter")} value={request.outerVault}>
+        <Row label={t("vaultOuter")}>
           <VaultAddress address={request.outerVault} />
         </Row>
       )}
-      <Row label={t("vaultNetwork")} value={request.chainId}>
+      <Row label={t("vaultNetwork")}>
         {request.chainId.toString()}
       </Row>
       {connectedChain !== undefined && connectedChain !== request.chainId && (
@@ -378,7 +369,7 @@ const DAppVaultReview = ({
           })}
         </Warning>
       )}
-      <Row label={t("vaultOrigin")} value={origin}>
+      <Row label={t("vaultOrigin")}>
         {escapeVisualControls(origin) || t("unknownValue")}
       </Row>
       {!isQuantaVaultOrigin(origin) && (
@@ -389,9 +380,8 @@ const DAppVaultReview = ({
           {request.message.length === 130 && (
             <Warning>{t("vaultOpaqueWarning")}</Warning>
           )}
-          <Row label={t("message")} value={request.message}>
+          <Row label={t("message")}>
             <pre
-              data-review-block
               className="max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-xs"
               dir="ltr"
             >
@@ -416,10 +406,10 @@ const DAppVaultReview = ({
             tokens={tokens}
             language={i18n.language}
           />
-          <Row label={t("vaultNonce")} value={tx.nonce}>
+          <Row label={t("vaultNonce")}>
             {tx.nonce.toString()}
           </Row>
-          <Row label={t("vaultExpiry")} value={tx.validUntil}>
+          <Row label={t("vaultExpiry")}>
             {expiryLabel(tx.validUntil, i18n.language, t)}
           </Row>
           {tx.validUntil < now && <Warning>{t("vaultExpiredWarning")}</Warning>}
@@ -430,26 +420,26 @@ const DAppVaultReview = ({
               <Warning>{t("vaultLongValidity")}</Warning>
             )
           )}
-          <Row label={t("vaultTxGas")} value={tx.txGas}>
+          <Row label={t("vaultTxGas")}>
             {tx.txGas.toString()}
           </Row>
-          <p data-review-block className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {t("vaultGasInfo")}
           </p>
           {tx.txGas !== 0n && <Warning>{t("vaultTxGasWarning")}</Warning>}
-          <Row label={t("vaultBaseGas")} value={tx.baseGas}>
+          <Row label={t("vaultBaseGas")}>
             {tx.baseGas.toString()}
           </Row>
-          <Row label={t("vaultGasPrice")} value={tx.gasPrice}>
+          <Row label={t("vaultGasPrice")}>
             {tx.gasPrice.toString()}
           </Row>
-          <Row label={t("vaultGasToken")} value={tx.gasToken}>
+          <Row label={t("vaultGasToken")}>
             <VaultAddress address={tx.gasToken} />
           </Row>
-          <Row label={t("vaultRefundReceiver")} value={tx.refundReceiver}>
+          <Row label={t("vaultRefundReceiver")}>
             <VaultAddress address={tx.refundReceiver} />
           </Row>
-          <p data-review-block className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {t("vaultSelectorHint")}
           </p>
         </>

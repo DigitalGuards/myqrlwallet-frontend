@@ -14,13 +14,8 @@ function completeLanguage(language) {
   return {
     language,
     exitCode: 0,
-    results: many(204),
-    chainChecks: many(18),
-    collapsedControls: 8,
-    overflowControls: many(3),
-    queuedReviews: many(4),
-    changes: many(4),
-    emptyCases: many(4),
+    results: many(72),
+    reasons: many(4),
   };
 }
 
@@ -95,11 +90,8 @@ test("missing, extra, failed, foreign and incomplete results fail", async () => 
     "short method/layout matrix": (reports) => {
       reports.en.languages[0].results.pop();
     },
-    "missing chain checks": (reports) => {
-      reports.es.languages[0].chainChecks = many(17);
-    },
-    "missing collapsed controls": (reports) => {
-      reports.ru.languages[0].collapsedControls = 7;
+    "missing reason checks": (reports) => {
+      reports.es.languages[0].reasons = many(3);
     },
   };
   for (const [name, edit] of Object.entries(cases)) {

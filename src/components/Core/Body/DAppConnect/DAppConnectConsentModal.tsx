@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 
 import { useCallback, useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
+import { useArmingWindow } from '@/hooks/useArmingWindow';
 import { useNavigate } from 'react-router';
 import { useStore } from '@/stores/store';
 import {
@@ -30,7 +31,6 @@ import { Button } from '@/components/UI/Button';
 import { Loader, Plug } from 'lucide-react';
 import { parseConnectionURI } from '@/services/dappConnect/qrUri';
 import { DEFAULT_RELAY_URL } from '@/services/dappConnect/DAppConnectService';
-import { useReviewVisibility } from './useReviewVisibility';
 import { reviewGeneration } from './reviewIdentity';
 
 /** Origin the wallet dials when a URI carries no r= param. */
@@ -58,7 +58,8 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
 
   const uri = dappConnectStore.desktopConnectUri;
   const source = dappConnectStore.desktopConnectSource;
-  const { ref: reviewRef, ready: reviewReady, canApprove } = useReviewVisibility(generation);
+  // Connect ignores taps for a moment after the dialog is shown (see the hook).
+  const { armed, isArmed } = useArmingWindow();
 
   useEffect(() => {
     if (!uri) return;
@@ -87,9 +88,9 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
   }, [connecting, dappConnectStore]);
 
   const handleConnect = useCallback(async () => {
-    if (connecting || !hasAccount || reviewedUri !== uri ||
+    if (!isArmed() || connecting || !hasAccount || reviewedUri !== uri ||
         dappConnectStore.desktopConnectUri !== uri ||
-        reviewGeneration(dappConnectStore.desktopConnectReview) !== generation || !canApprove()) return;
+        reviewGeneration(dappConnectStore.desktopConnectReview) !== generation) return;
     setError('');
     setConnecting(true);
     try {
@@ -102,7 +103,7 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
     } finally {
       setConnecting(false);
     }
-  }, [connecting, hasAccount, reviewedUri, uri, generation, canApprove, dappConnectStore, navigate]);
+  }, [connecting, hasAccount, reviewedUri, uri, generation, dappConnectStore, navigate, isArmed]);
 
   if (!uri) return null;
 
@@ -113,11 +114,11 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
         if (!open) handleCancel();
       }}
     >
-      <DialogContent ref={reviewRef} className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-md flex-col overflow-y-auto">
+      <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-md flex-col overflow-y-auto">
         <DialogHeader className="shrink-0 pr-6">
-          <DialogTitle data-review-block className="flex items-center gap-2">
+          <DialogTitle className="flex items-center gap-2">
             <Plug className="h-5 w-5" />{t("dapps:consentTitle")}</DialogTitle>
-          <DialogDescription data-review-block>
+          <DialogDescription>
             {source === 'paste'
               ? t("dapps:consentPaste")
               : source === 'link'
@@ -129,25 +130,20 @@ const DAppConnectConsentModalContent = observer(({ generation }: { generation: n
         <div
           role="region"
           aria-label={t("dapps:connectionDetails")}
-          data-review-region
-          className="space-y-2 overflow-y-auto overscroll-contain text-sm"
+          className="review-text min-h-[48px] flex-1 space-y-2 overflow-y-auto overscroll-contain text-sm"
         >
-          <p data-review-block className="break-all text-muted-foreground">{t("dapps:relay")}{" "}<span className="font-mono">{relayOrigin}</span>
+          <p className="break-all text-muted-foreground">{t("dapps:relay")}{" "}<span className="font-mono">{relayOrigin}</span>
           </p>
-          <p data-review-block>{t("dapps:consentWarning")}</p>
+          <p>{t("dapps:consentWarning")}</p>
           {!hasAccount && !isInitializing && (
-            <p data-review-block className="rounded-md border border-yellow-500/40 bg-yellow-500/10 p-2 text-yellow-500">{t("dapps:accountRequired")}</p>
+            <p className="rounded-md border border-yellow-500/40 bg-yellow-500/10 p-2 text-yellow-500">{t("dapps:accountRequired")}</p>
           )}
-          {error && <p data-review-block role="alert" className="break-words text-destructive">{error}</p>}
+          {error && <p role="alert" className="break-words text-destructive">{error}</p>}
         </div>
 
-        {!reviewReady && (
-          <p id="consent-visibility-hint" role="status" className="shrink-0 text-xs text-muted-foreground">{t("dapps:consentVisibility")}</p>
-        )}
-        <DialogFooter className="shrink-0 gap-2">
+        <DialogFooter className="shrink-0 flex-row gap-2 [&>button]:h-auto [&>button]:min-w-0 [&>button]:flex-1 [&>button]:whitespace-normal [&>button]:py-2">
           <Button variant="outline" onClick={handleCancel} disabled={connecting}>{t("common:cancel")}</Button>
-          <Button type="button" onClick={() => void handleConnect()} disabled={connecting || !hasAccount || reviewedUri !== uri || !reviewReady}
-            aria-describedby={!reviewReady ? 'consent-visibility-hint' : undefined}>
+          <Button type="button" onClick={() => void handleConnect()} disabled={connecting || !armed || !hasAccount || reviewedUri !== uri}>
             {connecting ? (
               <>
                 <Loader className="mr-2 h-4 w-4 animate-spin" />{t("settings:connecting")}</>

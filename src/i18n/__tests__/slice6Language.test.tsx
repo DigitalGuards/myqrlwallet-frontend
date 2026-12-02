@@ -22,8 +22,6 @@ import type { TypedDataPayload } from "@/utils/signing";
 import { applyLanguage, i18n } from "../index";
 
 import DAppConnectConsentModal from "@/components/Core/Body/DAppConnect/DAppConnectConsentModal";
-import { mockReviewObservers } from "@/test-utils/reviewObserver";
-let reviewObservers: ReturnType<typeof mockReviewObservers>;
 
 const ADDRESS = `Q${"a".repeat(128)}`;
 const DIGEST = `0x${"cd".repeat(64)}`;
@@ -113,6 +111,11 @@ const mockStore: {
     setTxProgressForApproval: () => undefined,
   },
 };
+// These tests exercise other behaviour; the arming window has its own tests.
+jest.mock("@/hooks/useArmingWindow", () => ({
+  APPROVAL_ARMING_MS: 1000,
+  useArmingWindow: () => ({ armed: true, isArmed: () => true }),
+}));
 jest.mock("mobx-react-lite", () => ({
   observer: (component: unknown) => component,
 }));
@@ -273,10 +276,6 @@ async function show(element: ReactElement) {
     render(<HelmetProvider>{element}</HelmetProvider>);
     await Promise.resolve();
   });
-  await act(async () => {
-    reviewObservers.settle();
-    await Promise.resolve();
-  });
 }
 async function click(name: string) {
   await act(async () => {
@@ -286,7 +285,6 @@ async function click(name: string) {
 }
 beforeEach(async () => {
   jest.clearAllMocks();
-  reviewObservers = mockReviewObservers();
   mockDesktop = false;
   mockNative = false;
   mockInjectedPin = false;
@@ -324,7 +322,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   cleanup();
-  reviewObservers.restore();
   jest.restoreAllMocks();
   document.title = "";
 });
@@ -421,7 +418,7 @@ it("uses all Russian byte count forms", async () => {
   }
 });
 
-it("requires fresh visibility for translated blocks without repeating network reads or losing the PIN", async () => {
+it("keeps the typed PIN and repeats no network read when the language changes", async () => {
   const readChain = jest.fn(() => Promise.resolve("0x301825"));
   mockStore.qrlStore.qrlInstance = { requestManager: { send: readChain } };
   mockStore.dappConnectStore.currentApproval = request("qrl_signTypedData");
@@ -432,35 +429,20 @@ it("requires fresh visibility for translated blocks without repeating network re
   const review = mockStore.dappConnectStore.currentApproval;
   const calls = readChain.mock.calls.length;
   for (const language of ["de", "es", "ru", "zh-CN", "en"] as const) {
-    reviewObservers.hold();
     await act(async () => {
       await applyLanguage(language);
     });
     const t = i18n.getFixedT(language, "dapps");
-    const button = screen.getByRole("button", {
-      name: t("approve"),
-    });
-    expect(button.hasAttribute("disabled")).toBe(true);
-    fireEvent.click(button);
-    fireEvent.keyDown(screen.getByPlaceholderText(t("enterPin")), {
-      key: "Enter",
-    });
-    fireEvent.submit(screen.getByRole("dialog"));
     expect(mockDecrypt).not.toHaveBeenCalled();
     expect(mockApprove).not.toHaveBeenCalled();
     expect(mockStore.dappConnectStore.currentApproval).toBe(review);
     expect(
       screen.getByPlaceholderText<HTMLInputElement>(t("enterPin")).value,
     ).toBe("1234");
-    await act(async () => {
-      reviewObservers.emit();
-      await Promise.resolve();
-    });
-    expect(button.hasAttribute("disabled")).toBe(false);
   }
   expect(readChain).toHaveBeenCalledTimes(calls);
 });
-it("preserves a consent error and requires the translated review without another connection", async () => {
+it("preserves a consent error without another connection when the language changes", async () => {
   mockStore.dappConnectStore.desktopConnectUri = "qrlconnect://?q=fixture";
   mockConnect.mockResolvedValue({
     success: false,
@@ -471,26 +453,14 @@ it("preserves a consent error and requires the translated review without another
   await click("Connect");
   expect(mockConnect).toHaveBeenCalledTimes(1);
   for (const language of ["de", "es", "ru", "zh-CN"] as const) {
-    reviewObservers.hold();
     await act(async () => {
       await applyLanguage(language);
     });
-    const t = i18n.getFixedT(language, ["dapps", "settings"]);
     expect(screen.getByRole("alert").textContent).toBe(
       "Relay-provided public key does not match the fingerprint from the QR",
     );
     expect(screen.getByText("https://relay.example")).toBeDefined();
-    const button = screen.getByRole("button", {
-      name: t("settings:connect"),
-    });
-    expect(button.hasAttribute("disabled")).toBe(true);
-    fireEvent.click(button);
     expect(mockConnect).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      reviewObservers.emit();
-      await Promise.resolve();
-    });
-    expect(button.hasAttribute("disabled")).toBe(false);
   }
 });
 

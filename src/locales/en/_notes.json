@@ -519,8 +519,6 @@
   "dapps:chainMismatch": "Security: show both exact chain identifiers and require the user to expect the signed chain.",
   "dapps:bytes": "Exact message byte count, not character count. Cardinal plural forms.",
   "dapps:requestedChainId": "Security: identifies only the validated chain ID requested by the dApp. The adjacent chain ID is verbatim data with left-to-right direction; do not translate or format its bytes.",
-  "dapps:approvalVisibility": "Security: approval remains disabled until every required review block has been fully visible. Instruct the user to scroll through every detail before approving; this is a visibility requirement, not a claim of comprehension.",
-  "dapps:consentVisibility": "Security: Connect remains disabled until every required consent block has been fully visible, including relay identity, the consent warning, prerequisites and errors. Instruct the user to scroll before connecting.",
   "dapps:emptyMessage": "Security: the complete signed message has zero bytes. This is a visible explanation of empty signed content, not missing data or a loading state. Preserve 0.",
   "dapps:invisibleMessage": "Security: the message has signed bytes even though its text is invisible or whitespace only. The complete raw signed bytes are shown in hexadecimal below; never imply that the message is empty.",
   "dapps:unsafeMessage": "Security: unsafe invisible or control characters prevent a safe printable preview. The complete signed bytes are shown as hex, without changing them. Preserve UTF-8.",
