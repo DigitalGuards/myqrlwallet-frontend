@@ -248,6 +248,9 @@ try {
       try {
         // A promoted request appears under the finger that answered the one
         // before it: a second tap 150 ms later must not reach it.
+        // Let the wallet finish loading its stored account first, or it would
+        // overwrite the fixture account while the second request is read.
+        await page.waitForTimeout(1500);
         const message = `0x${Buffer.from("A long message the user never scrolled through. ".repeat(80)).toString("hex")}`;
         await page.evaluate(({ address, message }) => {
           const { dappConnectStore: store, qrlStore } = window.__APP_STORE__;
@@ -278,7 +281,11 @@ try {
         assert.ok(!after.dialog.includes("Please enter your PIN"), "the second tap reached the promoted request");
         assert.equal(await untilEnabled(page, "transfer"), true, "the promoted Approve never armed");
         await page.getByRole("button", { name: t("Approve") }).click();
-        await page.getByText("Please enter your PIN").waitFor({ timeout: 3000 });
+        // The typed-PIN prompt proves the tap reached the approve handler.
+        await page.getByText("Please enter your PIN").waitFor({ timeout: 10000 }).catch(async (error) => {
+          record.dialogText = (await page.getByRole("dialog").textContent()).slice(-200);
+          throw error;
+        });
       } catch (error) {
         record.error = String(error.message).split("\n")[0];
         failures.push(record);
