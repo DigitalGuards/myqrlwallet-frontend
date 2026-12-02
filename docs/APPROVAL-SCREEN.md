@@ -6,7 +6,6 @@ Approvals and pairing consent are translated into English, German, Spanish, Russ
 
 Approve (Connect for a pairing) has no scroll requirement. It is disabled only while one of these holds, and the line under the buttons names the one that applies (`#approval-reason`), in this order. Only a disabled Approve has a line:
 
-- a vault refund error blocks the request ("Refund fields must be zero..."; never clears);
 - the network check for typed data failed ("The wallet could not check its network..."), with Retry in the details;
 - the fee quote for a transaction failed ("The network fee could not be checked..."), with Retry in the details;
 - the network check is running ("Waiting for the network check");
