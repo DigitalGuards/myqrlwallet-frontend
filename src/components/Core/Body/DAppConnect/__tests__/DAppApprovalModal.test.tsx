@@ -31,6 +31,7 @@ import { QRL_ZERO_ADDRESS } from "@/utils/web3/address";
 import type { TokenInterface } from "@/constants/tokens";
 import { isRecord } from "@/utils/guards";
 let mockNativePin = "";
+let mockInNativeApp = false;
 let mockDesktop = true;
 const address = `Q${"a".repeat(128)}`;
 const mockTokenStore: { tokenList: TokenInterface[] } = { tokenList: [] };
@@ -97,7 +98,7 @@ jest.mock("@/config/runtimeProfile", () => ({
 jest.mock("@/utils/crypto", () => ({ decryptStoredSeedWithPin: jest.fn(), DeviceCredentialUnavailableError: class extends Error {} }));
 jest.mock("@/utils/storage/storage", () => ({ __esModule: true, default: { getBlockChain: () => Promise.resolve("TEST_NET"), getEncryptedSeed: () => Promise.resolve("fixture") } }));
 jest.mock("@/utils/nativeWalletMutation", () => ({ walletMutations: { captureGeneration: () => 0, isCurrent: () => true } }));
-jest.mock("@/utils/nativeApp", () => ({ isIOSNativeApp: () => false, getNativeInjectedPin: () => mockNativePin, clearNativeInjectedPin: jest.fn() }));
+jest.mock("@/utils/nativeApp", () => ({ isIOSNativeApp: () => false, isInNativeApp: () => mockInNativeApp, getNativeInjectedPin: () => mockNativePin, clearNativeInjectedPin: jest.fn() }));
 jest.mock("@/hooks/useHasNativeInjectedPin", () => ({
   useHasNativeInjectedPin: () => Boolean(mockNativePin),
 }));
@@ -168,6 +169,7 @@ function request(method: string, id: string | number = 1): PendingDAppRequest {
 }
 
 beforeEach(() => {
+  mockInNativeApp = false;
   mockRealArming = false;
   mockNativePin = "";
   mockDesktop = true;
@@ -637,6 +639,43 @@ describe('approval binding and reasons', () => {
     expect(focus.mock.contexts).toContain(pinField);
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     focus.mockRestore();
+  });
+
+  it.each(['qrl_signMessage', 'qrl_signTypedData', 'qrl_sendTransaction', 'qrl_signTransaction'])(
+    'inside the phone app no input holds the focus after mount for %s, whatever the page state', async (method) => {
+      mockDesktop = false;
+      mockNativePin = '';
+      mockInNativeApp = true;
+      for (const hidden of [false, true]) {
+        if (hidden) Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        try {
+          await showApproval(method);
+          await act(async () => { await jest.advanceTimersByTimeAsync(100); });
+          const pinField = screen.getByPlaceholderText('Enter PIN');
+          expect(document.activeElement).not.toBe(pinField);
+          expect(document.activeElement instanceof HTMLInputElement).toBe(false);
+          // The dialog itself holds the focus, so Escape and the trap still work.
+          expect(document.activeElement).toBe(screen.getByRole('dialog'));
+          // A tap on the field focuses it.
+          pinField.focus();
+          expect(document.activeElement).toBe(pinField);
+          // Escape still closes the dialog.
+          fireEvent.keyDown(pinField, { key: 'Escape' });
+        } finally {
+          Reflect.deleteProperty(document, 'visibilityState');
+        }
+        cleanup();
+        mockDappStore.approvalModalOpen = false;
+      }
+    },
+  );
+
+  it('in a plain browser the PIN field is focused at mount for a transaction too', async () => {
+    mockDesktop = false;
+    mockNativePin = '';
+    mockInNativeApp = false;
+    await showApproval('qrl_sendTransaction');
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('Enter PIN'));
   });
 
   it.each(['qrl_requestAccounts', 'wallet_switchQrlChain', 'qrl_signMessage', 'qrl_signTypedData'])(

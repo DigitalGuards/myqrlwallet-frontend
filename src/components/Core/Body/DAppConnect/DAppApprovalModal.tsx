@@ -37,6 +37,7 @@ import {
 import {
   clearNativeInjectedPin,
   getNativeInjectedPin,
+  isInNativeApp,
   isIOSNativeApp,
 } from "@/utils/nativeApp";
 import { useHasNativeInjectedPin } from "@/hooks/useHasNativeInjectedPin";
@@ -342,9 +343,15 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   const blockchain = qrlStore.qrlConnection.blockchain;
   // Focus the PIN field without scrolling the details to it. The browser's own
   // focus scroll would open the review already scrolled past its first lines.
+  // Inside the phone app nothing takes the focus by itself (see
+  // onOpenAutoFocus below): a focused number field makes Android open the
+  // keyboard on its own when the app is reopened, over the buttons. The user
+  // taps the field.
   const focusPinField = useCallback((element: HTMLInputElement | null) => {
+    if (isInNativeApp()) return;
     element?.focus({ preventScroll: true });
   }, []);
+  const dialogContentRef = useRef<HTMLDivElement>(null);
   const reviewedContent = reviewContentKey(currentApproval, qrlStore.activeAccount.accountAddress, blockchain);
 
   /**
@@ -1556,6 +1563,16 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
         className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-md flex-col gap-0 overflow-y-auto p-0"
         aria-describedby={undefined}
         onInteractOutside={(e) => { e.preventDefault(); }}
+        ref={dialogContentRef}
+        // The dialog's focus scope would focus its first tabbable element,
+        // which in a transaction review is the PIN field. In the phone app the
+        // dialog itself takes the focus, so the focus trap and Escape still
+        // work and the keyboard has nothing to open for.
+        onOpenAutoFocus={(event) => {
+          if (!isInNativeApp()) return;
+          event.preventDefault();
+          dialogContentRef.current?.focus({ preventScroll: true });
+        }}
       >
         {/* dApp Identity Header */}
         <div className="shrink-0 bg-gradient-to-r from-primary/10 to-transparent p-4 pr-10">

@@ -93,6 +93,7 @@ jest.mock("@/utils/nativeWalletMutation", () => ({
 }));
 jest.mock("@/utils/nativeApp", () => ({
   getNativeInjectedPin: () => "123456",
+  isInNativeApp: () => false,
   isIOSNativeApp: () => false,
 }));
 jest.mock("@/hooks/useHasNativeInjectedPin", () => ({

@@ -354,6 +354,19 @@ async function assertWalletClearPostconditions(): Promise<void> {
 /**
  * Main bridge component - mount at app root
  */
+/** Takes the focus out of a focused input, leaving what was typed in it. */
+function blurFocusedInput(): void {
+  if (typeof document === "undefined") return;
+  const active = document.activeElement;
+  if (
+    active instanceof HTMLInputElement ||
+    active instanceof HTMLTextAreaElement ||
+    active instanceof HTMLSelectElement ||
+    (active instanceof HTMLElement && active.isContentEditable)
+  )
+    active.blur();
+}
+
 const NativeAppBridge: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -485,6 +498,11 @@ const NativeAppBridge: React.FC = () => {
           // a lock here; inactive/active also surround every Face ID prompt.
           // A lock without 'background' arrives as APP_LOCKED.
           clearNativeInjectedPinForAppState(state);
+          // Going to the background takes the focus out of any input, so no
+          // field holds it for the return and opens the keyboard by itself.
+          // Not for 'inactive': iOS reports it around every Face ID prompt and
+          // system overlay, in the middle of typing.
+          if (state === "background") blurFocusedInput();
           // iOS suspends the page, so leave countdowns freeze and go stale;
           // the next rejoin roster re-arms them for a dApp that is still
           // absent. Android keeps running and observes relay events live, so
@@ -509,6 +527,7 @@ const NativeAppBridge: React.FC = () => {
         // document reset): the old Device Login PIN must not survive it.
         case "APP_LOCKED": {
           clearNativeInjectedPin();
+          blurFocusedInput();
           // Digits typed into an open approval dialog must not outlive the lock.
           notifyApprovalLocked();
           logToNative("App locked");

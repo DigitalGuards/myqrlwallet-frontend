@@ -471,3 +471,37 @@ describe('tells open approval dialogs that the app locked', () => {
     window.removeEventListener(APPROVAL_LOCK_EVENT, heard);
   });
 });
+
+describe('takes the focus out of inputs when the phone app goes to the background or locks', () => {
+  const withFocusedInput = () => {
+    const input = document.createElement('input');
+    input.value = '1234';
+    document.body.append(input);
+    input.focus();
+    expect(document.activeElement).toBe(input);
+    return input;
+  };
+
+  it('on APP_STATE background, keeping the typed digits', () => {
+    const input = withFocusedInput();
+    receive({ type: 'APP_STATE', payload: { state: 'background' } });
+    expect(document.activeElement).not.toBe(input);
+    expect(input.value).toBe('1234');
+    input.remove();
+  });
+
+  it('on APP_LOCKED', () => {
+    const input = withFocusedInput();
+    receive({ type: 'APP_LOCKED' });
+    expect(document.activeElement).not.toBe(input);
+    input.remove();
+  });
+
+  it.each(['inactive', 'active'])('not on APP_STATE %s, and nothing takes the focus on return', (state) => {
+    jest.spyOn(dappConnectService, 'reconnectAll').mockResolvedValue(undefined);
+    const input = withFocusedInput();
+    receive({ type: 'APP_STATE', payload: { state } });
+    expect(document.activeElement).toBe(input);
+    input.remove();
+  });
+});
