@@ -15,7 +15,7 @@ Approve (Connect for a pairing) has no scroll requirement. It is disabled only w
 
 ## Arming window
 
-A request promoted from the queue appears under the finger that answered the one before it. For `APPROVAL_ARMING_MS` (1000 ms, `hooks/useArmingWindow.ts`) after any approval or connection dialog is shown, Approve and Connect are disabled and the approve handler returns at once, so a second tap, Enter in the PIN field or a stale enabled button cannot reach the new request. The window starts again when the page becomes visible (`visibilitychange`) or the window gets focus, so a dialog that mounted unseen is not already armed when the user first sees it. In the phone app the page keeps running under the lock cover and sees neither, so the bridge dispatches `APPROVAL_REARM_EVENT` when the app reports `APP_STATE` active and when it hands over the PIN (`UNLOCK_WITH_PIN`); the hook listens to that event and imports nothing from the bridge.
+A request promoted from the queue appears under the finger that answered the one before it. For `APPROVAL_ARMING_MS` (1000 ms, `hooks/useArmingWindow.ts`) after any approval or connection dialog is shown, Approve and Connect are disabled and the approve handler returns at once, so a second tap, Enter in the PIN field or a stale enabled button cannot reach the new request. The window starts again when the page becomes visible (`visibilitychange`) or the window gets focus, so a dialog that mounted unseen is not already armed when the user first sees it. In the phone app the page keeps running under the lock cover and sees neither, so the bridge dispatches `APPROVAL_REARM_EVENT` when the app reports `APP_UNLOCKED` (sent every time its lock cover lifts), `APP_STATE` active, or hands over the PIN (`UNLOCK_WITH_PIN`); the hook listens to that event and imports nothing from the bridge.
 
 ## What is signed is what was shown
 
@@ -23,11 +23,11 @@ A tap is bound to the content of the review that was rendered (`reviewContentKey
 
 ## Layout
 
-The dialog keeps a 90dvh cap. The identity header and the bottom area stay fixed; the details region scrolls between them (`min-h-20`, `min-h-16` for the consent). The bottom area holds the error line, the PIN field, the reason line and the buttons, so the PIN field is always on screen. Review text wraps anywhere inside the details region (`reviewLayout.css`), so long addresses, hashes and values never widen it. The PIN field takes focus without scrolling the details (`focus({ preventScroll: true })`), so the dialog opens at the top of the request.
+The dialog keeps a 90dvh cap. The identity header and the bottom area stay fixed; the details region scrolls between them (`min-h-[60px]`, `min-h-[48px]` for the consent). The bottom area holds the error line, the PIN field, the reason line and the buttons, so the PIN field is always on screen. Review text wraps anywhere inside the details region (`reviewLayout.css`), so long addresses, hashes and values never widen it. The PIN field takes focus without scrolling the details (`focus({ preventScroll: true })`), so the dialog opens at the top of the request.
 
-## PIN at every approval
+## PIN
 
-The wallet setting "Ask for my PIN at every approval" (phone app only, off by default, see `utils/approvalPinSetting.ts`) makes every approval that signs show the PIN field and unlock with the typed PIN even when Device Login has handed the app's PIN over. The connection consent signs nothing and never asks for a PIN.
+The injected Device Login PIN signs when the app handed one over; otherwise the typed PIN in the bottom area does. Whether the app hands the PIN to the page at all is the app's own setting: while its "PIN at every approval" switch is on, the app sends no PIN and the field shows. The connection consent signs nothing and never asks for a PIN.
 
 ## Evidence
 

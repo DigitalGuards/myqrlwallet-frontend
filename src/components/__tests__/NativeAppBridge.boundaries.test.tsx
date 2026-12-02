@@ -438,6 +438,17 @@ describe('restarts the approval arming window under the lock cover', () => {
     stop();
   });
 
+  it('when the app reports that its lock cover lifted, and for nothing else it sends while locked', () => {
+    const { heard, stop } = rearmed();
+    receive({ type: 'APP_LOCKED' });
+    expect(heard).not.toHaveBeenCalled();
+    receive({ type: 'APP_UNLOCKED' });
+    expect(heard).toHaveBeenCalledTimes(1);
+    receive({ type: 'APP_UNLOCKED' });
+    expect(heard).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   it('when the app hands over the PIN', () => {
     const { heard, stop } = rearmed();
     receive({ type: 'UNLOCK_WITH_PIN', payload: { pin: 'not a pin' } });

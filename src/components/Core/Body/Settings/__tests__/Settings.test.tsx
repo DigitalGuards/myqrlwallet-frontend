@@ -14,13 +14,11 @@ import { NetworkSettings } from "../NetworkSettings/NetworkSettings";
 import { StorageUtil } from "@/utils/storage";
 import {
   decryptStoredSeedAsync,
-  verifyStoredSeedPinAsync,
   getAddressFromMnemonicAsync,
   WalletEncryptionUtil,
 } from "@/utils/crypto";
 import { rotateStoredSeedPin } from "@/utils/crypto/pinRotation";
 import { deferred } from "@/test-utils/deferred";
-import { readAskPinAtApproval, saveAskPinAtApproval } from "@/utils/approvalPinSetting";
 import { logger } from "@/utils/log";
 import { recordFailedAttempt, clearAttemptTracker } from "@/utils/crypto/pinAttemptTracker";
 
@@ -100,7 +98,6 @@ jest.mock("@/utils/crypto", () => ({
   CryptoOperationError: class extends Error {},
   CryptoErrorCode: {},
   decryptStoredSeedAsync: jest.fn(),
-  verifyStoredSeedPinAsync: jest.fn(),
   getAddressFromMnemonicAsync: jest.fn(),
   WalletEncryptionUtil: {
     validatePassword: () => true,
@@ -132,7 +129,6 @@ beforeEach(() => {
   mockLocationState = null;
   mockStore.qrlStore.activeAccount.accountAddress = address;
   mockSelectBlockchain.mockResolvedValue(undefined);
-  jest.mocked(verifyStoredSeedPinAsync).mockResolvedValue(undefined);
   jest.mocked(StorageUtil).getWalletSettings.mockResolvedValue(settings);
   jest.mocked(StorageUtil).setWalletSettings.mockResolvedValue(undefined);
   jest.mocked(StorageUtil).hasEncryptedSeeds.mockResolvedValue(true);
@@ -233,6 +229,9 @@ it.each([
   ["the desktop shell", () => {
     mockShell = "desktop";
   }],
+  ["the native app", () => {
+    mockShell = "native";
+  }],
 ])("leaves Security out of the list and the page for %s", async (_name, arrange) => {
   arrange();
   render(<Settings />);
@@ -242,72 +241,6 @@ it.each([
   });
   expect(document.querySelector('[data-category="security"]')).toBeNull();
   expect(screen.queryByRole("button", { name: /Change PIN/ })).toBeNull();
-});
-
-describe("Ask for my PIN at every approval", () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-  const row = () => screen.findByRole("switch", { name: "Ask for my PIN at every approval" });
-
-  it("shows only in the phone app, in Security, without the Change PIN row", async () => {
-    mockShell = "native";
-    render(<Settings />);
-    expect(await row()).toHaveProperty("ariaChecked", "false");
-    expect(categoryNames()).toEqual(["Preferences", "Network", "Connections", "Security"]);
-    expect(screen.queryByRole("button", { name: /Change PIN/ })).toBeNull();
-  });
-
-  it.each(["web", "desktop"])("does not show in %s mode", async (shell) => {
-    mockShell = shell;
-    render(<Settings />);
-    await screen.findByLabelText("Language");
-    expect(screen.queryByRole("switch", { name: "Ask for my PIN at every approval" })).toBeNull();
-  });
-
-  it("turns on without a PIN and stores it per device", async () => {
-    mockShell = "native";
-    render(<Settings />);
-    fireEvent.click(await row());
-    expect(readAskPinAtApproval()).toBe(true);
-    expect(screen.queryByText("Enter your PIN to turn this off.")).toBeNull();
-    expect(verifyStoredSeedPinAsync).not.toHaveBeenCalled();
-    expect(decryptStoredSeedAsync).not.toHaveBeenCalled();
-  });
-
-  it("asks for the PIN to turn off and keeps it on after a wrong PIN or Cancel", async () => {
-    mockShell = "native";
-    saveAskPinAtApproval(true);
-    jest.mocked(verifyStoredSeedPinAsync).mockRejectedValue(
-      Object.assign(new Error("Incorrect PIN"), { code: "INCORRECT_PIN" }),
-    );
-    render(<Settings />);
-    fireEvent.click(await row());
-    expect(screen.getByText("Enter your PIN to turn this off.")).toBeTruthy();
-    expect(readAskPinAtApproval()).toBe(true);
-    fillPins(["111111"]);
-    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
-    await screen.findByRole("alert");
-    expect(readAskPinAtApproval()).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByText("Enter your PIN to turn this off.")).toBeNull();
-    expect(readAskPinAtApproval()).toBe(true);
-    expect(await row()).toHaveProperty("ariaChecked", "true");
-  });
-
-  it("turns off after the right PIN", async () => {
-    mockShell = "native";
-    saveAskPinAtApproval(true);
-    render(<Settings />);
-    fireEvent.click(await row());
-    fillPins(["123456"]);
-    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
-    await waitFor(() => {
-      expect(readAskPinAtApproval()).toBe(false);
-    });
-    expect(verifyStoredSeedPinAsync).toHaveBeenCalledWith(address, "active ciphertext", "123456", expect.anything());
-    expect(decryptStoredSeedAsync).not.toHaveBeenCalled();
-  });
 });
 
 it("keeps an open Change PIN panel and the selected category across category changes", async () => {

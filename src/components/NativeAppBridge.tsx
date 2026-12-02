@@ -513,6 +513,14 @@ const NativeAppBridge: React.FC = () => {
           break;
         }
 
+        // The app's lock cover lifted. The page runs on under the cover and
+        // sees no focus or visibility change, so an open approval dialog
+        // starts its arming window again here.
+        case "APP_UNLOCKED": {
+          rearmApprovalWindow();
+          break;
+        }
+
         // Deep link URI from native app (qrlconnect:// scheme)
         case "DAPP_URI": {
           const uri = payload?.["uri"];
