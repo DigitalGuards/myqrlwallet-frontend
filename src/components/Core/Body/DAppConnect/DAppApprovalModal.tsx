@@ -39,9 +39,7 @@ import {
   isIOSNativeApp,
 } from "@/utils/nativeApp";
 import { useHasNativeInjectedPin } from "@/hooks/useHasNativeInjectedPin";
-import { useAskPinAtApproval } from "@/hooks/useAskPinAtApproval";
-import { useArmingWindow } from "@/hooks/useArmingWindow";
-import { readAskPinAtApproval } from "@/utils/approvalPinSetting";
+import { APPROVAL_LOCK_EVENT, useArmingWindow } from "@/hooks/useArmingWindow";
 import { shouldPromptReturnToBrowser } from "./returnToBrowserHint";
 import {
   approvedFeeForRequest,
@@ -147,12 +145,11 @@ const GAS_ESTIMATE_BUFFER_MULTIPLIER = 1.2;
 const DAPP_FEE_LEVEL: FeeLevel = "medium";
 
 /**
- * The PIN this signing tap unlocks with. The injected Device Login PIN is
- * used unless the user asked for the PIN at every approval; the setting is
- * read from storage at the tap so a stale render cannot skip the prompt.
+ * The PIN this signing tap unlocks with: the Device Login PIN when the app
+ * handed one over, else the typed PIN.
  */
 function pinForSigning(typedPin: string): { usedNativePin: boolean; pinToUse: string } {
-  const injected = readAskPinAtApproval() ? null : getNativeInjectedPin();
+  const injected = getNativeInjectedPin();
   return { usedNativePin: Boolean(injected), pinToUse: injected || typedPin };
 }
 
@@ -304,17 +301,17 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   // Device Login can finish while this dialog is open; the PIN field must
   // follow the injected PIN as it arrives or is cleared.
   const hasNativePin = useHasNativeInjectedPin();
-  // "Ask for my PIN at every approval": the typed PIN is required even when
-  // the app has handed over its own.
-  const askPinEveryTime = useAskPinAtApproval();
   // Digits typed before Device Login supplied the PIN must not reappear,
   // still filled in, once the app locks and the field returns.
-  // The field is gone while the injected PIN is in use, so a change of
-  // hasNativePin starts it empty; with "ask at every approval" the field stays
-  // visible and what was typed stays.
   useEffect(() => {
-    if (!readAskPinAtApproval()) setPin("");
+    setPin("");
   }, [hasNativePin]);
+  // The app locking empties the field even when no PIN was ever handed over.
+  useEffect(() => {
+    const clear = () => { setPin(""); };
+    window.addEventListener(APPROVAL_LOCK_EVENT, clear);
+    return () => { window.removeEventListener(APPROVAL_LOCK_EVENT, clear); };
+  }, []);
   /**
    * Guards a second approve in the same tick. `loading` is React state and
    * does not update until the next render, so Enter pressed twice quickly
@@ -1490,7 +1487,7 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
 
   // The error line and the PIN field live in the fixed bottom area; the
   // wrapper renders only when it holds one of them.
-  const showPinField = needsPin && (!hasNativePin || askPinEveryTime) && !isDesktop;
+  const showPinField = needsPin && !hasNativePin && !isDesktop;
   const showPrompt =
     !signingFailure && !isTxTerminal && !isTxInProgress && (error !== null || showPinField);
 
