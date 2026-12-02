@@ -18,6 +18,7 @@ import type { SignatureResult } from "@/desktop/bridge";
 import type { PendingDAppRequest } from "@/services/dappConnect/types";
 
 import { decryptStoredSeedWithPin } from "@/utils/crypto";
+import { setNativeAppInFront } from "@/utils/nativeAppState";
 import { APPROVAL_ARMING_MS, APPROVAL_REARM_EVENT, notifyApprovalLocked } from "@/hooks/useArmingWindow";
 import { checkLockout, getRemainingAttempts } from "@/utils/crypto/pinAttemptTracker";
 import { PinVerificationError } from "@/utils/crypto/verifyPinWithLimit";
@@ -637,6 +638,33 @@ describe('approval binding and reasons', () => {
     expect(focus.mock.contexts).toContain(pinField);
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     focus.mockRestore();
+  });
+
+  it.each(['page hidden', 'phone app not in front'])('does not take the focus while the %s, and does not take it on return', async (cause) => {
+    mockDesktop = false;
+    mockNativePin = '';
+    if (cause === 'page hidden') {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    } else {
+      setNativeAppInFront(false);
+    }
+    const focus = jest.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      await showApproval('qrl_signMessage');
+      const pinField = screen.getByPlaceholderText('Enter PIN');
+      expect(focus.mock.contexts).not.toContain(pinField);
+      expect(document.activeElement).not.toBe(pinField);
+      // The return (visible again, app in front) does not focus it by itself.
+      Reflect.deleteProperty(document, 'visibilityState');
+      setNativeAppInFront(true);
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); });
+      expect(focus.mock.contexts).not.toContain(pinField);
+      expect(document.activeElement).not.toBe(pinField);
+    } finally {
+      Reflect.deleteProperty(document, 'visibilityState');
+      setNativeAppInFront(true);
+      focus.mockRestore();
+    }
   });
 
   it.each(['qrl_requestAccounts', 'wallet_switchQrlChain', 'qrl_signMessage', 'qrl_signTypedData'])(

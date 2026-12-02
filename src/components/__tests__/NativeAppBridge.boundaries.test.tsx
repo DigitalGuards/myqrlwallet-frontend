@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+import { isNativeAppInFront } from '@/utils/nativeAppState';
 import { APPROVAL_LOCK_EVENT, APPROVAL_REARM_EVENT } from '@/hooks/useArmingWindow';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, render, waitFor } from '@testing-library/react';
@@ -469,5 +470,42 @@ describe('tells open approval dialogs that the app locked', () => {
     receive({ type: 'APP_LOCKED' });
     expect(heard).toHaveBeenCalledTimes(1);
     window.removeEventListener(APPROVAL_LOCK_EVENT, heard);
+  });
+});
+
+describe('takes the focus out of inputs when the phone app leaves the foreground', () => {
+  const withFocusedInput = () => {
+    const input = document.createElement('input');
+    input.value = '1234';
+    document.body.append(input);
+    input.focus();
+    expect(document.activeElement).toBe(input);
+    return input;
+  };
+
+  it.each(['background', 'inactive'])('on APP_STATE %s, keeping the typed digits', (state) => {
+    const input = withFocusedInput();
+    receive({ type: 'APP_STATE', payload: { state } });
+    expect(document.activeElement).not.toBe(input);
+    expect(input.value).toBe('1234');
+    expect(isNativeAppInFront()).toBe(false);
+    receive({ type: 'APP_STATE', payload: { state: 'active' } });
+    expect(isNativeAppInFront()).toBe(true);
+    input.remove();
+  });
+
+  it('on APP_LOCKED', () => {
+    const input = withFocusedInput();
+    receive({ type: 'APP_LOCKED' });
+    expect(document.activeElement).not.toBe(input);
+    input.remove();
+  });
+
+  it('not on APP_STATE active, and nothing takes the focus on return', () => {
+    jest.spyOn(dappConnectService, 'reconnectAll').mockResolvedValue(undefined);
+    const input = withFocusedInput();
+    receive({ type: 'APP_STATE', payload: { state: 'active' } });
+    expect(document.activeElement).toBe(input);
+    input.remove();
   });
 });

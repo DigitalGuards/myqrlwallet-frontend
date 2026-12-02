@@ -40,6 +40,7 @@ import {
   isIOSNativeApp,
 } from "@/utils/nativeApp";
 import { useHasNativeInjectedPin } from "@/hooks/useHasNativeInjectedPin";
+import { isNativeAppInFront } from "@/utils/nativeAppState";
 import { APPROVAL_LOCK_EVENT, useArmingWindow } from "@/hooks/useArmingWindow";
 import { shouldPromptReturnToBrowser } from "./returnToBrowserHint";
 import {
@@ -342,7 +343,11 @@ const DAppApprovalModalContent = observer(({ generation }: { generation: number 
   const blockchain = qrlStore.qrlConnection.blockchain;
   // Focus the PIN field without scrolling the details to it. The browser's own
   // focus scroll would open the review already scrolled past its first lines.
+  // A page that cannot be seen, or a phone app that is not in front, does not
+  // take the focus: a focused number field makes Android open the keyboard on
+  // its own at the return, over the buttons. Nothing focuses it on return.
   const focusPinField = useCallback((element: HTMLInputElement | null) => {
+    if (document.visibilityState !== "visible" || !isNativeAppInFront()) return;
     element?.focus({ preventScroll: true });
   }, []);
   const reviewedContent = reviewContentKey(currentApproval, qrlStore.activeAccount.accountAddress, blockchain);

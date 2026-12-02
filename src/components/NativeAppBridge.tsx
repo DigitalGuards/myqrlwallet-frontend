@@ -31,6 +31,7 @@ import {
   sendToNative,
 } from "@/utils/nativeApp";
 import { notifyApprovalLocked, rearmApprovalWindow } from "@/hooks/useArmingWindow";
+import { blurFocusedInput, setNativeAppInFront } from "@/utils/nativeAppState";
 import { resolveNativeBack } from "@/utils/nativeBack";
 import { isLanguage } from "@/i18n/languages";
 import { applyNativeLanguage, reportNativeLanguage } from "@/i18n/nativeLanguage";
@@ -485,6 +486,10 @@ const NativeAppBridge: React.FC = () => {
           // a lock here; inactive/active also surround every Face ID prompt.
           // A lock without 'background' arrives as APP_LOCKED.
           clearNativeInjectedPinForAppState(state);
+          // Leaving the foreground takes the focus out of any input, so no
+          // field holds it for the return and opens the keyboard by itself.
+          setNativeAppInFront(state === "active");
+          if (state !== "active") blurFocusedInput();
           // iOS suspends the page, so leave countdowns freeze and go stale;
           // the next rejoin roster re-arms them for a dApp that is still
           // absent. Android keeps running and observes relay events live, so
@@ -509,6 +514,7 @@ const NativeAppBridge: React.FC = () => {
         // document reset): the old Device Login PIN must not survive it.
         case "APP_LOCKED": {
           clearNativeInjectedPin();
+          blurFocusedInput();
           // Digits typed into an open approval dialog must not outlive the lock.
           notifyApprovalLocked();
           logToNative("App locked");
