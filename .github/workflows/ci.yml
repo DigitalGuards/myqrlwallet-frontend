@@ -293,7 +293,7 @@ jobs:
             exit 0
           fi
           changed="$(git diff --name-only 'HEAD^1' HEAD)"
-          approval_paths='^(src/components/Core/Body/DAppConnect/|src/stores/dappConnectStore\.ts$|src/components/UI/|src/locales/[^/]+/(dapps|common)\.json$|src/index\.css$|src/utils/approvalPinSetting\.ts$|src/hooks/(useAskPinAtApproval|useArmingWindow|useHasNativeInjectedPin)\.ts$|src/components/NativeAppBridge\.tsx$|scripts/(smoke-approval-visibility\.mjs|check-approval-shards\.(test\.)?mjs|approval-[^/]+)$|\.github/workflows/ci\.yml$|\.github/actions/setup-chromium/)'
+          approval_paths='^(src/components/Core/Body/DAppConnect/|src/stores/dappConnectStore\.ts$|src/components/UI/|src/locales/[^/]+/(dapps|common)\.json$|src/index\.css$|src/hooks/(useArmingWindow|useHasNativeInjectedPin)\.ts$|src/components/NativeAppBridge\.tsx$|scripts/(smoke-approval-visibility\.mjs|check-approval-shards\.(test\.)?mjs|approval-[^/]+)$|\.github/workflows/ci\.yml$|\.github/actions/setup-chromium/)'
           # Test-only files never reach the bundle the smoke serves.
           matched="$(printf '%s\n' "$changed" | { grep -v '/__tests__/' || true; } | { grep -E "$approval_paths" || true; })"
           if [ -n "$matched" ]; then

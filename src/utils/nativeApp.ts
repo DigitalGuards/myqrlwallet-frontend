@@ -75,6 +75,7 @@ const NATIVE_TO_WEB_MESSAGE_TYPES = [
   'BIOMETRIC_SUCCESS',
   'APP_STATE',
   'APP_LOCKED',            // Native authorization was invalidated (a real lock)
+  'APP_UNLOCKED',          // The app's lock cover lifted: open approval dialogs start their arming window again
   'CLIPBOARD_SUCCESS',
   'SHARE_SUCCESS',
   'ERROR',

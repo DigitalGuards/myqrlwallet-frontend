@@ -17,6 +17,19 @@ export const APPROVAL_ARMING_MS = 1000;
  */
 export const APPROVAL_REARM_EVENT = "qrl-wallet:approval-rearm";
 
+/**
+ * Dispatched on `window` when the phone app locks. An approval dialog empties
+ * its PIN field on it: with the app's own "PIN at every approval" switch on the
+ * app never hands over a PIN, so nothing else would clear digits typed before
+ * the lock.
+ */
+export const APPROVAL_LOCK_EVENT = "qrl-wallet:approval-lock";
+
+/** Tells every open approval dialog that the app locked. */
+export function notifyApprovalLocked(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(APPROVAL_LOCK_EVENT));
+}
+
 /** Starts the window again in every open dialog. */
 export function rearmApprovalWindow(): void {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(APPROVAL_REARM_EVENT));
