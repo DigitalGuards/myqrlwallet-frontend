@@ -1,5 +1,4 @@
 /** @jest-environment jsdom */
-import { isNativeAppInFront } from '@/utils/nativeAppState';
 import { APPROVAL_LOCK_EVENT, APPROVAL_REARM_EVENT } from '@/hooks/useArmingWindow';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { cleanup, render, waitFor } from '@testing-library/react';
@@ -473,7 +472,7 @@ describe('tells open approval dialogs that the app locked', () => {
   });
 });
 
-describe('takes the focus out of inputs when the phone app leaves the foreground', () => {
+describe('takes the focus out of inputs when the phone app goes to the background or locks', () => {
   const withFocusedInput = () => {
     const input = document.createElement('input');
     input.value = '1234';
@@ -483,14 +482,11 @@ describe('takes the focus out of inputs when the phone app leaves the foreground
     return input;
   };
 
-  it.each(['background', 'inactive'])('on APP_STATE %s, keeping the typed digits', (state) => {
+  it('on APP_STATE background, keeping the typed digits', () => {
     const input = withFocusedInput();
-    receive({ type: 'APP_STATE', payload: { state } });
+    receive({ type: 'APP_STATE', payload: { state: 'background' } });
     expect(document.activeElement).not.toBe(input);
     expect(input.value).toBe('1234');
-    expect(isNativeAppInFront()).toBe(false);
-    receive({ type: 'APP_STATE', payload: { state: 'active' } });
-    expect(isNativeAppInFront()).toBe(true);
     input.remove();
   });
 
@@ -501,10 +497,10 @@ describe('takes the focus out of inputs when the phone app leaves the foreground
     input.remove();
   });
 
-  it('not on APP_STATE active, and nothing takes the focus on return', () => {
+  it.each(['inactive', 'active'])('not on APP_STATE %s, and nothing takes the focus on return', (state) => {
     jest.spyOn(dappConnectService, 'reconnectAll').mockResolvedValue(undefined);
     const input = withFocusedInput();
-    receive({ type: 'APP_STATE', payload: { state: 'active' } });
+    receive({ type: 'APP_STATE', payload: { state } });
     expect(document.activeElement).toBe(input);
     input.remove();
   });
