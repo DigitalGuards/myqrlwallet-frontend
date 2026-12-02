@@ -81,7 +81,7 @@ jest.mock("@/utils/crypto", () => ({}));
 jest.mock("@/utils/signing", () => ({}));
 jest.mock("@/utils/storage/storage", () => ({}));
 jest.mock("@/utils/nativeWalletMutation", () => ({}));
-jest.mock("@/utils/nativeApp", () => ({ isIOSNativeApp: () => false }));
+jest.mock("@/utils/nativeApp", () => ({ isIOSNativeApp: () => false, isInNativeApp: () => false }));
 jest.mock("@/hooks/useHasNativeInjectedPin", () => ({
   useHasNativeInjectedPin: () => false,
 }));

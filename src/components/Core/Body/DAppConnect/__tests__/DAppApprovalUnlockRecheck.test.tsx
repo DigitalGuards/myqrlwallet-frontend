@@ -151,6 +151,7 @@ jest.mock("@/utils/nativeWalletMutation", () => ({
   walletMutations: { captureGeneration: () => 0, isCurrent: () => true },
 }));
 jest.mock("@/utils/nativeApp", () => ({
+  isInNativeApp: () => false,
   isIOSNativeApp: () => false,
   getNativeInjectedPin: () => mockNativePin,
   clearNativeInjectedPin: jest.fn(),
