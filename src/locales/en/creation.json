@@ -60,7 +60,7 @@
   "signingMismatch": "The signing seed does not match the active account",
   "factoryMissing": "Factory contract address not configured. Please set VITE_CUSTOMERC20FACTORY_ADDRESS.",
   "factoryNotDeployed": "Factory contract not deployed at address: {{address}}",
-  "eventInvalid": "TokenCreated event signature is not a 32-byte hash",
+  "eventInvalid": "TokenCreated event signature is not a 64-byte hash",
   "transactionFailed": "Transaction failed",
   "confirmationTimeout": "Token creation confirmation timed out.",
   "serviceFailed": "Token creation failed",

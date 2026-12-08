@@ -154,7 +154,7 @@ beforeEach(() => {
     signer: ACCOUNT,
   });
   mockSendRawTransaction.mockResolvedValue({
-    transactionHash: `0x${"a".repeat(64)}`,
+    transactionHash: `0x${"a".repeat(128)}`,
   });
   mockSignAndSend.mockImplementation(async (args) => {
     const tx = await mockBuildTransaction(args);

@@ -18,7 +18,7 @@ const payload = {
     Recipients: [{ name: "accounts", type: "address[]" }],
   },
   primaryType: "Recipients",
-  domain: { name: "Approval layout test", chainId: "3151909" },
+  domain: { name: "Approval layout test", chainId: "3151910" },
   message: {
     accounts: Array.from(
       { length: 12 },
@@ -54,12 +54,12 @@ const rpcAnswer = (method) => {
     case "net_listening":
       return true;
     case "net_version":
-      return "3151909";
+      return "3151910";
     case "qrl_chainId":
-      return "0x301825";
+      return "0x301826";
     case "qrl_getBlockByNumber":
       return {
-        hash: `0x${"a".repeat(64)}`,
+        hash: `0x${"a".repeat(128)}`,
         number: "0x1",
         baseFeePerGas: "0x3b9aca00",
       };
@@ -265,7 +265,7 @@ try {
               dappInfo: {
                 name: "QRL Connect Test dApp",
                 url: "https://dapp.example",
-                chainId: "0x301825",
+                chainId: "0x301826",
               },
               timestamp: Date.now(),
             };

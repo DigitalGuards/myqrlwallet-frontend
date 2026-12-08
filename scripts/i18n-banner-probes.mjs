@@ -39,7 +39,7 @@ export async function bannerVisibilityProbes({ page, snapshot, address }) {
               dappInfo: {
                 name,
                 url: "https://dapp.example",
-                chainId: "0x301825",
+                chainId: "0x301826",
               },
               connectedAccount: address,
               createdAt: 1700000000000,

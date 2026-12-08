@@ -77,6 +77,14 @@ describe("native QRVM64 QRNS resolution", () => {
     );
   });
 
+  it("calls the registry and the resolver with Keccak-512 selectors", () => {
+    // The values Hyperion 0.4.0 prints with --hashes. The namehash above stays
+    // Keccak-256: the contracts build it with keccak256, which is still
+    // Keccak-256 on the 64-byte-hash network.
+    expect(qrnsFunctionSelector("resolver(bytes32)")).toBe("0xca378e35");
+    expect(qrnsFunctionSelector("addr(bytes32)")).toBe("0x7714d97b");
+  });
+
   it.each(["alice", "alice.eth"])(
     "rejects a recipient without the canonical .qrl suffix before RPC: %s",
     async (name) => {
@@ -170,7 +178,7 @@ describe("native QRVM64 QRNS resolution", () => {
   });
 
   it("preserves the configured genesis in the resolution identity", () => {
-    const config = { ...CONFIG, genesisHash: `0x${"ab".repeat(32)}` };
+    const config = { ...CONFIG, genesisHash: `0x${"ab".repeat(64)}` };
     expect(parseQrnsNetworkConfig(config)).toEqual({ available: true, config });
     expect(
       parseQrnsNetworkConfig({ ...config, genesisHash: "" }),
@@ -181,7 +189,7 @@ describe("native QRVM64 QRNS resolution", () => {
   });
 
   it("verifies the configured genesis before querying contract code", async () => {
-    const genesisHash = `0x${"ab".repeat(32)}`;
+    const genesisHash = `0x${"ab".repeat(64)}`;
     const request = jest.fn(({ method }: { method: string }) => {
       if (method === "qrl_chainId") return Promise.resolve(CONFIG.expectedChainId);
       if (method === "qrl_getBlockByNumber")
@@ -206,8 +214,8 @@ describe("native QRVM64 QRNS resolution", () => {
 
   it.each([
     null,
-    { number: "0x1", hash: `0x${"ab".repeat(32)}` },
-    { number: "0x0", hash: `0x${"cd".repeat(32)}` },
+    { number: "0x1", hash: `0x${"ab".repeat(64)}` },
+    { number: "0x0", hash: `0x${"cd".repeat(64)}` },
   ])("rejects the wrong genesis before resolving: %p", async (block) => {
     const request = jest.fn(({ method }: { method: string }) =>
       Promise.resolve(method === "qrl_chainId" ? CONFIG.expectedChainId : block),
@@ -215,7 +223,7 @@ describe("native QRVM64 QRNS resolution", () => {
     await expect(
       resolveQrnsRecipient(
         "alice.qrl",
-        { ...CONFIG, genesisHash: `0x${"ab".repeat(32)}` },
+        { ...CONFIG, genesisHash: `0x${"ab".repeat(64)}` },
         mockProvider(request),
       ),
     ).rejects.toMatchObject({ code: "network-mismatch" });

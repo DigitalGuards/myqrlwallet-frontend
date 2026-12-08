@@ -20,11 +20,16 @@
  * builds keep reading their deployment's environment.
  */
 
-/** Chain identity of the QRL 2.0 v3 testnet this build is pinned to. */
-export const EMBEDDED_CHAIN_ID = "0x301825";
-export const EMBEDDED_CHAIN_ID_DECIMAL = 3151909;
+/**
+ * Chain identity of the QRL 2.0 test network this build is pinned to: the
+ * network with Keccak-512 (64-byte) block and transaction hashes. The previous
+ * test network (chain 3151909) answers with 32-byte hashes, which the wallet's
+ * @theqrl/web3 6 refuses.
+ */
+export const EMBEDDED_CHAIN_ID = "0x301826";
+export const EMBEDDED_CHAIN_ID_DECIMAL = 3151910;
 export const EMBEDDED_GENESIS_HASH =
-  "0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4";
+  "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10";
 export const EMBEDDED_NETWORK_ID = "TEST_NET_V3";
 
 /**
@@ -39,16 +44,19 @@ export const EMBEDDED_PROFILE_ENV: Readonly<Record<string, string>> = {
   // v3 profile selection. Without this the wallet runs the default v2 profile.
   VITE_WALLET_PROFILE: "v3-private",
 
-  // v3 deployment, all seven keys `v3Deployment()` requires.
+  // v3 deployment, the five keys `v3Deployment()` requires. The wallet API
+  // serves this network at /api/qrl-rpc/testnet512 while the previous test
+  // network is still served at /api/qrl-rpc/testnet.
+  //
+  // VITE_V3_FACTORY_ADDRESS and VITE_V3_QNS_REGISTRY are absent until the
+  // token factory and the name registry are deployed on this network: the
+  // addresses on the previous network hold nothing here, and an absent key
+  // keeps token creation and .qrl names switched off.
   VITE_V3_CHAIN_ID: EMBEDDED_CHAIN_ID,
   VITE_V3_GENESIS_HASH: EMBEDDED_GENESIS_HASH,
-  VITE_V3_RPC_URL: "https://qrlwallet.com/api/qrl-rpc/testnet",
+  VITE_V3_RPC_URL: "https://qrlwallet.com/api/qrl-rpc/testnet512",
   VITE_V3_SERVER_URL: "https://qrlwallet.com/api",
   VITE_V3_EXPLORER_URL: "https://shorscan.com",
-  VITE_V3_FACTORY_ADDRESS:
-    "Q519E79f891876b39C96d77877405cc09C169B2fBDf75c7B3Ee25631da62f8706AA64591d201ba64022f79edA2C3F75A75d7136acBa9c5CeC0324c93BBb3a2acf",
-  VITE_V3_QNS_REGISTRY:
-    "Qcfc5f3242cE7d413F308D4181fd45D441d535298d78fd2d26833c2650408f636B46590dc10D23221480eFac958705Ba6C266eEB16B5aeafA64202715Adc84424",
 
   // Non-v3 production endpoints. The v3 profile overrides these at runtime, so
   // they are the fallbacks a profile misconfiguration would land on, and they

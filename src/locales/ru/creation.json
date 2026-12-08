@@ -60,7 +60,7 @@
   "signingMismatch": "Сид для подписи не соответствует активному аккаунту",
   "factoryMissing": "Адрес контракта фабрики не настроен. Задайте VITE_CUSTOMERC20FACTORY_ADDRESS.",
   "factoryNotDeployed": "Контракт фабрики не развёрнут по адресу: {{address}}",
-  "eventInvalid": "Сигнатура события TokenCreated не является 32-байтовым хешем",
+  "eventInvalid": "Сигнатура события TokenCreated не является 64-байтовым хешем",
   "transactionFailed": "Транзакция не удалась",
   "confirmationTimeout": "Истекло время ожидания подтверждения создания токена.",
   "serviceFailed": "Не удалось создать токен",

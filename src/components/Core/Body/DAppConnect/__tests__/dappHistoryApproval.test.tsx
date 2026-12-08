@@ -13,7 +13,7 @@ import { transactionHistoryStore } from "@/stores/transactionHistoryStore";
 
 const from = `Q${"a".repeat(128)}`;
 const to = `Q${"b".repeat(128)}`;
-const hash = `0x${"c".repeat(64)}`;
+const hash = `0x${"c".repeat(128)}`;
 const mockSend = jest.fn(() => Promise.resolve({ transactionHash: hash }));
 const mockSign = jest.fn(() => Promise.resolve("0x1234"));
 const mockRpc = jest.fn((_args: unknown) => Promise.resolve("0x1"));

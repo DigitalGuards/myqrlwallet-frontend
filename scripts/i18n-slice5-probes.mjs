@@ -5,7 +5,7 @@ import Web3 from "@theqrl/web3";
 
 const contract = `Q${"3".repeat(128)}`;
 const recipient = `Q${"2".repeat(128)}`;
-const hash = `0x${"a".repeat(64)}`;
+const hash = `0x${"a".repeat(128)}`;
 const abi = new Web3().qrl.abi;
 const selector = (signature) => abi.encodeFunctionSignature(signature);
 

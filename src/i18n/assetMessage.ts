@@ -62,7 +62,7 @@ export function assetServiceError(message: string): AssetMessage {
       return { key: "creation:signingMismatch" };
     case "Factory contract address not configured. Please set VITE_CUSTOMERC20FACTORY_ADDRESS.":
       return { key: "creation:factoryMissing" };
-    case "TokenCreated event signature is not a 32-byte hash":
+    case "TokenCreated event signature is not a 64-byte hash":
       return { key: "creation:eventInvalid" };
     case "Transaction failed":
       return { key: "creation:transactionFailed" };

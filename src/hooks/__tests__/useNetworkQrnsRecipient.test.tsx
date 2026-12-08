@@ -46,7 +46,7 @@ beforeEach(() => {
   jest.mocked(useQrnsRecipient).mockReturnValue(resolution);
 });
 
-it.each([undefined, `0x${"ab".repeat(32)}`])(
+it.each([undefined, `0x${"ab".repeat(64)}`])(
   "binds recipient resolution to the configured network with genesis %s",
   (genesisHash) => {
     const selected = {

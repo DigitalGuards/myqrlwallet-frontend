@@ -22,7 +22,8 @@ export const V3_NETWORK_IDS: readonly string[] = [TESTNET_V3_ID, MAINNET_V3_ID];
 export const MAINNET_DEFAULT_RPC_URL =
   "https://qrlwallet.com/api/qrl-rpc/mainnet";
 
-const GENESIS_HASH_PATTERN = /^0x[0-9a-fA-F]{64}$/;
+/** Block 0 of a QRL 2.0 network: a 64-byte Keccak-512 block hash. */
+const GENESIS_HASH_PATTERN = /^0x[0-9a-fA-F]{128}$/;
 
 /** The native capability `networkProfile` a v3 network is advertised under. */
 export function nativeNetworkProfile(id: string): "v3-private" | "v3-mainnet" {
@@ -103,7 +104,7 @@ export function v3Deployment(env: Record<string, unknown>) {
   if (!expectedChainId)
     throw new Error("VITE_V3_CHAIN_ID is required for the v3 profile");
   if (typeof genesisHash !== "string" || !GENESIS_HASH_PATTERN.test(genesisHash))
-    throw new Error("VITE_V3_GENESIS_HASH must be a 32-byte hash");
+    throw new Error("VITE_V3_GENESIS_HASH must be a 64-byte hash");
   const registry = optionalContract(env, "VITE_V3_QNS_REGISTRY");
   const tokenFactory = optionalContract(env, "VITE_V3_FACTORY_ADDRESS");
   const explorerUrl = requiredUrl(env, "VITE_V3_EXPLORER_URL");
@@ -143,7 +144,7 @@ export function v3MainnetDeployment(
   if (!expectedChainId)
     throw new Error("VITE_MAINNET_CHAIN_ID must be a positive chain id");
   if (typeof genesisHash !== "string" || !GENESIS_HASH_PATTERN.test(genesisHash))
-    throw new Error("VITE_MAINNET_GENESIS_HASH must be a 32-byte hash");
+    throw new Error("VITE_MAINNET_GENESIS_HASH must be a 64-byte hash");
   if (expectedChainId === testnet.network.expectedChainId)
     throw new Error("VITE_MAINNET_CHAIN_ID must differ from the testnet chain id");
   if (genesisHash.toLowerCase() === testnet.network.genesisHash)

@@ -42,8 +42,8 @@ function exportedFunction(module: Record<string, unknown>, name: string) {
   return value;
 }
 
-const TESTNET_GENESIS = `0x${"ab".repeat(32)}`;
-const MAINNET_GENESIS = `0x${"cd".repeat(32)}`;
+const TESTNET_GENESIS = `0x${"ab".repeat(64)}`;
+const MAINNET_GENESIS = `0x${"cd".repeat(64)}`;
 const MAINNET_PINS = {
   VITE_MAINNET_CHAIN_ID: "1",
   VITE_MAINNET_GENESIS_HASH: MAINNET_GENESIS,

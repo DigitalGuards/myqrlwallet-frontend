@@ -11,10 +11,10 @@ import type { SendSigner } from "@/utils/sendStatus";
 const FROM = `Q${"1".repeat(128)}`;
 const TO = `Q${"2".repeat(128)}`;
 const CONTRACT = `Q${"3".repeat(128)}`;
-const HASH = `0x${"a".repeat(64)}`;
+const HASH = `0x${"a".repeat(128)}`;
 const RECEIPT = {
   transactionHash: HASH,
-  blockHash: `0x${"b".repeat(64)}`,
+  blockHash: `0x${"b".repeat(128)}`,
   blockNumber: 42n,
   gasUsed: 21000n,
   effectiveGasPrice: 100n,

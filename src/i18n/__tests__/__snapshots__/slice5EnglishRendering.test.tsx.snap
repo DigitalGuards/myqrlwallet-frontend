@@ -4914,10 +4914,10 @@ exports[`creation service Token creation failed 1`] = `
 }
 `;
 
-exports[`creation service TokenCreated event signature is not a 32-byte hash 1`] = `
+exports[`creation service TokenCreated event signature is not a 64-byte hash 1`] = `
 {
   "labels": [],
-  "text": "Token Creation FailedSomething went wrongTokenCreated event signature is not a 32-byte hashTry Again",
+  "text": "Token Creation FailedSomething went wrongTokenCreated event signature is not a 64-byte hashTry Again",
   "title": "Token Status | MyQRLWallet",
   "values": [],
 }
