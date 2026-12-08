@@ -396,7 +396,7 @@ async function approve(): Promise<void> {
 
 describe("dApp session on another network", () => {
   const MISMATCH =
-    "This dApp was connected on QRL Testnet v3 (Private), and the wallet is now on QRL 2.0 Mainnet. Switch the wallet back to QRL Testnet v3 (Private) or reconnect the dApp.";
+    "This dApp was connected on Testnet v3, and the wallet is now on QRL 2.0 Mainnet. Switch the wallet back to Testnet v3 or reconnect the dApp.";
 
   it.each(["qrl_signMessage", "qrl_signTypedData", "qrl_sendTransaction", "qrl_signTransaction"])(
     "refuses %s before signing and answers the dApp with the reason on Close",
@@ -444,7 +444,7 @@ describe("dApp session on another network", () => {
 describe("transaction network row", () => {
   it.each([
     ["QRL 2.0 Mainnet", "QRL 2.0 Mainnet"],
-    ["QRL Testnet v3 (Private)", "QRL Testnet v3 (Private)"],
+    ["QRL Testnet v3 (Private)", "Testnet v3"],
   ])("names the active network %s in the review", async (name, shown) => {
     mockV3Profile = true;
     mockActiveNetwork = { name };
