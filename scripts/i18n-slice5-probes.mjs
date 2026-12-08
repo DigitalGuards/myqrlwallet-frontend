@@ -444,7 +444,8 @@ export async function slice5Screens({
     else if (request.method === "qrl_getCode")
       result = mode === "unsupported" ? "0x" : "0x6000";
     else if (data.startsWith(selector("supportsInterface(bytes4)")))
-      result = abi.encodeParameter("bool", data.slice(10, 18) === "d9b67a26");
+      // The Keccak-512 ERC-1155 interface id (ERC165_INTERFACE_IDS.ERC1155 in src/abi/ERC165ABI.ts).
+      result = abi.encodeParameter("bool", data.slice(10, 18) === "bb33802f");
     else if (data.startsWith(selector("balanceOf(address,uint256)")))
       result = abi.encodeParameter("uint256", mode === "zero" ? "0" : "7");
     else if (data.startsWith(selector("uri(uint256)")))
