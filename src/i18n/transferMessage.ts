@@ -191,7 +191,9 @@ export function transferMessage(
     return t("transfer:nameReserved", { name: nameReserved[1] ?? "" });
   const nameNoConfig = /^QRNS is not configured for (.*)\.$/.exec(message);
   if (nameNoConfig)
-    return t("transfer:nameNoConfig", { network: displayNetwork(nameNoConfig[1], t) });
+    return t("transfer:nameNoConfig", {
+      network: displayNetwork(nameNoConfig[1], t),
+    });
   const nameInvalidConfig =
     /^QRNS configuration for (.*) is incomplete or invalid\.$/.exec(message);
   if (nameInvalidConfig)
@@ -246,7 +248,10 @@ export function transferMessage(
 }
 
 /** Service messages carry the configured network identity; show its display name. */
-function displayNetwork(name: string | undefined, t: TransferTranslator): string {
+function displayNetwork(
+  name: string | undefined,
+  t: TransferTranslator,
+): string {
   return networkName(name ?? "", (key) => t(key));
 }
 

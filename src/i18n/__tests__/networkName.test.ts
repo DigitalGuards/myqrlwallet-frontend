@@ -18,7 +18,11 @@ it.each([
   await applyLanguage(language);
   expect(networkName(V3, i18n.getFixedT(language, "common"))).toBe(shown);
 
-  const t = i18n.getFixedT(language, ["transfer", "common", "settings"] as const);
+  const t = i18n.getFixedT(language, [
+    "transfer",
+    "common",
+    "settings",
+  ] as const);
   for (const message of [
     `Resolving alice.qrl on ${V3}.`,
     `QRNS is not configured for ${V3}.`,
@@ -33,15 +37,23 @@ it.each([
 it("names the v3 test network in English text by its display name", () => {
   expect(englishNetworkName(V3)).toBe("Testnet v3");
   expect(englishNetworkName("QRL 2.0 Mainnet")).toBe("QRL 2.0 Mainnet");
-  expect(transferMessage(`Resolving alice.qrl on ${V3}.`, i18n.getFixedT("en", ["transfer", "common", "settings"] as const))).toBe(
-    "Resolving alice.qrl on Testnet v3.",
-  );
+  expect(
+    transferMessage(
+      `Resolving alice.qrl on ${V3}.`,
+      i18n.getFixedT("en", ["transfer", "common", "settings"] as const),
+    ),
+  ).toBe("Resolving alice.qrl on Testnet v3.");
 });
 
 it("keeps names it does not know", () => {
   expect(englishNetworkName("chain 0x99")).toBe("chain 0x99");
-  expect(networkName("Example network", i18n.getFixedT("en", "common"))).toBe("Example network");
+  expect(networkName("Example network", i18n.getFixedT("en", "common"))).toBe(
+    "Example network",
+  );
   expect(
-    transferMessage("Resolving alice.qrl on Example network.", i18n.getFixedT("en", ["transfer", "common", "settings"] as const)),
+    transferMessage(
+      "Resolving alice.qrl on Example network.",
+      i18n.getFixedT("en", ["transfer", "common", "settings"] as const),
+    ),
   ).toBe("Resolving alice.qrl on Example network.");
 });
