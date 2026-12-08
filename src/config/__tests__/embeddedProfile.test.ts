@@ -65,9 +65,8 @@ describe("committed embedded profile", () => {
 
   it("is accepted by the real deployment parser as testnet v3", () => {
     // The committed values have to survive the same validation the running
-    // wallet applies: credential-free https URLs, a canonical chain id and a
-    // 64-byte genesis hash. Token creation and .qrl names stay off until their
-    // contracts exist on this network.
+    // wallet applies: credential-free https URLs, a canonical chain id, a
+    // 64-byte genesis hash and nonzero 64-byte contract addresses.
     const deployment = v3Deployment(EMBEDDED_PROFILE_ENV);
 
     expect(deployment.network.id).toBe(EMBEDDED_NETWORK_ID);
@@ -79,8 +78,12 @@ describe("committed embedded profile", () => {
     expect(deployment.serverUrl).toBe("https://qrlwallet.com/api");
     expect(deployment.network.explorer).toBe("https://shorscan.com");
     expect(deployment.network.genesisHash).toMatch(/^0x[0-9a-f]{128}$/);
-    expect(deployment.tokenFactory).toBe("");
-    expect(deployment.network.qrns.registry).toBe("");
+    expect(deployment.tokenFactory).toBe(
+      "Qcfc5f3242cE7d413F308D4181fd45D441d535298d78fd2d26833c2650408f636B46590dc10D23221480eFac958705Ba6C266eEB16B5aeafA64202715Adc84424",
+    );
+    expect(deployment.network.qrns.registry).toBe(
+      "Q71D5194EaaBF33e753b9F5ae7375C9c77F063Ed0CB2908De65D0ba00354da0bf40403Eb0247A536760625Ca6AB9bBB58B875A72c8DCdB67FEDA2266580D05405",
+    );
   });
 });
 

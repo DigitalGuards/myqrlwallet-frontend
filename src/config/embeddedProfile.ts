@@ -44,19 +44,23 @@ export const EMBEDDED_PROFILE_ENV: Readonly<Record<string, string>> = {
   // v3 profile selection. Without this the wallet runs the default v2 profile.
   VITE_WALLET_PROFILE: "v3-private",
 
-  // v3 deployment, the five keys `v3Deployment()` requires. The wallet API
-  // serves this network at /api/qrl-rpc/testnet512 while the previous test
-  // network is still served at /api/qrl-rpc/testnet.
+  // v3 deployment: the five keys `v3Deployment()` requires and the two
+  // contracts. The wallet API serves this network at /api/qrl-rpc/testnet512
+  // while the previous test network is still served at /api/qrl-rpc/testnet.
   //
-  // VITE_V3_FACTORY_ADDRESS and VITE_V3_QNS_REGISTRY are absent until the
-  // token factory and the name registry are deployed on this network: the
-  // addresses on the previous network hold nothing here, and an absent key
-  // keeps token creation and .qrl names switched off.
+  // The token factory and the name registry were deployed on this network on
+  // 8 Dec 2026 by the faucet account. The factory sits at the address the name
+  // registry had on the previous network (same deployer, same nonce): never
+  // pair an address from one network with the other.
   VITE_V3_CHAIN_ID: EMBEDDED_CHAIN_ID,
   VITE_V3_GENESIS_HASH: EMBEDDED_GENESIS_HASH,
   VITE_V3_RPC_URL: "https://qrlwallet.com/api/qrl-rpc/testnet512",
   VITE_V3_SERVER_URL: "https://qrlwallet.com/api",
   VITE_V3_EXPLORER_URL: "https://shorscan.com",
+  VITE_V3_FACTORY_ADDRESS:
+    "Qcfc5f3242cE7d413F308D4181fd45D441d535298d78fd2d26833c2650408f636B46590dc10D23221480eFac958705Ba6C266eEB16B5aeafA64202715Adc84424",
+  VITE_V3_QNS_REGISTRY:
+    "Q71D5194EaaBF33e753b9F5ae7375C9c77F063Ed0CB2908De65D0ba00354da0bf40403Eb0247A536760625Ca6AB9bBB58B875A72c8DCdB67FEDA2266580D05405",
 
   // Non-v3 production endpoints. The v3 profile overrides these at runtime, so
   // they are the fallbacks a profile misconfiguration would land on, and they
@@ -123,7 +127,9 @@ export function assertEmbeddedProfile(resolved: EmbeddedResolvedProfile): void {
     const expected = EMBEDDED_PROFILE_ENV[envKey];
     const actual = resolved[field];
     if (actual !== expected) {
-      problems.push(`${envKey} resolved to ${actual || "nothing"}, expected ${expected}`);
+      problems.push(
+        `${envKey} resolved to ${actual || "nothing"}, expected ${expected}`,
+      );
     }
   }
   if (problems.length > 0) {
