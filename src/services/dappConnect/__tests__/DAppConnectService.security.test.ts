@@ -2150,7 +2150,7 @@ describe("wallet-side direct relay RPC enforcement", () => {
 
   describe("session chain", () => {
     const MISMATCH =
-      "This dApp was connected on QRL Testnet v3 (Private), and the wallet is now on QRL 2.0 Mainnet. Switch the wallet back to QRL Testnet v3 (Private) or reconnect the dApp.";
+      "This dApp was connected on Testnet v3, and the wallet is now on QRL 2.0 Mainnet. Switch the wallet back to Testnet v3 or reconnect the dApp.";
 
     it.each([
       ["qrl_signMessage", [mockQrlAccount, "0x01"]],
