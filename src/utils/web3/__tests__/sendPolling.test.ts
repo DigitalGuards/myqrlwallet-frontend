@@ -3,7 +3,7 @@ import type { JsonRpcId } from "@theqrl/web3";
 import { SEND_TX_POLLING_CONFIG } from "../txPolling";
 
 /** What the node answers for qrl_sendTransaction, where it signs itself. */
-const NODE_SIGNED_HASH = `0x${"a".repeat(64)}`;
+const NODE_SIGNED_HASH = `0x${"a".repeat(128)}`;
 
 afterEach(() => {
   jest.clearAllTimers();
@@ -15,8 +15,8 @@ it.each([false, true])(
   async (signed) => {
     jest.useFakeTimers();
     // The reply echoes the request id, and a raw broadcast is answered with
-    // keccak256 of the bytes sent: @theqrl/web3 2.0.0 refuses a mismatched id
-    // and a hash that is not the one it computed locally.
+    // keccak512 of the bytes sent: @theqrl/web3 refuses a mismatched id (since
+    // 2.0.0) and a hash that is not the 64-byte one it computed locally (6.0.0).
     let broadcastHash = "";
     const request = jest.fn(
       ({ id, method, params }: { id?: JsonRpcId; method: string; params?: unknown }) => {
@@ -26,7 +26,7 @@ it.each([false, true])(
           result = broadcastHash;
         } else if (method === "qrl_sendRawTransaction") {
           const raw = Array.isArray(params) && typeof params[0] === "string" ? params[0] : "";
-          broadcastHash = utils.sha3Raw(raw);
+          broadcastHash = utils.keccak512(raw);
           result = broadcastHash;
         } else if (method === "qrl_getTransactionReceipt") {
           result = null;
@@ -73,7 +73,7 @@ it.each([false, true])(
     const onRejected = jest.fn((error: unknown) => error);
     const outcome = sending.then(() => "confirmed", onRejected);
     await jest.advanceTimersByTimeAsync(1);
-    expect(broadcastHash).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(broadcastHash).toMatch(/^0x[0-9a-f]{128}$/);
     expect(onHash).toHaveBeenCalledWith(broadcastHash);
     await jest.advanceTimersByTimeAsync(299998);
     expect(onReceipt).not.toHaveBeenCalled();

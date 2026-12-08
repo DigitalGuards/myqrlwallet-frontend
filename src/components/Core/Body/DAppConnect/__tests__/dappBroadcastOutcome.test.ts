@@ -17,7 +17,7 @@ import type { JsonRpcId } from "@theqrl/web3";
 import { isDefinitiveBroadcastRejection } from "../dappBroadcastOutcome";
 import { waitForDAppBroadcastSettlement } from "../dappBroadcastSettlement";
 
-const LOCAL_HASH = "0xdd5d4abee99b373e36a58f56fdb2715c5917e22a16355fb396fa2ee930bfa1b6";
+const LOCAL_HASH = `0x${"dd5d4abee99b373e".repeat(8)}`;
 // Real HTTP and the first signature share CPU with parallel Jest workers.
 const HTTP_BROADCAST_TIMEOUT = 30_000;
 
@@ -280,10 +280,12 @@ describe("the node answered and left the outcome open", () => {
   // also arrives as, when the check fails. Nothing in these replies says the
   // transaction was refused, and the node may hold it, so each must stay open.
   // Under 1.0.3 the first three resolved and the wallet polled the reply.
-  const OTHER_HASH = `0x${"ab".repeat(32)}`;
+  // Since 6.0.0 a transaction hash is the 64-byte keccak512 of the bytes sent.
+  const OTHER_HASH = `0x${"ab".repeat(64)}`;
 
   it.each([
-    ["a hash other than keccak256 of the bytes sent", rpcBody({ result: OTHER_HASH })],
+    ["a hash other than keccak512 of the bytes sent", rpcBody({ result: OTHER_HASH })],
+    ["a 32-byte hash", rpcBody({ result: `0x${"ab".repeat(32)}` })],
     ["a result that is not a hash", rpcBody({ result: "0x12" })],
     [
       "a result carrying another request's id",

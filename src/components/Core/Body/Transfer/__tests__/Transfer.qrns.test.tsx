@@ -301,9 +301,9 @@ describe("native Max fee composition", () => {
     const store = new QrlStore();
     const rpc = createQrlRpc();
     const getReceipt = jest.spyOn(rpc, "getTransactionReceipt").mockResolvedValue({
-      transactionHash: `0x${"a".repeat(64)}`,
+      transactionHash: `0x${"a".repeat(128)}`,
       status: 0n,
-      blockHash: `0x${"b".repeat(64)}`,
+      blockHash: `0x${"b".repeat(128)}`,
       blockNumber: 42n,
       gasUsed: 21000n,
       transactionIndex: 0n,
@@ -317,17 +317,17 @@ describe("native Max fee composition", () => {
       store.qrlConnection.blockchain = "TEST_NET";
       store.activeAccount.accountAddress = ACCOUNT;
       store.qrlInstance = rpc;
-      store.transactionStatus = { state: "pending", txHash: `0x${"a".repeat(64)}`, receipt: null, error: null };
+      store.transactionStatus = { state: "pending", txHash: `0x${"a".repeat(128)}`, receipt: null, error: null };
     });
     mockStore = { qrlStore: store, tokenStore: { visibleTokenList: [] } };
     try {
       const view = render(<Transfer />);
       await act(async () => {
-        await store.pollForReceipt(`0x${"a".repeat(64)}`);
+        await store.pollForReceipt(`0x${"a".repeat(128)}`);
         await jest.advanceTimersByTimeAsync(5000);
       });
       expect(getReceipt).toHaveBeenCalledTimes(1);
-      expect(getReceipt).toHaveBeenCalledWith(`0x${"a".repeat(64)}`);
+      expect(getReceipt).toHaveBeenCalledWith(`0x${"a".repeat(128)}`);
       expect(view.getByText("Transaction failed")).toBeTruthy();
       expect(view.getByText(/transfer was reverted/)).toBeTruthy();
     } finally {

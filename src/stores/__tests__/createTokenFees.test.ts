@@ -44,7 +44,7 @@ function mockAnswer(method: string, params: unknown): { result?: unknown; error?
       return {
         result: {
           number: "0x10",
-          hash: `0x${"1".repeat(64)}`,
+          hash: `0x${"1".repeat(128)}`,
           baseFeePerGas: `0x${BASE_FEE.toString(16)}`,
           gasLimit: "0x1c9c380",
           transactions: [],

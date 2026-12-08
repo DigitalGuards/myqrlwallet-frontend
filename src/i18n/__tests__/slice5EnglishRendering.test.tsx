@@ -730,7 +730,7 @@ it.each([
   "The signing seed does not match the active account",
   "Factory contract address not configured. Please set VITE_CUSTOMERC20FACTORY_ADDRESS.",
   `Factory contract not deployed at address: ${mockContract}`,
-  "TokenCreated event signature is not a 32-byte hash",
+  "TokenCreated event signature is not a 64-byte hash",
   "Transaction failed",
   "Token creation confirmation timed out.",
   "Token creation failed",

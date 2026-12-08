@@ -101,10 +101,10 @@ export async function helperRouteProbes(browser, origin) {
               result:
                 {
                   net_listening: true,
-                  net_version: "3151909",
-                  qrl_chainId: "0x301825",
+                  net_version: "3151910",
+                  qrl_chainId: "0x301826",
                   qrl_getBlockByNumber: {
-                    hash: "0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4",
+                    hash: "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10",
                     number: "0x0",
                   },
                   qrl_getBalance: "0xab54a98ceb1f0ad2",

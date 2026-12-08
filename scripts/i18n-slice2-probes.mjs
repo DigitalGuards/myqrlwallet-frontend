@@ -9,7 +9,7 @@ export async function slice2Screens({
   address,
 }) {
   const recipient = `Q${"2".repeat(128)}`;
-  const hash = `0x${"a".repeat(64)}`;
+  const hash = `0x${"a".repeat(128)}`;
   const go = async (path) => {
     await page.evaluate((path) => {
       for (const prefix of ["", "qrlwallet:v3:"])
@@ -100,7 +100,7 @@ export async function slice2Screens({
             state === "confirmed"
               ? {
                   transactionHash: hash,
-                  blockHash: `0x${"b".repeat(64)}`,
+                  blockHash: `0x${"b".repeat(128)}`,
                   blockNumber: 42n,
                   gasUsed: 21000n,
                   effectiveGasPrice: 100n,

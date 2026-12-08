@@ -8,7 +8,7 @@ import {
   verifyNetworkIdentity,
 } from "../deploymentProfile";
 
-const HASH = `0x${"ab".repeat(32)}`;
+const HASH = `0x${"ab".repeat(64)}`;
 const ENV = {
   VITE_V3_RPC_URL: "https://dev.example/api/qrl-rpc/testnet",
   VITE_V3_SERVER_URL: "https://dev.example/api",
@@ -98,6 +98,18 @@ describe.each(["VITE_V3_QNS_REGISTRY", "VITE_V3_FACTORY_ADDRESS"])(
   },
 );
 
+it.each([
+  `0x${"ab".repeat(32)}`,
+  `0x${"ab".repeat(63)}`,
+  `0x${"ab".repeat(65)}`,
+  "ab".repeat(64),
+  `0x${"ag".repeat(64)}`,
+])("refuses a genesis hash that is not 64 bytes: %s", (genesis) => {
+  expect(() => v3Deployment({ ...ENV, VITE_V3_GENESIS_HASH: genesis })).toThrow(
+    "VITE_V3_GENESIS_HASH must be a 64-byte hash",
+  );
+});
+
 it.each(Object.keys(ENV))("fails closed when %s is absent", (key) => {
   expect(() => v3Deployment({ ...ENV, [key]: "" })).toThrow();
 });
@@ -144,7 +156,9 @@ it("verifies chain and genesis through only the expected read methods", async ()
 
 it.each([
   { chain: "0x539", block: { number: "0x0", hash: HASH } },
-  { chain: "0x301825", block: { number: "0x0", hash: `0x${"cd".repeat(32)}` } },
+  { chain: "0x301825", block: { number: "0x0", hash: `0x${"cd".repeat(64)}` } },
+  // The previous test network's block 0 carries a 32-byte hash.
+  { chain: "0x301825", block: { number: "0x0", hash: HASH.slice(0, 66) } },
   { chain: "0x301825", block: { number: "0x1", hash: HASH } },
   { chain: "0x301825", block: null },
 ])(
@@ -179,7 +193,7 @@ it("bounds a stalled identity lookup without leaking its timer", async () => {
 });
 
 describe("dormant mainnet block", () => {
-  const MAINNET_HASH = `0x${"CD".repeat(32)}`;
+  const MAINNET_HASH = `0x${"CD".repeat(64)}`;
   const PINS = {
     VITE_MAINNET_CHAIN_ID: "1",
     VITE_MAINNET_GENESIS_HASH: MAINNET_HASH,
@@ -256,6 +270,7 @@ describe("dormant mainnet block", () => {
     [{ ...PINS, VITE_MAINNET_CHAIN_ID: "0" }, "VITE_MAINNET_CHAIN_ID"],
     [{ ...PINS, VITE_MAINNET_CHAIN_ID: " 1" }, "VITE_MAINNET_CHAIN_ID"],
     [{ ...PINS, VITE_MAINNET_GENESIS_HASH: "0x1234" }, "VITE_MAINNET_GENESIS_HASH"],
+    [{ ...PINS, VITE_MAINNET_GENESIS_HASH: `0x${"cd".repeat(32)}` }, "must be a 64-byte hash"],
     [{ ...PINS, VITE_MAINNET_RPC_URL: ENV.VITE_V3_RPC_URL }, "must differ from VITE_V3_RPC_URL"],
     [{ ...PINS, VITE_MAINNET_RPC_URL: "http://remote.example" }, "VITE_MAINNET_RPC_URL"],
     [{ ...PINS, VITE_MAINNET_EXPLORER_URL: "https://x.example/?k=v" }, "VITE_MAINNET_EXPLORER_URL"],

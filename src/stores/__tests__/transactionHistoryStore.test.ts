@@ -6,7 +6,7 @@ import { QRL_ADDRESS_PATTERN } from "@/utils/web3/address";
 
 const from = `Q${"a".repeat(128)}`;
 const to = `Q${"b".repeat(128)}`;
-const hash = `0x${"c".repeat(64)}`;
+const hash = `0x${"c".repeat(128)}`;
 const details = {
   blockchain: "TEST_NET_V3",
   from,
@@ -114,7 +114,7 @@ it("isolates identical hashes by account and network and accepts concurrent send
   const first = new TransactionHistoryStore();
   const second = new TransactionHistoryStore();
   first.record(details);
-  second.record({ ...details, hash: `0x${"d".repeat(64)}` });
+  second.record({ ...details, hash: `0x${"d".repeat(128)}` });
   first.record({ ...details, blockchain: "MAIN_NET" });
   first.record({ ...details, from: to });
   expect(new TransactionHistoryStore().getSnapshot().entries).toHaveLength(4);
@@ -225,7 +225,7 @@ it.each([
   null,
   {},
   { ...receipt, status: "unknown" },
-  { ...receipt, transactionHash: `0x${"d".repeat(64)}` },
+  { ...receipt, transactionHash: `0x${"d".repeat(128)}` },
   { ...receipt, blockNumber: null },
 ])("keeps malformed or absent receipts pending: %j", async (value) => {
   const store = new TransactionHistoryStore();
@@ -325,6 +325,84 @@ it("rechecks the receipt after nonce advancement before declaring a drop", async
   expect(store.getSnapshot().entries[0]?.state).toBe("confirmed");
 });
 
+/**
+ * An entry the previous test network left in storage: the same shape with a
+ * 32-byte hash, written under the key the store itself would use.
+ */
+function storePreviousNetworkEntry(oldHash: string) {
+  const store = new TransactionHistoryStore();
+  const recorded = store.record(details);
+  if (recorded === null) throw new Error("fixture: record failed");
+  localStorage.clear();
+  const old = { ...recorded, hash: oldHash };
+  localStorage.setItem(
+    `qrl:transaction-history:v1:${old.blockchain}:${old.from.toLowerCase()}:${old.hash}`,
+    JSON.stringify(old),
+  );
+  return old;
+}
+
+it("keeps a 32-byte entry from the previous test network readable", () => {
+  const old = storePreviousNetworkEntry(`0x${"e".repeat(64)}`);
+  expect(new TransactionHistoryStore().getSnapshot().entries).toEqual([old]);
+});
+
+it("refuses to record a new 32-byte hash", () => {
+  const store = new TransactionHistoryStore();
+  expect(store.record({ ...details, hash: `0x${"c".repeat(64)}` })).toBeNull();
+  expect(store.record({ ...details, hash: `0x${"c".repeat(130)}` })).toBeNull();
+  expect(store.getSnapshot().entries).toEqual([]);
+});
+
+it("never polls a 32-byte entry or marks it dropped, whatever the nonce says", async () => {
+  const old = storePreviousNetworkEntry(`0x${"e".repeat(64)}`);
+  const store = new TransactionHistoryStore();
+  store.record(details);
+  // Every answer would drop a pending entry whose nonce 7 is used up.
+  const rpc = request().mockImplementation(({ method }) =>
+    Promise.resolve(method === "qrl_getTransactionCount" ? "0x8" : null),
+  );
+  await store.reconcile(
+    details.blockchain,
+    from,
+    { request: rpc },
+    stillCurrent,
+  );
+  await store.reconcile(
+    details.blockchain,
+    from,
+    { request: rpc },
+    stillCurrent,
+  );
+  const polled = rpc.mock.calls.map(([call]) => call.params[0]);
+  expect(polled).not.toContain(old.hash);
+  expect(polled).toContain(hash);
+  const states = Object.fromEntries(
+    new TransactionHistoryStore()
+      .getSnapshot()
+      .entries.map((tx) => [tx.hash, tx.state]),
+  );
+  expect(states).toEqual({ [old.hash]: "pending", [hash]: "dropped" });
+  // A receipt for it cannot settle it either: no 32-byte hash is current.
+  expect(
+    store.settle(details.blockchain, from, old.hash, {
+      ...receipt,
+      transactionHash: old.hash,
+    }),
+  ).toBe(false);
+});
+
+it("shows no 32-byte entry from the previous test network in History", () => {
+  const old = storePreviousNetworkEntry(`0x${"e".repeat(64)}`);
+  const store = new TransactionHistoryStore();
+  store.record(details);
+  const entries = store.getSnapshot().entries;
+  expect(entries.map((tx) => tx.hash)).toEqual(
+    expect.arrayContaining([old.hash, hash]),
+  );
+  expect(mergeHistory([], entries).map((row) => row.TxHash)).toEqual([hash]);
+});
+
 it("discards a receipt after its polling scope is cancelled", async () => {
   const store = new TransactionHistoryStore();
   store.record(details);
@@ -366,7 +444,7 @@ it("retains both indexed directions of a self-send and deduplicates repeated IDs
         ID: "received",
         InOut: 1,
         To: from,
-        TxHash: `0x${"C".repeat(64)}`,
+        TxHash: `0x${"C".repeat(128)}`,
       },
       { ...row, ID: "internal", IsInternal: true },
     ],
@@ -403,7 +481,7 @@ it("clears every history key and its memory fallback while preserving unrelated 
     .mockImplementation(() => {
       throw new Error("quota");
     });
-  store.record({ ...details, hash: `0x${"d".repeat(64)}` });
+  store.record({ ...details, hash: `0x${"d".repeat(128)}` });
   persist.mockRestore();
   const listener = jest.fn();
   const unsubscribe = store.subscribe(listener);
@@ -457,7 +535,7 @@ it("discards a pre-wipe receipt even when the same hash is recorded again", asyn
 });
 
 const numberedHash = (index: number) =>
-  `0x${index.toString(16).padStart(64, "0")}`;
+  `0x${index.toString(16).padStart(128, "0")}`;
 
 it("caps persisted entries at the newest 100 per chain and account across writers", () => {
   const first = new TransactionHistoryStore();
@@ -588,7 +666,7 @@ it.each(["TOKEN", "Quanta"])(
             Amount: "0",
             Status: "0x0",
             To: from,
-            TxHash: `0x${"C".repeat(64)}`,
+            TxHash: `0x${"C".repeat(128)}`,
           },
         ],
       }),

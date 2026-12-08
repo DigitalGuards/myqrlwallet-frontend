@@ -4,6 +4,7 @@ import { maxUtf16Length } from "@/utils/zodLength";
 import { receiptExecutionStatus } from "@/utils/web3/txPolling";
 import { formatUnits } from "@/utils/web3/units";
 import { QRL_ADDRESS_PATTERN } from "@/utils/web3/address";
+import { normalizeChainHash } from "@/utils/web3/chainHash";
 
 const text = z.string().superRefine(maxUtf16Length(512));
 const decimal = z
@@ -17,6 +18,13 @@ const quantity = z
   .max(80)
   .regex(/^(?:0x[0-9a-f]+|\d+)$/i);
 
+/**
+ * Entries saved on the previous test network carry 32-byte hashes. They stay
+ * readable in History, and are never polled again: that network is gone.
+ * Everything new is a 64-byte hash, see {@link historyHash}.
+ */
+const STORED_HASH_PATTERN = /^0x(?:[0-9a-f]{64}|[0-9a-f]{128})$/i;
+
 export const localTransactionSchema = z
   .object({
     blockchain: z.enum(["TEST_NET", "TEST_NET_V3", "MAIN_NET", "MAIN_NET_V3"]),
@@ -24,7 +32,7 @@ export const localTransactionSchema = z
     to: z.union([address, z.literal("")]),
     hash: z
       .string()
-      .regex(/^0x[0-9a-f]{64}$/i)
+      .regex(STORED_HASH_PATTERN)
       .transform((hash) => hash.toLowerCase()),
     amount: decimal,
     asset: z.string().min(1).superRefine(maxUtf16Length(100)),
@@ -88,13 +96,9 @@ export function unsignedQuantity(value: unknown): bigint | null {
     : null;
 }
 
+/** A 64-byte block or transaction hash as lowercase hex, or null for anything else. */
 export function historyHash(value: unknown): string | null {
-  if (value instanceof Uint8Array && value.length === 32) {
-    return `0x${Array.from(value, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-  }
-  return typeof value === "string" && /^0x[0-9a-f]{64}$/i.test(value)
-    ? value.toLowerCase()
-    : null;
+  return normalizeChainHash(value);
 }
 
 export function receiptUpdate(
@@ -125,6 +129,10 @@ export function mergeHistory(
 ): HistoryRow[] {
   const rows = new Map(backend.map((row) => [`backend:${row.ID}`, row]));
   for (const tx of local) {
+    // A 32-byte hash was saved on the previous test network. It stays in
+    // storage but is not shown: that network is gone, so the entry can never
+    // settle and its explorer link leads nowhere.
+    if (historyHash(tx.hash) !== tx.hash) continue;
     const matches = [...rows].filter(
       ([, row]) =>
         row.IsInternal !== true && row.TxHash.toLowerCase() === tx.hash,

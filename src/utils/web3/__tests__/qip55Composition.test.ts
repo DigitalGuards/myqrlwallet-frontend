@@ -47,7 +47,7 @@ describe('published QIP-55 web3 composition', () => {
 
     expect(signed.rawTransaction).toMatch(/^0x[0-9a-f]+$/i);
     expect(signed.rawTransaction.length).toBeGreaterThan(2 + (4_627 + 2_592) * 2);
-    expect(signed.transactionHash).toMatch(/^0x[0-9a-f]{64}$/i);
+    expect(signed.transactionHash).toMatch(/^0x[0-9a-f]{128}$/i);
     expect(rpcMethods).toEqual(['qrl_chainId', 'net_version']);
   });
 

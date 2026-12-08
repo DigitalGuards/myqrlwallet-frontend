@@ -4,7 +4,6 @@ import {
   normalizeQrlAddress,
   normalizeQrlVm64Topic,
   qrlAddressFromIndexedTopic,
-  qrlVm64EventTopicFromHash,
   QRL_ADDRESS_LENGTH,
   QRL_ZERO_ADDRESS,
 } from '../address';
@@ -52,17 +51,14 @@ describe('QIP-55 address validation', () => {
     expect(qrlAddressFromIndexedTopic(topicBytes)).toBe(CHECKSUM_ADDRESS);
   });
 
-  it('left-aligns a 32-byte event hash in an exact VM64 topic', () => {
-    const hash = `0x${'ab'.repeat(32)}`;
-    const topic = `0x${'ab'.repeat(32)}${'00'.repeat(32)}`;
-    expect(qrlVm64EventTopicFromHash(hash)).toBe(topic);
+  it('accepts only an exact 64-byte topic, as a Keccak-512 event signature is', () => {
+    const topic = `0x${'ab'.repeat(64)}`;
     expect(normalizeQrlVm64Topic(topic.toUpperCase().replace('0X', '0x'))).toBe(topic);
-    expect(normalizeQrlVm64Topic(Uint8Array.from(new Array(64).fill(0xab)))).toBe(
-      `0x${'ab'.repeat(64)}`,
-    );
-    expect(qrlVm64EventTopicFromHash(topic)).toBeNull();
-    expect(qrlVm64EventTopicFromHash('0xzz')).toBeNull();
-    expect(normalizeQrlVm64Topic(hash)).toBeNull();
+    expect(normalizeQrlVm64Topic(Uint8Array.from(new Array(64).fill(0xab)))).toBe(topic);
+    expect(normalizeQrlVm64Topic(`0x${'ab'.repeat(32)}`)).toBeNull();
+    expect(normalizeQrlVm64Topic(Uint8Array.from(new Array(32).fill(0xab)))).toBeNull();
+    expect(normalizeQrlVm64Topic(`0x${'ab'.repeat(65)}`)).toBeNull();
+    expect(normalizeQrlVm64Topic('0xzz')).toBeNull();
   });
 
   it('defines the zero address at the QIP-55 width', () => {

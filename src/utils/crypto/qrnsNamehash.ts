@@ -1,4 +1,4 @@
-import { keccak_256 } from "@noble/hashes/sha3.js";
+import { keccak_256, keccak_512 } from "@noble/hashes/sha3.js";
 
 const EMPTY_NODE = new Uint8Array(32);
 const QNS_LABEL_PATTERN = /^[a-z0-9-]+$/;
@@ -98,7 +98,11 @@ export function qrnsNamehashHex(normalizedName: string): string {
   return `0x${bytesToHex(node)}`;
 }
 
-/** Return the first four Keccak-256 bytes of one ABI function signature. */
+/**
+ * Return the selector of one ABI function signature: its first four Keccak-512
+ * bytes, as Hyperion 0.4.0 and go-qrl compute it. The namehash above stays
+ * Keccak-256, as the registry contracts compute it.
+ */
 export function qrnsFunctionSelector(signature: string): string {
-  return `0x${bytesToHex(keccak_256(asciiBytes(signature)).slice(0, 4))}`;
+  return `0x${bytesToHex(keccak_512(asciiBytes(signature)).slice(0, 4))}`;
 }

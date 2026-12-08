@@ -12,13 +12,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 const PORT = 4173;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
-const GENESIS = '0xd15407991193e6c23b733dc6bf9c628deaff8f9b6e252aa0d60030952b3e3ea4';
+const GENESIS = '0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10';
 
 const rpcAnswer = (method) => {
   switch (method) {
     case 'net_listening': return true;
-    case 'net_version': return '3151909';
-    case 'qrl_chainId': return '0x301825';
+    case 'net_version': return '3151910';
+    case 'qrl_chainId': return '0x301826';
     case 'qrl_getBlockByNumber': return { hash: GENESIS, number: '0x0' };
     case 'qrl_blockNumber': return '0x1';
     case 'qrl_gasPrice': return '0x3b9aca00';

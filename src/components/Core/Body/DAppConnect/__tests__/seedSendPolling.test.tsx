@@ -182,7 +182,7 @@ it("keeps shared polling unchanged after a seed send and uses it for a later dAp
           return Promise.reject(new Error("Invalid broadcast request"));
         }
         broadcasts += 1;
-        const hash = utils.sha3Raw(params[0]);
+        const hash = utils.keccak512(params[0]);
         if (broadcasts === 1) seedHash = hash;
         else dappHash = hash;
         result = hash;
@@ -271,7 +271,7 @@ it("keeps shared polling unchanged after a seed send and uses it for a later dAp
     "approval",
     dappHash,
   );
-  expect(dappHash).toMatch(/^0x[0-9a-f]{64}$/);
+  expect(dappHash).toMatch(/^0x[0-9a-f]{128}$/);
   expect(dappHash).not.toBe(seedHash);
   expect(sign).toHaveBeenCalledTimes(2);
   expect(sharedSend).toHaveBeenCalledTimes(1);

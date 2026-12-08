@@ -90,7 +90,7 @@ const details = {
   blockchain: "TEST_NET_V3",
   from: `Q${"a".repeat(128)}`,
   to: `Q${"b".repeat(128)}`,
-  hash: `0x${"c".repeat(64)}`,
+  hash: `0x${"c".repeat(128)}`,
   amount: "1",
 };
 
