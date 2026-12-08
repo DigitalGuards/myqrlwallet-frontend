@@ -18,6 +18,7 @@ import { approvalRejection, readSendReceipt, revertedTransactionMessage, sendErr
 import type { SendDetails, SendReceipt } from "@/utils/sendStatus";
 import { receiptExecutionStatus, QRL_TX_POLLING_CONFIG, SEND_TX_POLLING_CONFIG } from "@/utils/web3/txPolling";
 import { normalizeQrlAddress } from "@/utils/web3/address";
+import { englishNetworkName } from "@/i18n/networkName";
 import { formatUnits, parseUnits } from "@/utils/web3/units";
 import {
   assertFeeQuoteWithinPolicy,
@@ -324,11 +325,12 @@ class QrlStore {
     if (!IS_V3_PROFILE || !active?.expectedChainId) return null;
     const chainId = sessionChainId ?? QRL_PROVIDER.TEST_NET_V3.expectedChainId;
     if (chainId === active.expectedChainId) return null;
-    const sessionNetwork =
+    const sessionNetwork = englishNetworkName(
       Object.values(QRL_PROVIDER).find(
         (network) => !!network.expectedChainId && network.expectedChainId === chainId,
-      )?.name ?? `chain ${chainId}`;
-    return `This dApp was connected on ${sessionNetwork}, and the wallet is now on ${active.name}. Switch the wallet back to ${sessionNetwork} or reconnect the dApp.`;
+      )?.name ?? `chain ${chainId}`,
+    );
+    return `This dApp was connected on ${sessionNetwork}, and the wallet is now on ${englishNetworkName(active.name)}. Switch the wallet back to ${sessionNetwork} or reconnect the dApp.`;
   }
 
   constructor() {

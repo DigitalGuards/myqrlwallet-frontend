@@ -315,7 +315,8 @@ describe("store on the pinned mainnet", () => {
 });
 
 describe("dApp sessions across a network switch", () => {
-  const TESTNET_NAME = "QRL Testnet v3 (Private)";
+  // English display name of the configured identity "QRL Testnet v3 (Private)".
+  const TESTNET_NAME = "Testnet v3";
   const MAINNET_NAME = "QRL 2.0 Mainnet";
 
   it("refuses a testnet session once the wallet is on the mainnet", async () => {
