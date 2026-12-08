@@ -42,6 +42,8 @@ const mockDefaultNetworks = [
     explorer: "https://explorer.example",
   },
 ];
+// The configured identity stays; people read the catalogue name.
+const V3_DISPLAY_NAME = "Testnet v3";
 const mockV3Network = {
   id: "TEST_NET_V3",
   name: "QRL Testnet v3 (Private)",
@@ -274,7 +276,7 @@ it("renders the v3 network name as plain text with no link, no menu", () => {
   selectV3Profile();
   render(<ConnectionBadge />);
   expect(screen.getByText("TESTNET")).toBeTruthy();
-  expect(screen.getByLabelText(`Network: ${mockV3Network.name}`)).toBeTruthy();
+  expect(screen.getByLabelText(`Network: ${V3_DISPLAY_NAME}`)).toBeTruthy();
   expect(screen.queryByRole("link")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
   expect(screen.queryByRole("menuitem")).toBeNull();
@@ -314,10 +316,10 @@ it("appends a plain CONNECTING suffix while loading", () => {
   expect(screen.getByText("TESTNET · CONNECTING")).toBeTruthy();
 });
 
-it("renders only the full private v3 label in network settings", () => {
+it("renders only the v3 display name in network settings", () => {
   selectV3Profile();
   render(<NetworkSettings />);
-  const option = screen.getByRole("button", { name: mockV3Network.name });
+  const option = screen.getByRole("button", { name: V3_DISPLAY_NAME });
   expect(screen.getAllByRole("button")).toHaveLength(1);
   fireEvent.click(option);
   expect(mockStore.qrlStore.selectBlockchain).toHaveBeenCalledWith(
@@ -342,7 +344,7 @@ it("keeps network settings disabled while the connection is loading", () => {
   selectV3Profile();
   mockStore.qrlStore.qrlConnection.isLoading = true;
   render(<NetworkSettings />);
-  const option = screen.getByRole("button", { name: mockV3Network.name });
+  const option = screen.getByRole("button", { name: V3_DISPLAY_NAME });
   expect(option).toHaveProperty("disabled", true);
   fireEvent.click(option);
   expect(mockStore.qrlStore.selectBlockchain).not.toHaveBeenCalled();

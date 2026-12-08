@@ -1,3 +1,4 @@
+import { networkName } from "./networkName";
 import { readTransferError } from "./transferError";
 import type { TFunction } from "i18next";
 
@@ -190,12 +191,14 @@ export function transferMessage(
     return t("transfer:nameReserved", { name: nameReserved[1] ?? "" });
   const nameNoConfig = /^QRNS is not configured for (.*)\.$/.exec(message);
   if (nameNoConfig)
-    return t("transfer:nameNoConfig", { network: nameNoConfig[1] ?? "" });
+    return t("transfer:nameNoConfig", {
+      network: displayNetwork(nameNoConfig[1], t),
+    });
   const nameInvalidConfig =
     /^QRNS configuration for (.*) is incomplete or invalid\.$/.exec(message);
   if (nameInvalidConfig)
     return t("transfer:nameInvalidConfig", {
-      network: nameInvalidConfig[1] ?? "",
+      network: displayNetwork(nameInvalidConfig[1], t),
     });
   const nameNoAddress = /^No native QRL address is set for (.*)\.$/.exec(
     message,
@@ -214,7 +217,7 @@ export function transferMessage(
     );
   if (nameChainMismatch)
     return t("transfer:nameChainMismatch", {
-      network: nameChainMismatch[1] ?? "",
+      network: displayNetwork(nameChainMismatch[1], t),
     });
   const nameGenesisMismatch =
     /^QRNS is unavailable because the RPC genesis does not match (.*)\.$/.exec(
@@ -222,7 +225,7 @@ export function transferMessage(
     );
   if (nameGenesisMismatch)
     return t("transfer:nameGenesisMismatch", {
-      network: nameGenesisMismatch[1] ?? "",
+      network: displayNetwork(nameGenesisMismatch[1], t),
     });
   const nameRegistryMissing =
     /^QRNS is unavailable because its registry is not deployed on (.*)\.$/.exec(
@@ -230,7 +233,7 @@ export function transferMessage(
     );
   if (nameRegistryMissing)
     return t("transfer:nameRegistryMissing", {
-      network: nameRegistryMissing[1] ?? "",
+      network: displayNetwork(nameRegistryMissing[1], t),
     });
   const nameRpcHttp = /^QRNS RPC returned HTTP (\d+)$/.exec(message);
   if (nameRpcHttp)
@@ -239,9 +242,17 @@ export function transferMessage(
   if (resolving)
     return t("transfer:nameResolving", {
       name: resolving[1],
-      network: resolving[2],
+      network: displayNetwork(resolving[2], t),
     });
   return message;
+}
+
+/** Service messages carry the configured network identity; show its display name. */
+function displayNetwork(
+  name: string | undefined,
+  t: TransferTranslator,
+): string {
+  return networkName(name ?? "", (key) => t(key));
 }
 
 function nestedReason(reason: string, t: TransferTranslator): string {
