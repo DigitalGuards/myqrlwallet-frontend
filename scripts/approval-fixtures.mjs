@@ -24,7 +24,7 @@ export function fixture(method, maximal = false) {
     to: `Q${"b".repeat(128)}`,
     value: "0x1",
     ...(maximal
-      ? { data: `0x${"ab".repeat(4096)}`, gas: "0x5208", chainId: "0x301825" }
+      ? { data: `0x${"ab".repeat(4096)}`, gas: "0x5208", chainId: "0x301826" }
       : {}),
   };
   const payload = {
@@ -39,7 +39,7 @@ export function fixture(method, maximal = false) {
       ],
     },
     primaryType: "Review",
-    domain: { name: "Example", chainId: maximal ? "1" : "3151909" },
+    domain: { name: "Example", chainId: maximal ? "1" : "3151910" },
     message: {
       text: maximal ? "x".repeat(16384) : "Hello",
       ...(maximal
@@ -56,7 +56,7 @@ export function fixture(method, maximal = false) {
         : method === "wallet_addQrlChain"
           ? [
               {
-                chainId: "0x301825",
+                chainId: "0x301826",
                 chainName: maximal ? "Network ".repeat(18) : "QRL",
                 rpcUrls: [
                   maximal
@@ -69,7 +69,7 @@ export function fixture(method, maximal = false) {
             ]
           : method === "wallet_switchQrlChain"
             ? [{
-                chainId: maximal ? `0x${"fF".repeat(32)}` : "0x00301825",
+                chainId: maximal ? `0x${"fF".repeat(32)}` : "0x00301826",
                 ...(maximal ? ignoredNetworkFields : {}),
               }]
             : [];
@@ -81,7 +81,7 @@ export function fixture(method, maximal = false) {
       url: maximal
         ? `https://dapp.example/${"a".repeat(2027)}`
         : "https://dapp.example",
-      chainId: "0x301825",
+      chainId: "0x301826",
     },
   };
 }
@@ -107,12 +107,12 @@ export function rpcAnswer(method) {
     case "net_listening":
       return true;
     case "net_version":
-      return "3151909";
+      return "3151910";
     case "qrl_chainId":
-      return "0x301825";
+      return "0x301826";
     case "qrl_getBlockByNumber":
       return {
-        hash: `0x${"a".repeat(64)}`,
+        hash: `0x${"a".repeat(128)}`,
         number: "0x1",
         baseFeePerGas: "0x3b9aca00",
       };

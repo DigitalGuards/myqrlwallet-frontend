@@ -21,7 +21,8 @@
  *
  * The classification is by error class, and for `InvalidResponseError` by who
  * raised it. Measured against @theqrl/web3 2.0.0 through a real HttpProvider
- * and a local server:
+ * and a local server, and unchanged in 6.0.0 (where a transaction hash is the
+ * 64-byte keccak512 of the raw bytes):
  *
  *   node JSON-RPC error on HTTP 200     InvalidResponseError    definitive
  *   revert at broadcast                 ContractExecutionError  definitive
@@ -30,7 +31,7 @@
  *   connection refused or reset         InvalidConnectionError  unknown
  *   client timeout waiting for headers  ConnectionTimeoutError  unknown
  *   client timeout on the whole request RequestTimeoutError     unknown
- *   a hash other than keccak256(raw)    InvalidResponseError *  unknown
+ *   a hash other than keccak512(raw)    InvalidResponseError *  unknown
  *   a result that is not a hash         InvalidResponseError *  unknown
  *   a reply carrying another id         InvalidResponseError *  unknown
  *
@@ -68,8 +69,9 @@ const CLIENT_REPLY_CHECK_PREFIX = "Invalid JSON-RPC response";
  * True when this `InvalidResponseError` carries the node's own refusal.
  *
  * Since 2.0.0 the client also raises `InvalidResponseError` for replies it
- * will not trust: a broadcast answered with a hash other than keccak256 of the
- * bytes sent, a result that is no hash at all, or a reply whose id belongs to
+ * will not trust: a broadcast answered with a hash other than keccak512 of the
+ * bytes sent (6.0.0; keccak256 before), a result that is no 64-byte hash at
+ * all, or a reply whose id belongs to
  * another request. In each of those the node, or something in front of it,
  * did answer, and nothing in the answer says the transaction was refused, so
  * the outcome is open. The client marks them in two ways, and either one is

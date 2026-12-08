@@ -8,7 +8,6 @@ export const QRL_ADDRESS_LENGTH = QRL_ADDRESS_HEX_LENGTH + 1;
 export const QRL_ADDRESS_PATTERN = /^Q[0-9a-fA-F]{128}$/;
 export const QRL_ZERO_ADDRESS = `Q${'0'.repeat(QRL_ADDRESS_HEX_LENGTH)}`;
 const VM64_TOPIC_HEX_LENGTH = 128;
-const EVENT_SIGNATURE_HEX_LENGTH = 64;
 
 function exactHexBody(value: unknown, expectedLength: number): string | null {
   if (value instanceof Uint8Array) {
@@ -51,15 +50,6 @@ export const normalizeQrlAddress = (address: unknown): string | null => {
 export const normalizeQrlVm64Topic = (topic: unknown): string | null => {
   const body = exactHexBody(topic, VM64_TOPIC_HEX_LENGTH);
   return body ? `0x${body}` : null;
-};
-
-/**
- * Place a 32-byte event-signature hash into a QRVM 64-byte topic. Hyperion and
- * go-qrl use the hash in the high half followed by 32 zero bytes.
- */
-export const qrlVm64EventTopicFromHash = (hash: unknown): string | null => {
-  const body = exactHexBody(hash, EVENT_SIGNATURE_HEX_LENGTH);
-  return body ? `0x${body}${'0'.repeat(EVENT_SIGNATURE_HEX_LENGTH)}` : null;
 };
 
 /** Decode one indexed ABI address topic without truncating the 64-byte value. */

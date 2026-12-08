@@ -5,7 +5,7 @@ import { waitForDAppBroadcastSettlement } from "@/components/Core/Body/DAppConne
 
 const from = `Q${"a".repeat(128)}`;
 const to = `Q${"b".repeat(128)}`;
-const hash = `0x${"c".repeat(64)}`;
+const hash = `0x${"c".repeat(128)}`;
 const details = {
   blockchain: "TEST_NET",
   from,
@@ -61,7 +61,7 @@ it("retains a pending broadcast on observation error and rejects mismatched rece
   events.emit("transactionHash", hash);
   events.emit("error", new Error("offline"));
   events.emit("receipt", {
-    transactionHash: `0x${"d".repeat(64)}`,
+    transactionHash: `0x${"d".repeat(128)}`,
     status: 1n,
     blockNumber: 5n,
   });

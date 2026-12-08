@@ -10,7 +10,7 @@ import type { NFTInterface, TokenInterface } from "@/constants";
 
 const from = `Q${"a".repeat(128)}`;
 const to = `Q${"b".repeat(128)}`;
-const hash = `0x${"c".repeat(64)}`;
+const hash = `0x${"c".repeat(128)}`;
 const contract = `Q${"d".repeat(128)}`;
 const mockParseUnits = parseUnits;
 let mockDesktop = false;

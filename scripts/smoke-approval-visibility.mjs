@@ -263,7 +263,7 @@ try {
         await page.evaluate(({ address, message }) => {
           const { dappConnectStore: store, qrlStore } = window.__APP_STORE__;
           qrlStore.activeAccount.accountAddress = address;
-          const dappInfo = { name: "Probe dApp", url: "https://dapp.example", chainId: "0x301825" };
+          const dappInfo = { name: "Probe dApp", url: "https://dapp.example", chainId: "0x301826" };
           const first = { id: 1, sessionId: "queue-probe", method: "qrl_requestAccounts", params: [], dappInfo, timestamp: Date.now() };
           const second = { id: 2, sessionId: "queue-probe", method: "qrl_signMessage", params: [address, message], dappInfo: { ...dappInfo }, timestamp: Date.now() };
           store.pendingRequests = [first, second];

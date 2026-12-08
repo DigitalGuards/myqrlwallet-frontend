@@ -17,7 +17,7 @@ jest.mock("@/config", () => ({
       name: "QRL Testnet v3 (Private)",
       url: "https://v3.invalid",
       expectedChainId: "0x301825",
-      genesisHash: `0x${"ab".repeat(32)}`,
+      genesisHash: `0x${"ab".repeat(64)}`,
     },
   },
   EXPLORER_BASE: "https://explorer.invalid",
@@ -71,7 +71,7 @@ import { walletMutations } from "@/utils/nativeWalletMutation";
 import { FEE_NOT_SHOWN } from "@/utils/web3/feePolicy";
 
 const ACCOUNT = `Q${"1".repeat(128)}`;
-const HASH = `0x${"ab".repeat(32)}`;
+const HASH = `0x${"ab".repeat(64)}`;
 let fetchAccounts: jest.SpiedFunction<QrlStore["fetchAccounts"]>;
 
 function rpcFixture() {
@@ -517,7 +517,7 @@ it("accepts a paired phone that proves the v3 network through the pairing", asyn
 });
 
 it.each([
-  ["another genesis", pairedPhone(`0x${"cd".repeat(32)}`).provider],
+  ["another genesis", pairedPhone(`0x${"cd".repeat(64)}`).provider],
   ["another chain", pairedPhone(HASH, "0x539").provider],
 ])("refuses a paired phone on %s", async (_name, phone) => {
   const { store } = storeFixture();
@@ -617,7 +617,7 @@ it("reuses a recent mobile qualification and keeps it through a timeout", async 
             ? "0x301825"
             : {
                 number: "0x0",
-                hash: mode === "ok" ? HASH : `0x${"cd".repeat(32)}`,
+                hash: mode === "ok" ? HASH : `0x${"cd".repeat(64)}`,
               };
         return Promise.resolve(answer);
       },

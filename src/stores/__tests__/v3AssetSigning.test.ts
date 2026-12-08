@@ -25,10 +25,15 @@ const mockSendEvent = {
 };
 const mockContractGas = jest.fn(() => Promise.resolve(50001n));
 const mockUtils = {
-  keccak256: () => `0x${'a'.repeat(64)}`,
   bytesToHex: (value: string) => value,
 };
+// The Keccak-512 TokenCreated topic fills all 64 bytes of topic 0.
+const MOCK_TOKEN_CREATED_TOPIC = `0x${'a'.repeat(128)}`;
 const mockRpc = {
+  abi: {
+    encodeEventSignature: (signature: string) =>
+      signature === 'TokenCreated(address,address)' ? MOCK_TOKEN_CREATED_TOPIC : '0x',
+  },
   accounts: { seedToAccount: jest.fn(() => ({ address: ACCOUNT })) },
   wallet: { add: jest.fn() },
   getGasPrice: jest.fn((): Promise<unknown> => Promise.resolve(1n)),
@@ -310,11 +315,14 @@ it("records the creation hash for the status screen and ignores a superseded att
   const secondHash = mockHandlers.get('transactionHash');
   const failed = mockHandlers.get('error');
   if (!isCallable(secondHash) || !isCallable(failed)) throw new Error('Creation handlers missing');
-  firstHash(`0x${'e'.repeat(64)}`);
+  firstHash(`0x${'e'.repeat(128)}`);
   expect(tokens.creatingToken.txHash).toBeUndefined();
   secondHash('../address/not-a-hash');
   expect(tokens.creatingToken.txHash).toBeUndefined();
-  const hash = `0x${'d'.repeat(64)}`;
+  // A 32-byte hash is no transaction hash on this network.
+  secondHash(`0x${'d'.repeat(64)}`);
+  expect(tokens.creatingToken.txHash).toBeUndefined();
+  const hash = `0x${'d'.repeat(128)}`;
   secondHash(hash);
   expect(tokens.creatingToken).toMatchObject({ name: 'Second', creating: true, txHash: hash });
   expect(tokens.creatingToken.txUrl).toBe(`https://explorer.example/tx/${hash}`);
@@ -339,7 +347,7 @@ it('finishes a creation receipt while its persistence promise remains pending', 
   if (!isCallable(receipt)) throw new Error('Receipt handler missing');
   await receipt({
     logs: [{ address: `Q${'4'.repeat(128)}`, topics: [
-      `0x${'a'.repeat(64)}${'0'.repeat(64)}`, `0x${'3'.repeat(128)}`,
+      MOCK_TOKEN_CREATED_TOPIC, `0x${'3'.repeat(128)}`,
     ] }],
     transactionHash: '0xtransaction', blockHash: '0xblock',
     blockNumber: '0x2a', gasUsed: 50001n, effectiveGasPrice: '0x65',
