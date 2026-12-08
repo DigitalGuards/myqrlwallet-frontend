@@ -362,8 +362,18 @@ it("never polls a 32-byte entry or marks it dropped, whatever the nonce says", a
   const rpc = request().mockImplementation(({ method }) =>
     Promise.resolve(method === "qrl_getTransactionCount" ? "0x8" : null),
   );
-  await store.reconcile(details.blockchain, from, { request: rpc }, stillCurrent);
-  await store.reconcile(details.blockchain, from, { request: rpc }, stillCurrent);
+  await store.reconcile(
+    details.blockchain,
+    from,
+    { request: rpc },
+    stillCurrent,
+  );
+  await store.reconcile(
+    details.blockchain,
+    from,
+    { request: rpc },
+    stillCurrent,
+  );
   const polled = rpc.mock.calls.map(([call]) => call.params[0]);
   expect(polled).not.toContain(old.hash);
   expect(polled).toContain(hash);

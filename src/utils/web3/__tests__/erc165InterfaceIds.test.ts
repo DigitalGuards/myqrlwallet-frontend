@@ -16,7 +16,12 @@ const web3 = new Web3({
 const selector = (signature: string): number =>
   Number.parseInt(web3.qrl.abi.encodeFunctionSignature(signature).slice(2), 16);
 const interfaceId = (signatures: readonly string[]): string =>
-  `0x${(signatures.reduce((id, signature) => (id ^ selector(signature)) >>> 0, 0) >>> 0)
+  `0x${(
+    signatures.reduce(
+      (id, signature) => (id ^ selector(signature)) >>> 0,
+      0,
+    ) >>> 0
+  )
     .toString(16)
     .padStart(8, "0")}`;
 
@@ -48,14 +53,19 @@ const INTERFACES = {
     "safeBatchTransferFrom(address,address,uint256[],uint256[],bytes)",
   ],
   ERC1155_METADATA_URI: ["uri(uint256)"],
-} as const satisfies Record<keyof typeof ERC165_INTERFACE_IDS, readonly string[]>;
+} as const satisfies Record<
+  keyof typeof ERC165_INTERFACE_IDS,
+  readonly string[]
+>;
 
 describe("ERC-165 interface ids on QRL 2.0", () => {
   it("uses Keccak-512 selectors, as Hyperion 0.4.0 does", () => {
-    expect(web3.qrl.abi.encodeFunctionSignature("supportsInterface(bytes4)")).toBe(
+    expect(
+      web3.qrl.abi.encodeFunctionSignature("supportsInterface(bytes4)"),
+    ).toBe("0x423fc3bb");
+    expect(web3.qrl.abi.encodeFunctionSignature(erc165ABI[0])).toBe(
       "0x423fc3bb",
     );
-    expect(web3.qrl.abi.encodeFunctionSignature(erc165ABI[0])).toBe("0x423fc3bb");
   });
 
   it.each(Object.entries(INTERFACES))(
