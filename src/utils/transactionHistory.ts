@@ -129,6 +129,10 @@ export function mergeHistory(
 ): HistoryRow[] {
   const rows = new Map(backend.map((row) => [`backend:${row.ID}`, row]));
   for (const tx of local) {
+    // A 32-byte hash was saved on the previous test network. It stays in
+    // storage but is not shown: that network is gone, so the entry can never
+    // settle and its explorer link leads nowhere.
+    if (historyHash(tx.hash) !== tx.hash) continue;
     const matches = [...rows].filter(
       ([, row]) =>
         row.IsInternal !== true && row.TxHash.toLowerCase() === tx.hash,

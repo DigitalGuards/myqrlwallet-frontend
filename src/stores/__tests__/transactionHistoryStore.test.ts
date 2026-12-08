@@ -392,6 +392,17 @@ it("never polls a 32-byte entry or marks it dropped, whatever the nonce says", a
   ).toBe(false);
 });
 
+it("shows no 32-byte entry from the previous test network in History", () => {
+  const old = storePreviousNetworkEntry(`0x${"e".repeat(64)}`);
+  const store = new TransactionHistoryStore();
+  store.record(details);
+  const entries = store.getSnapshot().entries;
+  expect(entries.map((tx) => tx.hash)).toEqual(
+    expect.arrayContaining([old.hash, hash]),
+  );
+  expect(mergeHistory([], entries).map((row) => row.TxHash)).toEqual([hash]);
+});
+
 it("discards a receipt after its polling scope is cancelled", async () => {
   const store = new TransactionHistoryStore();
   store.record(details);
