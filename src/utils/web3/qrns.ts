@@ -8,6 +8,8 @@ import { normalizeQrlAddress, QRL_ZERO_ADDRESS } from "@/utils/web3/address";
 
 const ABI_WORD_HEX_LENGTH = 128;
 const ADDRESS_HEX_LENGTH = 128;
+/** The network's 64-byte block 0 hash, lowercase as the network config holds it. */
+const GENESIS_HASH_PATTERN = /^0x[0-9a-f]{128}$/;
 const RPC_TIMEOUT_MS = 8_000;
 const RESOLVER_SELECTOR = qrnsFunctionSelector("resolver(bytes32)");
 const NATIVE_ADDRESS_SELECTOR = qrnsFunctionSelector("addr(bytes32)");
@@ -113,7 +115,7 @@ export function parseQrnsNetworkConfig(
     !hasCanonicalChainId ||
     !hasCanonicalRegistry ||
     (record.genesisHash !== undefined &&
-      !/^0x[0-9a-f]{64}$/.test(record.genesisHash))
+      !GENESIS_HASH_PATTERN.test(record.genesisHash))
   ) {
     return {
       available: false,

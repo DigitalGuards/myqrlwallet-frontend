@@ -60,7 +60,7 @@
   "signingMismatch": "La semilla de firma no corresponde a la cuenta activa",
   "factoryMissing": "La dirección del contrato de fábrica no está configurada. Configura VITE_CUSTOMERC20FACTORY_ADDRESS.",
   "factoryNotDeployed": "El contrato de fábrica no está desplegado en la dirección: {{address}}",
-  "eventInvalid": "La firma del evento TokenCreated no es un hash de 32 bytes",
+  "eventInvalid": "La firma del evento TokenCreated no es un hash de 64 bytes",
   "transactionFailed": "Transacción fallida",
   "confirmationTimeout": "Se agotó el tiempo de confirmación de la creación del token.",
   "serviceFailed": "Error al crear el token",

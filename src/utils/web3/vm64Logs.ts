@@ -3,6 +3,7 @@ import {
   normalizeQrlAddress,
   normalizeQrlVm64Topic,
 } from './address';
+import { CHAIN_HASH_PATTERN } from './chainHash';
 import { isArray, isObject, isRecord } from '@/utils/guards';
 
 interface RpcRequestManager {
@@ -41,8 +42,8 @@ export async function requestQrlVm64Logs(
 ): Promise<unknown[]> {
   const requestManager = getRequestManager(web3);
   if (!requestManager) throw new Error('Web3 request manager does not support send()');
-  if (!/^0x[0-9a-fA-F]{64}$/.test(filter.blockHash)) {
-    throw new Error('VM64 log filter requires a 32-byte block hash');
+  if (!CHAIN_HASH_PATTERN.test(filter.blockHash)) {
+    throw new Error('VM64 log filter requires a 64-byte block hash');
   }
   const address = normalizeQrlAddress(filter.address);
   if (!address) throw new Error('VM64 log filter requires a QIP-55 address');

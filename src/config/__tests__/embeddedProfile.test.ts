@@ -60,25 +60,30 @@ describe("committed embedded profile", () => {
 
   it("agrees with itself on the chain id", () => {
     expect(BigInt(EMBEDDED_CHAIN_ID)).toBe(BigInt(EMBEDDED_CHAIN_ID_DECIMAL));
-    expect(EMBEDDED_CHAIN_ID_DECIMAL).toBe(3151909);
+    expect(EMBEDDED_CHAIN_ID_DECIMAL).toBe(3151910);
   });
 
   it("is accepted by the real deployment parser as testnet v3", () => {
     // The committed values have to survive the same validation the running
     // wallet applies: credential-free https URLs, a canonical chain id, a
-    // 32-byte genesis hash and nonzero 64-byte contract addresses.
+    // 64-byte genesis hash and nonzero 64-byte contract addresses.
     const deployment = v3Deployment(EMBEDDED_PROFILE_ENV);
 
     expect(deployment.network.id).toBe(EMBEDDED_NETWORK_ID);
     expect(deployment.network.expectedChainId).toBe(EMBEDDED_CHAIN_ID);
     expect(deployment.network.genesisHash).toBe(EMBEDDED_GENESIS_HASH);
     expect(deployment.network.url).toBe(
-      "https://qrlwallet.com/api/qrl-rpc/testnet",
+      "https://qrlwallet.com/api/qrl-rpc/testnet512",
     );
     expect(deployment.serverUrl).toBe("https://qrlwallet.com/api");
     expect(deployment.network.explorer).toBe("https://shorscan.com");
-    expect(deployment.tokenFactory).toMatch(/^Q[0-9a-fA-F]{128}$/);
-    expect(deployment.network.qrns.registry).toMatch(/^Q[0-9a-fA-F]{128}$/);
+    expect(deployment.network.genesisHash).toMatch(/^0x[0-9a-f]{128}$/);
+    expect(deployment.tokenFactory).toBe(
+      "Qcfc5f3242cE7d413F308D4181fd45D441d535298d78fd2d26833c2650408f636B46590dc10D23221480eFac958705Ba6C266eEB16B5aeafA64202715Adc84424",
+    );
+    expect(deployment.network.qrns.registry).toBe(
+      "Q71D5194EaaBF33e753b9F5ae7375C9c77F063Ed0CB2908De65D0ba00354da0bf40403Eb0247A536760625Ca6AB9bBB58B875A72c8DCdB67FEDA2266580D05405",
+    );
   });
 });
 
@@ -101,11 +106,11 @@ describe("embedded profile assertion", () => {
     }).toThrow(/expected TEST_NET_V3/);
     expect(() => {
       assertEmbeddedProfile({ ...shippable, chainId: "0x539" });
-    }).toThrow(/expected 0x301825 \(3151909\)/);
+    }).toThrow(/expected 0x301826 \(3151910\)/);
     expect(() => {
       assertEmbeddedProfile({
         ...shippable,
-        genesisHash: `0x${"0".repeat(64)}`,
+        genesisHash: `0x${"0".repeat(128)}`,
       });
     }).toThrow(/genesis hash/);
   });

@@ -46,8 +46,8 @@ import { captureSigningContext } from "@/utils/signing/signingContext";
 import {
   normalizeQrlVm64Topic,
   qrlAddressFromIndexedTopic,
-  qrlVm64EventTopicFromHash,
 } from "@/utils/web3/address";
+import { normalizeChainHash } from "@/utils/web3/chainHash";
 import {
   findQrlVm64Log,
   requestQrlVm64Logs,
@@ -324,7 +324,7 @@ class TokenStore {
   /** Records the broadcast hash so the status screen can link to the explorer. */
   setCreatingTokenHash(request: number, txHash: string, explorer: string): void {
     if (request !== this._creationRequestId || !this.creatingToken.creating) return;
-    if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) return;
+    if (normalizeChainHash(txHash) === null) return;
     this.creatingToken = explorer
       ? { ...this.creatingToken, txHash, txUrl: `${explorer}/tx/${txHash}` }
       : { ...this.creatingToken, txHash };
@@ -596,11 +596,12 @@ class TokenStore {
       };
 
       const receiptHandler = async (data: TransactionReceipt) => {
-        const tokenCreatedEventSignature = qrlVm64EventTopicFromHash(
-          web3.utils.keccak256("TokenCreated(address,address)"),
+        // Topic 0 is the whole 64-byte Keccak-512 hash of the event signature.
+        const tokenCreatedEventSignature = normalizeQrlVm64Topic(
+          web3.qrl.abi.encodeEventSignature("TokenCreated(address,address)"),
         );
         if (!tokenCreatedEventSignature) {
-          throw new Error("TokenCreated event signature is not a 32-byte hash");
+          throw new Error("TokenCreated event signature is not a 64-byte hash");
         }
 
         const tokenCreatedLog = data.logs.find(

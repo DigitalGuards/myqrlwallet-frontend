@@ -307,6 +307,10 @@ export class TransactionHistoryStore {
         tx.blockchain === blockchain &&
         tx.from.toLowerCase() === from.toLowerCase() &&
         tx.state === "pending" &&
+        // A stored 32-byte hash belongs to the previous test network. This
+        // network cannot answer for it, and its nonce count says nothing
+        // about it, so it is neither polled nor marked dropped.
+        historyHash(tx.hash) === tx.hash &&
         Date.now() - tx.submittedAt < MAX_POLL_AGE_MS,
     );
     const scope = scopeKey(blockchain, from);

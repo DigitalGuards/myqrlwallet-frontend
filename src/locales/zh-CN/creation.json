@@ -60,7 +60,7 @@
   "signingMismatch": "签名种子与当前账户不匹配",
   "factoryMissing": "未配置工厂合约地址。请设置 VITE_CUSTOMERC20FACTORY_ADDRESS。",
   "factoryNotDeployed": "此地址未部署工厂合约：{{address}}",
-  "eventInvalid": "TokenCreated 事件签名不是 32 字节哈希",
+  "eventInvalid": "TokenCreated 事件签名不是 64 字节哈希",
   "transactionFailed": "交易失败",
   "confirmationTimeout": "等待代币创建确认超时。",
   "serviceFailed": "代币创建失败",

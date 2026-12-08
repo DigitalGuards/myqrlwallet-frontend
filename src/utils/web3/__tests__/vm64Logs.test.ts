@@ -2,15 +2,13 @@ import {
   findQrlVm64Log,
   requestQrlVm64Logs,
 } from '../vm64Logs';
-import { qrlVm64EventTopicFromHash } from '../address';
 
 const ADDRESS = `Q${'1'.repeat(128)}`;
 const LEGACY_Q40 = `Q${'1'.repeat(40)}`;
-const BLOCK_HASH = `0x${'22'.repeat(32)}`;
-const TRANSACTION_HASH = `0x${'33'.repeat(32)}`;
-const EVENT_TOPIC = qrlVm64EventTopicFromHash(`0x${'44'.repeat(32)}`);
-
-if (!EVENT_TOPIC) throw new Error('test event topic must be valid');
+const BLOCK_HASH = `0x${'22'.repeat(64)}`;
+const TRANSACTION_HASH = `0x${'33'.repeat(64)}`;
+// A Keccak-512 event signature fills the whole 64-byte topic.
+const EVENT_TOPIC = `0x${'44'.repeat(64)}`;
 
 describe('VM64 log RPC boundary', () => {
   it('preserves the send receiver and every returned log without copying', async () => {
@@ -69,7 +67,7 @@ describe('VM64 log RPC boundary', () => {
     });
   });
 
-  it('fails closed before RPC on 32-byte topics, Q+40, and malformed block hashes', async () => {
+  it('fails closed before RPC on 32-byte topics, Q+40, and block hashes that are not 64 bytes', async () => {
     const send = jest.fn(() => Promise.resolve([]));
     const web3 = { requestManager: { send } };
 
@@ -87,17 +85,19 @@ describe('VM64 log RPC boundary', () => {
         topic: EVENT_TOPIC,
       }),
     ).rejects.toThrow('QIP-55');
-    await expect(
-      requestQrlVm64Logs(web3, {
-        blockHash: '0x22',
-        address: ADDRESS,
-        topic: EVENT_TOPIC,
-      }),
-    ).rejects.toThrow('32-byte block hash');
+    for (const blockHash of ['0x22', `0x${'22'.repeat(32)}`, `0x${'22'.repeat(65)}`]) {
+      await expect(
+        requestQrlVm64Logs(web3, {
+          blockHash,
+          address: ADDRESS,
+          topic: EVENT_TOPIC,
+        }),
+      ).rejects.toThrow('64-byte block hash');
+    }
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('selects only the exact transaction, contract, and padded signature', () => {
+  it('selects only the exact transaction, contract, and 64-byte signature', () => {
     const addressTopic = `0x${'55'.repeat(64)}`;
     const exact = {
       transactionHash: TRANSACTION_HASH,
@@ -105,9 +105,12 @@ describe('VM64 log RPC boundary', () => {
       topics: [EVENT_TOPIC, addressTopic],
     };
     const logs = [
-      { ...exact, transactionHash: `0x${'66'.repeat(32)}` },
+      { ...exact, transactionHash: `0x${'66'.repeat(64)}` },
+      { ...exact, transactionHash: TRANSACTION_HASH.slice(0, 66) },
       { ...exact, address: `Q${'2'.repeat(128)}` },
       { ...exact, topics: [`0x${'44'.repeat(32)}`, addressTopic] },
+      // The Keccak-256 signature padded the way the previous network did.
+      { ...exact, topics: [`0x${'44'.repeat(32)}${'00'.repeat(32)}`, addressTopic] },
       exact,
     ];
 

@@ -5,11 +5,11 @@ import { join } from "node:path";
 const fixtures = {
   short: { hash: "0xabc123", address: "Q1234" },
   maximal: {
-    hash: `0x${"a1b2c3d4".repeat(8)}`,
+    hash: `0x${"a1b2c3d4".repeat(16)}`,
     address: `Q${"0123456789abcdef".repeat(8)}`,
   },
   "maximal-narrow": {
-    hash: `0x${"1".repeat(64)}`,
+    hash: `0x${"1".repeat(128)}`,
     address: `Q${"1".repeat(128)}`,
   },
 };

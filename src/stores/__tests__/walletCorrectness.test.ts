@@ -45,9 +45,9 @@ jest.mock("@/utils/nativeWalletMutation", () => ({ walletMutations: {
 jest.mock("@/constants", () => ({ KNOWN_TOKEN_LIST: [] }));
 jest.mock("@/utils/formatting", () => ({ getOptimalTokenBalance: (value: string) => value }));
 
-const HASH = `0x${"a".repeat(64)}`;
+const HASH = `0x${"a".repeat(128)}`;
 const INCLUSION = {
-  blockHash: `0x${"c".repeat(64)}`,
+  blockHash: `0x${"c".repeat(128)}`,
   blockNumber: 42n,
   gasUsed: 21000n,
   transactionIndex: 0n,
@@ -156,7 +156,7 @@ it("retains pending state through observation failure and confirms a later recei
 it.each([
   { ...INCLUSION, transactionHash: HASH, status: undefined },
   { ...INCLUSION, transactionHash: HASH, status: "not-known" },
-  { transactionHash: `0x${"b".repeat(64)}`, status: 1n },
+  { transactionHash: `0x${"b".repeat(128)}`, status: 1n },
 ])(
   "waits for evidence when a receipt is incomplete or mismatched: %p",
   async (receipt) => {

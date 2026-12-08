@@ -7,7 +7,6 @@ export {
   normalizeQrlAddress,
   normalizeQrlVm64Topic,
   qrlAddressFromIndexedTopic,
-  qrlVm64EventTopicFromHash,
   getAddressValidationError,
 } from './address';
 

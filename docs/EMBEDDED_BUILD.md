@@ -62,8 +62,11 @@ shipped document is published for no reason.
 Three things keep it honest:
 
 - `assertEmbeddedProfile` fails the build unless the resolved profile is
-  `v3-private` on `TEST_NET_V3`, chain `0x301825` (3151909), genesis
-  `0xd154...`.
+  `v3-private` on `TEST_NET_V3`, chain `0x301826` (3151910), genesis
+  `0xf086...` (the 64-byte block 0 hash of the QRL 2.0 test network with
+  Keccak-512 hashes), with the RPC at `/api/qrl-rpc/testnet512`. Token
+  creation and `.qrl` names stay off until their contracts are deployed on
+  that network.
 - a second assertion checks those values are actually **in** the emitted
   document, which is the failure the device test hit: the build succeeded and
   the values never reached the bundle.
@@ -110,7 +113,7 @@ The document carries its own provenance in `<head>`:
 <script type="application/json" id="qrl-embedded-build-info">
 {"product":"myqrlwallet-embedded","commit":"...","builtAt":"...",
  "embedVideo":false,"profile":{"isV3Profile":true,"networkId":"TEST_NET_V3",
- "chainId":"0x301825","genesisHash":"0xd154..."},
+ "chainId":"0x301826","genesisHash":"0xf086..."},
  "connectUrls":[...],"csp":"...",
  "appScriptSha256":"...","appScriptBytes":...}
 </script>

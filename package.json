@@ -8,9 +8,6 @@
     "node": ">=22.22.0"
   },
   "overrides": {
-    "@theqrl/web3-validator": {
-      "zod": "$zod"
-    },
     "ws": "8.23.1",
     "@tailwindcss/typography": {
       "postcss-selector-parser": "7.1.6"
@@ -61,7 +58,7 @@
     "@tailwindcss/typography": "^0.5.19",
     "@tanstack/react-table": "^8.21.2",
     "@theqrl/wallet.js": "^6.3.0",
-    "@theqrl/web3": "2.0.0",
+    "@theqrl/web3": "6.0.0",
     "axios": "^1.20.0",
     "bignumber.js": "^9.3.1",
     "buffer": "^6.0.3",

@@ -60,7 +60,7 @@
   "signingMismatch": "Der Signatur-Seed stimmt nicht mit dem aktiven Konto überein",
   "factoryMissing": "Die Adresse des Factory-Vertrags ist nicht konfiguriert. Bitte VITE_CUSTOMERC20FACTORY_ADDRESS setzen.",
   "factoryNotDeployed": "An dieser Adresse ist kein Factory-Vertrag bereitgestellt: {{address}}",
-  "eventInvalid": "Die Ereignissignatur von TokenCreated ist kein 32-Byte-Hash",
+  "eventInvalid": "Die Ereignissignatur von TokenCreated ist kein 64-Byte-Hash",
   "transactionFailed": "Transaktion fehlgeschlagen",
   "confirmationTimeout": "Zeitüberschreitung bei der Bestätigung der Token-Erstellung.",
   "serviceFailed": "Token-Erstellung fehlgeschlagen",

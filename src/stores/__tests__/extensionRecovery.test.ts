@@ -12,7 +12,7 @@ jest.mock("@/config", () => ({
   QRL_PROVIDER: {
     TEST_NET_V3: {
       expectedChainId: "0x301825",
-      genesisHash: `0x${"ab".repeat(32)}`,
+      genesisHash: `0x${"ab".repeat(64)}`,
     },
   },
   EXPLORER_BASE: "https://explorer.invalid",
@@ -37,7 +37,7 @@ import type { EIP6963ProviderDetail } from "@/utils/extension";
 
 const ACCOUNT = `Q${"a".repeat(128)}`;
 const OTHER = `Q${"b".repeat(128)}`;
-const HASH = `0x${"ab".repeat(32)}`;
+const HASH = `0x${"ab".repeat(64)}`;
 const CHAIN = "TEST_NET_V3";
 const cleanups: (() => void)[] = [];
 

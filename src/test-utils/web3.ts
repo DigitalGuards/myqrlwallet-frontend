@@ -19,8 +19,9 @@ export function createQrlRpc() {
 export function signedTransaction(rawTransaction: string) {
   return {
     rawTransaction,
-    transactionHash: `0x${"a".repeat(64)}`,
-    messageHash: `0x${"b".repeat(64)}`,
+    // @theqrl/web3 6: Keccak-512 transaction hashes and signing digests.
+    transactionHash: `0x${"a".repeat(128)}`,
+    messageHash: `0x${"b".repeat(128)}`,
     signature: "0x00",
   };
 }
@@ -34,17 +35,18 @@ export function pendingSend() {
 
 export function blockWithBaseFee(baseFeePerGas: bigint) {
   return {
-    parentHash: `0x${"0".repeat(64)}`,
+    // The 64-byte widths the @theqrl/web3 6 block schema declares.
+    parentHash: `0x${"0".repeat(128)}`,
     miner: `Q${"0".repeat(128)}`,
-    stateRoot: `0x${"0".repeat(64)}`,
-    transactionsRoot: `0x${"0".repeat(64)}`,
-    receiptsRoot: `0x${"0".repeat(64)}`,
+    stateRoot: `0x${"0".repeat(128)}`,
+    transactionsRoot: `0x${"0".repeat(128)}`,
+    receiptsRoot: `0x${"0".repeat(128)}`,
     number: 0n,
     gasLimit: 30000000n,
     gasUsed: 0n,
     timestamp: 0n,
     extraData: "0x",
-    prevRandao: `0x${"0".repeat(64)}`,
+    prevRandao: `0x${"0".repeat(128)}`,
     baseFeePerGas,
     size: 0n,
     transactions: [],
