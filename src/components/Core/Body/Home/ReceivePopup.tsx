@@ -60,8 +60,8 @@ export const ReceivePopup = observer(
 
               <AddressDisclosure
                 address={accountAddress}
+                alwaysExpanded
                 className="w-full"
-                fingerprintClassName="text-center text-identity-accent"
                 fullAddressClassName="text-center text-identity-accent"
               />
 
