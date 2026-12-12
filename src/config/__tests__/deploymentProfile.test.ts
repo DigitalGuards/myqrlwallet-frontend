@@ -54,6 +54,21 @@ it("requires explicit v3 endpoints and produces an independent identity with dis
   expect(result.tokenFactory).toBe("");
 });
 
+it.each([
+  ["32382", "0x7e7e", "QRL v2.0 RC1 Testnet"],
+  ["0x7E7E", "0x7e7e", "QRL v2.0 RC1 Testnet"],
+  ["3151910", "0x301826", "QRL Testnet v3 (Private)"],
+  ["3151909", "0x301825", "QRL Testnet v3 (Private)"],
+])(
+  "names the v3 network by its pinned chain %s",
+  (chainId, expectedChainId, name) => {
+    const result = v3Deployment({ ...ENV, VITE_V3_CHAIN_ID: chainId });
+    expect(result.network.expectedChainId).toBe(expectedChainId);
+    expect(result.network.name).toBe(name);
+    expect(result.network.id).toBe("TEST_NET_V3");
+  },
+);
+
 it("enables each explicitly configured v3 deployment on its pinned chain", () => {
   const registry = `Q${"1".repeat(128)}`;
   const factory = `Q${"2".repeat(128)}`;
