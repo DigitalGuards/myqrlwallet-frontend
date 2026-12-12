@@ -45,5 +45,6 @@
   "mainnetFull": "QRL 2.0 Red principal",
   "testnetFull": "QRL 2.0 Red de prueba",
   "testnetV3": "Red de prueba v3",
+  "testnetRc1": "Red de prueba RC1",
   "englishOnly": "Esta página solo está disponible en inglés."
 }
