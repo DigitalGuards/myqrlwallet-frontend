@@ -1,6 +1,6 @@
 import type { BlockchainSelection } from "@/utils/storage/storage";
 import { IS_NATIVE_BUILD, IS_V3_PROFILE } from "./runtimeProfile";
-import { MAINNET_V3_ID, TESTNET_V3_ID, v3Profile } from "./deploymentProfile";
+import { MAINNET_V3_ID, NO_MAINNET_BUILD, TESTNET_V3_ID, v3Profile } from "./deploymentProfile";
 import type { NetworkConfig } from "./deploymentProfile";
 
 const IS_PRODUCTION = import.meta.env.PROD;
@@ -24,13 +24,18 @@ const v3Env = {
   VITE_V3_SERVER_URL: import.meta.env.VITE_V3_SERVER_URL,
   VITE_V3_NATIVE_NETWORK: import.meta.env.VITE_V3_NATIVE_NETWORK,
   VITE_DEFAULT_NETWORK: import.meta.env.VITE_DEFAULT_NETWORK,
-  VITE_MAINNET_CHAIN_ID: import.meta.env.VITE_MAINNET_CHAIN_ID,
-  VITE_MAINNET_GENESIS_HASH: import.meta.env.VITE_MAINNET_GENESIS_HASH,
-  VITE_MAINNET_RPC_URL: import.meta.env.VITE_MAINNET_RPC_URL,
-  VITE_MAINNET_SERVER_URL: import.meta.env.VITE_MAINNET_SERVER_URL,
-  VITE_MAINNET_EXPLORER_URL: import.meta.env.VITE_MAINNET_EXPLORER_URL,
-  VITE_MAINNET_QNS_REGISTRY: import.meta.env.VITE_MAINNET_QNS_REGISTRY,
-  VITE_MAINNET_FACTORY_ADDRESS: import.meta.env.VITE_MAINNET_FACTORY_ADDRESS,
+  // The app-embedded document reads no mainnet keys (see NO_MAINNET_BUILD).
+  ...(NO_MAINNET_BUILD
+    ? {}
+    : {
+        VITE_MAINNET_CHAIN_ID: import.meta.env.VITE_MAINNET_CHAIN_ID,
+        VITE_MAINNET_GENESIS_HASH: import.meta.env.VITE_MAINNET_GENESIS_HASH,
+        VITE_MAINNET_RPC_URL: import.meta.env.VITE_MAINNET_RPC_URL,
+        VITE_MAINNET_SERVER_URL: import.meta.env.VITE_MAINNET_SERVER_URL,
+        VITE_MAINNET_EXPLORER_URL: import.meta.env.VITE_MAINNET_EXPLORER_URL,
+        VITE_MAINNET_QNS_REGISTRY: import.meta.env.VITE_MAINNET_QNS_REGISTRY,
+        VITE_MAINNET_FACTORY_ADDRESS: import.meta.env.VITE_MAINNET_FACTORY_ADDRESS,
+      }),
 };
 
 const profile = IS_V3_PROFILE ? v3Profile(v3Env, IS_NATIVE_BUILD) : null;
@@ -61,6 +66,20 @@ export const EXPLORER_BASE =
     : import.meta.env.VITE_EXPLORER_URL_DEVELOPMENT) ||
     "https://shorscan.com");
 
+/** A network slot with no endpoint and no name: never listed, never selectable. */
+function noNetwork(id: string): NetworkConfig {
+  return {
+    id,
+    name: "",
+    url: "",
+    explorer: "",
+    expectedChainId: "",
+    genesisHash: "",
+    qrns: { expectedChainId: "", registry: "" },
+    tokenFactory: "",
+  };
+}
+
 export const QRL_PROVIDER: Record<
   "TEST_NET_V3" | "MAIN_NET_V3" | "TEST_NET" | "MAIN_NET",
   NetworkConfig
@@ -77,7 +96,9 @@ export const QRL_PROVIDER: Record<
   },
   // Dormant until both mainnet pins are configured: no endpoint, no identity,
   // and absent from AVAILABLE_NETWORKS, so nothing can select or sign for it.
-  MAIN_NET_V3: profile?.mainnet?.network ?? {
+  // The app-embedded document has no mainnet entry at all (see
+  // MAINNET_DEFAULT_RPC_URL): a blank placeholder keeps the type whole.
+  MAIN_NET_V3: profile?.mainnet?.network ?? (NO_MAINNET_BUILD ? noNetwork(MAINNET_V3_ID) : {
     id: MAINNET_V3_ID,
     name: "QRL 2.0 Mainnet",
     url: "",
@@ -86,7 +107,7 @@ export const QRL_PROVIDER: Record<
     genesisHash: "",
     qrns: { expectedChainId: "", registry: "" },
     tokenFactory: "",
-  },
+  }),
   TEST_NET: {
     id: "TEST_NET",
     url: `${RPC_API_BASE}/testnet`,
@@ -97,7 +118,7 @@ export const QRL_PROVIDER: Record<
       registry: import.meta.env.VITE_QRNS_REGISTRY_TEST_NET || "",
     },
   },
-  MAIN_NET: {
+  MAIN_NET: NO_MAINNET_BUILD ? noNetwork("MAIN_NET") : {
     id: "MAIN_NET",
     url: `${RPC_API_BASE}/mainnet`,
     name: "QRL 2.0 Mainnet",
