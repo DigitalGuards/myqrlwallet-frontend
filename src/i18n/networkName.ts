@@ -9,6 +9,7 @@ const BUILT_IN = {
   "QRL 2.0 Mainnet": "common:mainnetFull",
   "QRL 2.0 Testnet": "common:testnetFull",
   "QRL Testnet v3 (Private)": "common:testnetV3",
+  "QRL v2.0 RC1 Testnet": "common:testnetRc1",
 } as const;
 
 type BuiltInName = keyof typeof BUILT_IN;
@@ -18,6 +19,7 @@ const ENGLISH: Record<DisplayKey, string> = {
   "common:mainnetFull": englishCommon.mainnetFull,
   "common:testnetFull": englishCommon.testnetFull,
   "common:testnetV3": englishCommon.testnetV3,
+  "common:testnetRc1": englishCommon.testnetRc1,
 };
 
 function isBuiltIn(name: string): name is BuiltInName {
