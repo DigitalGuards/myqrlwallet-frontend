@@ -19,8 +19,24 @@ export const TESTNET_V3_ID = "TEST_NET_V3";
 export const MAINNET_V3_ID = "MAIN_NET_V3";
 /** Every network id the v3 profile can hold, configured or not. */
 export const V3_NETWORK_IDS: readonly string[] = [TESTNET_V3_ID, MAINNET_V3_ID];
-export const MAINNET_DEFAULT_RPC_URL =
-  "https://qrlwallet.com/api/qrl-rpc/mainnet";
+declare const __QRL_EMBEDDED_BUILD__: boolean;
+
+/**
+ * True in the app-embedded document (`npm run build:embedded`). Read here from
+ * the build constant itself, like IS_EMBEDDED_BUILD in utils/embeddedRuntime,
+ * so this module stays free of imports: the Vite configs load it in Node.
+ */
+export const NO_MAINNET_BUILD =
+  typeof __QRL_EMBEDDED_BUILD__ !== "undefined" && __QRL_EMBEDDED_BUILD__;
+
+// The app-embedded document carries no mainnet at all: no entry, no endpoint.
+// The phone app ships mainnet in the release that launches it, and a dormant
+// mainnet path inside a store binary reads as hidden functionality to a store
+// review. NO_MAINNET_BUILD is a build constant, so the minifier drops the
+// mainnet code from that bundle; the web and desktop builds keep it.
+export const MAINNET_DEFAULT_RPC_URL = NO_MAINNET_BUILD
+  ? ""
+  : "https://qrlwallet.com/api/qrl-rpc/mainnet";
 
 /** Block 0 of a QRL 2.0 network: a 64-byte Keccak-512 block hash. */
 const GENESIS_HASH_PATTERN = /^0x[0-9a-fA-F]{128}$/;
@@ -130,6 +146,13 @@ export type V3Deployment = ReturnType<typeof v3Deployment>;
  * without the other, or a pin equal to the testnet one, fails the build.
  */
 export function v3MainnetDeployment(
+  env: Record<string, unknown>,
+  testnet: V3Deployment,
+): V3Deployment | null {
+  return NO_MAINNET_BUILD ? null : pinnedMainnetDeployment(env, testnet);
+}
+
+function pinnedMainnetDeployment(
   env: Record<string, unknown>,
   testnet: V3Deployment,
 ): V3Deployment | null {
