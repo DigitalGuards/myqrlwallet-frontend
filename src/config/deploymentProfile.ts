@@ -19,8 +19,25 @@ export const TESTNET_V3_ID = "TEST_NET_V3";
 export const MAINNET_V3_ID = "MAIN_NET_V3";
 /** Every network id the v3 profile can hold, configured or not. */
 export const V3_NETWORK_IDS: readonly string[] = [TESTNET_V3_ID, MAINNET_V3_ID];
-export const MAINNET_DEFAULT_RPC_URL =
-  "https://qrlwallet.com/api/qrl-rpc/mainnet";
+declare const __QRL_EMBEDDED_BUILD__: boolean;
+
+/**
+ * True in the app-embedded document (`npm run build:embedded`). Read here from
+ * the build constant itself, like IS_EMBEDDED_BUILD in utils/embeddedRuntime,
+ * so this module stays free of imports: the Vite configs load it in Node.
+ */
+export const NO_MAINNET_BUILD =
+  typeof __QRL_EMBEDDED_BUILD__ !== "undefined" && __QRL_EMBEDDED_BUILD__;
+
+// The app-embedded document carries no mainnet network: no entry, no
+// endpoint, no pins, no selection path. Translation labels that merely name a
+// mainnet stay. The phone app ships mainnet in the release that launches it,
+// and a dormant network inside a store binary reads as hidden functionality
+// to a store review. NO_MAINNET_BUILD is a build constant, so the minifier
+// drops the mainnet code from that bundle; the web and desktop builds keep it.
+export const MAINNET_DEFAULT_RPC_URL = NO_MAINNET_BUILD
+  ? ""
+  : "https://qrlwallet.com/api/qrl-rpc/mainnet";
 
 /** Block 0 of a QRL 2.0 network: a 64-byte Keccak-512 block hash. */
 const GENESIS_HASH_PATTERN = /^0x[0-9a-fA-F]{128}$/;
@@ -133,6 +150,13 @@ export function v3MainnetDeployment(
   env: Record<string, unknown>,
   testnet: V3Deployment,
 ): V3Deployment | null {
+  return NO_MAINNET_BUILD ? null : pinnedMainnetDeployment(env, testnet);
+}
+
+function pinnedMainnetDeployment(
+  env: Record<string, unknown>,
+  testnet: V3Deployment,
+): V3Deployment | null {
   const rawChainId = env["VITE_MAINNET_CHAIN_ID"];
   const genesisHash = env["VITE_MAINNET_GENESIS_HASH"];
   if (isUnset(rawChainId) && isUnset(genesisHash)) return null;
@@ -182,6 +206,7 @@ function networkChoice(
 ): string {
   const value = env[key];
   if (isUnset(value) || value === "testnet") return TESTNET_V3_ID;
+  if (NO_MAINNET_BUILD) throw new Error(`${key} must be testnet`);
   if (value !== "mainnet") throw new Error(`${key} must be testnet or mainnet`);
   if (!mainnet)
     throw new Error(
@@ -209,7 +234,7 @@ export function v3Profile(env: Record<string, unknown>, nativeBuild: boolean) {
     throw new Error(
       "VITE_DEFAULT_NETWORK must match VITE_V3_NATIVE_NETWORK in a native build",
     );
-  if (!nativeBuild && mainnet && mainnet.serverUrl !== testnet.serverUrl)
+  if (!NO_MAINNET_BUILD && !nativeBuild && mainnet && mainnet.serverUrl !== testnet.serverUrl)
     throw new Error(
       "VITE_MAINNET_SERVER_URL must match VITE_V3_SERVER_URL in a build that lists both networks",
     );
