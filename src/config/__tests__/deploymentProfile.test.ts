@@ -3,6 +3,7 @@ import {
   isPinnedMainnet,
   nativeNetworkProfile,
   v3Deployment,
+  v3HistoryNetwork,
   v3MainnetDeployment,
   v3Profile,
   verifyNetworkIdentity,
@@ -68,6 +69,15 @@ it.each([
     expect(result.network.id).toBe("TEST_NET_V3");
   },
 );
+
+it.each([
+  ["0x7e7e", "rc1"],
+  ["0x301826", "testnet"],
+  ["0x301825", "testnet"],
+  ["", "testnet"],
+] as const)("reads the history of a v3 network pinned to %s from the %s route", (chainId, route) => {
+  expect(v3HistoryNetwork(chainId)).toBe(route);
+});
 
 it("enables each explicitly configured v3 deployment on its pinned chain", () => {
   const registry = `Q${"1".repeat(128)}`;

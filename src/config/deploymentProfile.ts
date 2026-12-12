@@ -130,6 +130,15 @@ export function v3NetworkName(expectedChainId: string): string {
     : "QRL Testnet v3 (Private)";
 }
 
+/**
+ * The wallet API route that serves transaction history for a v3 test network
+ * pinned to `expectedChainId`: rc1 for the QRL v2.0 RC1 Testnet, and testnet
+ * for every other chain, the route those builds have always used.
+ */
+export function v3HistoryNetwork(expectedChainId: string): "testnet" | "rc1" {
+  return expectedChainId === RC1_CHAIN_ID ? "rc1" : "testnet";
+}
+
 export function v3Deployment(env: Record<string, unknown>) {
   const expectedChainId = canonicalChainId(env["VITE_V3_CHAIN_ID"]);
   const genesisHash = env["VITE_V3_GENESIS_HASH"];

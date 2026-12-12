@@ -6,6 +6,7 @@ import {
   MAINNET_V3_ID,
   NO_MAINNET_BUILD,
   TESTNET_V3_ID,
+  v3HistoryNetwork,
 } from "./deploymentProfile";
 
 declare const __QRL_WALLET_PROFILE__: string | undefined;
@@ -87,11 +88,23 @@ export function isQualifiedV3NativeContext(): boolean {
 export const profileStorageKey = (key: string): string =>
   storageKeyForProfile(IS_V3_PROFILE, key);
 
+/**
+ * History route of this build's v3 test network. networks.ts sets it once from
+ * the chain the build is pinned to; until then, and in every build that is not
+ * pinned to the QRL v2.0 RC1 Testnet, it is the testnet route.
+ */
+let v3TestnetHistory: "testnet" | "rc1" = "testnet";
+
+/** Called once by networks.ts with the chain ID of the v3 test network. */
+export function setV3TestnetChain(expectedChainId: string): void {
+  v3TestnetHistory = v3HistoryNetwork(expectedChainId);
+}
+
 export function historyNetwork(
   blockchain: BlockchainSelection,
-): "testnet" | "mainnet" | null {
+): "testnet" | "rc1" | "mainnet" | null {
   if (IS_V3_PROFILE) {
-    if (blockchain === TESTNET_V3_ID) return "testnet";
+    if (blockchain === TESTNET_V3_ID) return v3TestnetHistory;
     return !NO_MAINNET_BUILD && blockchain === MAINNET_V3_ID ? "mainnet" : null;
   }
   if (blockchain === "TEST_NET") return "testnet";
