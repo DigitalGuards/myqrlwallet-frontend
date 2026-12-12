@@ -60,7 +60,7 @@ describe("committed embedded profile", () => {
 
   it("agrees with itself on the chain id", () => {
     expect(BigInt(EMBEDDED_CHAIN_ID)).toBe(BigInt(EMBEDDED_CHAIN_ID_DECIMAL));
-    expect(EMBEDDED_CHAIN_ID_DECIMAL).toBe(3151910);
+    expect(EMBEDDED_CHAIN_ID_DECIMAL).toBe(32382);
   });
 
   it("is accepted by the real deployment parser as testnet v3", () => {
@@ -73,7 +73,7 @@ describe("committed embedded profile", () => {
     expect(deployment.network.expectedChainId).toBe(EMBEDDED_CHAIN_ID);
     expect(deployment.network.genesisHash).toBe(EMBEDDED_GENESIS_HASH);
     expect(deployment.network.url).toBe(
-      "https://qrlwallet.com/api/qrl-rpc/testnet512",
+      "https://qrlwallet.com/api/qrl-rpc/rc1",
     );
     expect(deployment.serverUrl).toBe("https://qrlwallet.com/api");
     expect(deployment.network.explorer).toBe("https://shorscan.com");
@@ -106,7 +106,7 @@ describe("embedded profile assertion", () => {
     }).toThrow(/expected TEST_NET_V3/);
     expect(() => {
       assertEmbeddedProfile({ ...shippable, chainId: "0x539" });
-    }).toThrow(/expected 0x301826 \(3151910\)/);
+    }).toThrow(/expected 0x7e7e \(32382\)/);
     expect(() => {
       assertEmbeddedProfile({
         ...shippable,

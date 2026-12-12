@@ -21,15 +21,16 @@
  */
 
 /**
- * Chain identity of the QRL 2.0 test network this build is pinned to: the
- * network with Keccak-512 (64-byte) block and transaction hashes. The previous
- * test network (chain 3151909) answers with 32-byte hashes, which the wallet's
- * @theqrl/web3 6 refuses.
+ * Chain identity of the test network this build is pinned to: the QRL
+ * Foundation's QRL v2.0 RC1 Testnet (chain 32382), with Keccak-512 (64-byte)
+ * block and transaction hashes. The earlier 512-bit test network (chain
+ * 3151910) runs the same node software but is a different chain, so a document
+ * built for it refuses RC1 and the other way round.
  */
-export const EMBEDDED_CHAIN_ID = "0x301826";
-export const EMBEDDED_CHAIN_ID_DECIMAL = 3151910;
+export const EMBEDDED_CHAIN_ID = "0x7e7e";
+export const EMBEDDED_CHAIN_ID_DECIMAL = 32382;
 export const EMBEDDED_GENESIS_HASH =
-  "0xf0866f8b77f56b0cc5e179300fd361a97e066df706f131a57dbb062f6f8a05ad3ccb7c4b3373565e75a8e5efff0d7d3fe06c6f3484058945d885e18b71089d10";
+  "0x880e3f8219e3973925460db9301c8a7c5a749ba112bf53d2cf147753d9a95aab5b9daea6da1e87e9d55ec622db2e98bf71b6728e1b8a65585d7a59b93785b1e7";
 export const EMBEDDED_NETWORK_ID = "TEST_NET_V3";
 
 /**
@@ -45,16 +46,16 @@ export const EMBEDDED_PROFILE_ENV: Readonly<Record<string, string>> = {
   VITE_WALLET_PROFILE: "v3-private",
 
   // v3 deployment: the five keys `v3Deployment()` requires and the two
-  // contracts. The wallet API serves this network at /api/qrl-rpc/testnet512
-  // while the previous test network is still served at /api/qrl-rpc/testnet.
+  // contracts. The wallet API serves this network at /api/qrl-rpc/rc1, the
+  // route the hosted wallet uses since 12 Dec 2026.
   //
-  // The token factory and the name registry were deployed on this network on
-  // 8 Dec 2026 by the faucet account. The factory sits at the address the name
-  // registry had on the previous network (same deployer, same nonce): never
-  // pair an address from one network with the other.
+  // The token factory and the name registry were deployed on RC1 on 12 Dec
+  // 2026 by the same account and nonces as on the 512-bit network, so they sit
+  // at the same addresses there. Never pair an address with a chain without
+  // checking the chain id.
   VITE_V3_CHAIN_ID: EMBEDDED_CHAIN_ID,
   VITE_V3_GENESIS_HASH: EMBEDDED_GENESIS_HASH,
-  VITE_V3_RPC_URL: "https://qrlwallet.com/api/qrl-rpc/testnet512",
+  VITE_V3_RPC_URL: "https://qrlwallet.com/api/qrl-rpc/rc1",
   VITE_V3_SERVER_URL: "https://qrlwallet.com/api",
   VITE_V3_EXPLORER_URL: "https://shorscan.com",
   VITE_V3_FACTORY_ADDRESS:
