@@ -4,6 +4,7 @@ import { storageKeyForProfile } from "./storageKey";
 import {
   canonicalChainId,
   MAINNET_V3_ID,
+  NO_MAINNET_BUILD,
   TESTNET_V3_ID,
 } from "./deploymentProfile";
 
@@ -91,10 +92,10 @@ export function historyNetwork(
 ): "testnet" | "mainnet" | null {
   if (IS_V3_PROFILE) {
     if (blockchain === TESTNET_V3_ID) return "testnet";
-    return blockchain === MAINNET_V3_ID ? "mainnet" : null;
+    return !NO_MAINNET_BUILD && blockchain === MAINNET_V3_ID ? "mainnet" : null;
   }
   if (blockchain === "TEST_NET") return "testnet";
-  return blockchain === "MAIN_NET" ? "mainnet" : null;
+  return !NO_MAINNET_BUILD && blockchain === "MAIN_NET" ? "mainnet" : null;
 }
 
 /**

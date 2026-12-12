@@ -29,11 +29,12 @@ declare const __QRL_EMBEDDED_BUILD__: boolean;
 export const NO_MAINNET_BUILD =
   typeof __QRL_EMBEDDED_BUILD__ !== "undefined" && __QRL_EMBEDDED_BUILD__;
 
-// The app-embedded document carries no mainnet at all: no entry, no endpoint.
-// The phone app ships mainnet in the release that launches it, and a dormant
-// mainnet path inside a store binary reads as hidden functionality to a store
-// review. NO_MAINNET_BUILD is a build constant, so the minifier drops the
-// mainnet code from that bundle; the web and desktop builds keep it.
+// The app-embedded document carries no mainnet network: no entry, no
+// endpoint, no pins, no selection path. Translation labels that merely name a
+// mainnet stay. The phone app ships mainnet in the release that launches it,
+// and a dormant network inside a store binary reads as hidden functionality
+// to a store review. NO_MAINNET_BUILD is a build constant, so the minifier
+// drops the mainnet code from that bundle; the web and desktop builds keep it.
 export const MAINNET_DEFAULT_RPC_URL = NO_MAINNET_BUILD
   ? ""
   : "https://qrlwallet.com/api/qrl-rpc/mainnet";
@@ -205,6 +206,7 @@ function networkChoice(
 ): string {
   const value = env[key];
   if (isUnset(value) || value === "testnet") return TESTNET_V3_ID;
+  if (NO_MAINNET_BUILD) throw new Error(`${key} must be testnet`);
   if (value !== "mainnet") throw new Error(`${key} must be testnet or mainnet`);
   if (!mainnet)
     throw new Error(
@@ -232,7 +234,7 @@ export function v3Profile(env: Record<string, unknown>, nativeBuild: boolean) {
     throw new Error(
       "VITE_DEFAULT_NETWORK must match VITE_V3_NATIVE_NETWORK in a native build",
     );
-  if (!nativeBuild && mainnet && mainnet.serverUrl !== testnet.serverUrl)
+  if (!NO_MAINNET_BUILD && !nativeBuild && mainnet && mainnet.serverUrl !== testnet.serverUrl)
     throw new Error(
       "VITE_MAINNET_SERVER_URL must match VITE_V3_SERVER_URL in a build that lists both networks",
     );
