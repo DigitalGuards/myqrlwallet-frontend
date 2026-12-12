@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { QRCodeSVG } from "qrcode.react";
 import { ReceivePopup } from "../ReceivePopup";
 
@@ -23,9 +23,7 @@ afterEach(() => {
 });
 
 const renderPopup = () =>
-  render(
-    <ReceivePopup accountAddress={ADDRESS} isOpen onClose={jest.fn()} />,
-  );
+  render(<ReceivePopup accountAddress={ADDRESS} isOpen onClose={jest.fn()} />);
 
 const viewBoxModules = (svg: Element | null): number =>
   Number(svg?.getAttribute("viewBox")?.split(" ")[2] ?? 0);
@@ -54,16 +52,14 @@ it("draws at least the four-module quiet zone the QR spec requires", () => {
   expect(renderedModules - symbolModules).toBeGreaterThanOrEqual(8);
 });
 
-it("keeps the address compact until the reveal toggle is used", () => {
+it("shows the full address immediately without requiring a second reveal toggle", () => {
   const view = renderPopup();
 
-  expect(view.getByText("Qd5812F6C...e547985f...8A9A8B72")).toBeTruthy();
-  expect(view.queryByTestId("address-disclosure-full")).toBeNull();
-
-  fireEvent.click(view.getByRole("button", { name: "Show full address" }));
-
   expect(view.getByTestId("address-disclosure-full")).toBeTruthy();
-  expect(
-    view.getByTestId("address-disclosure-full-text").textContent,
-  ).toBe(ADDRESS);
+  expect(view.getByTestId("address-disclosure-full-text").textContent).toBe(
+    ADDRESS,
+  );
+  expect(view.queryByRole("button", { name: "Show full address" })).toBeNull();
+  expect(view.queryByText("Qd5812F6C...e547985f...8A9A8B72")).toBeNull();
+  expect(view.getByRole("button", { name: "Copy address" })).toBeTruthy();
 });

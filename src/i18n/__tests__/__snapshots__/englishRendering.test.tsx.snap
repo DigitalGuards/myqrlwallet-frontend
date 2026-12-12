@@ -593,18 +593,8 @@ exports[`preserves origin/dev English: ReceivePopup 1`] = `
         "Copy address",
       ],
     ],
-    [
-      [
-        "aria-label",
-        "Show full address",
-      ],
-      [
-        "title",
-        "Show full address",
-      ],
-    ],
   ],
-  "text": "Receive Quanta×Share this address or QR code to receive Quanta.",
+  "text": "Receive Quanta×Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Copy addressShare this address or QR code to receive Quanta.",
 }
 `;
 

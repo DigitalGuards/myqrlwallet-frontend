@@ -18,20 +18,20 @@ const ICON_BUTTON_CLASS =
 
 export interface AddressDisclosureProps {
   address: string;
+  alwaysExpanded?: boolean;
   className?: string;
   fingerprintClassName?: string;
   fullAddressClassName?: string;
 }
 
 /**
- * Compact address with explicit reveal and raw-copy actions for narrow
- * surfaces. The visible text is abbreviated or grouped for readability while
- * assistive technology and the clipboard always receive the exact address.
- * This mirrors the browser extension's AddressDisclosure so both wallets
- * present an address the same way.
+ * Address display with raw-copy and optional progressive reveal for narrow
+ * surfaces. Set alwaysExpanded when the user has already asked for the full
+ * address (e.g. Receive popup) so it renders immediately with no extra toggle.
  */
 export function AddressDisclosure({
   address,
+  alwaysExpanded = false,
   className,
   fingerprintClassName,
   fullAddressClassName,
@@ -66,6 +66,74 @@ export function AddressDisclosure({
 
   const { prefix, groups } = splitAddressGroups(address);
   const revealedParts = prefix ? [prefix, ...groups] : groups;
+
+  const fullAddressBox = (
+    <div
+      id={fullAddressId}
+      data-testid="address-disclosure-full"
+      className={cn(
+        "min-w-0 max-w-full rounded-md border border-border bg-background/50 p-2",
+        alwaysExpanded ? "p-3" : "mt-2",
+      )}
+    >
+      <span
+        className={cn(
+          "inline-block min-w-0 max-w-full font-data text-xs leading-relaxed break-words [overflow-wrap:anywhere]",
+          fullAddressClassName,
+        )}
+        data-testid="address-disclosure-full-text"
+        title={address}
+      >
+        {/*
+          Groups are spaced with margins, so
+          the rendered text nodes concatenate to the exact address for both
+          assistive technology and a manual drag-copy.
+        */}
+        {revealedParts.map((part, index) => (
+          <span
+            key={`${index}-${part}`}
+            className={cn(
+              "inline-block",
+              index < revealedParts.length - 1 && "mr-1",
+            )}
+          >
+            {part}
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+
+  if (alwaysExpanded) {
+    return (
+      <div className={cn("min-w-0 max-w-full", className)}>
+        {fullAddressBox}
+        <div className="mt-2 flex justify-center">
+          <button
+            type="button"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            aria-label={copied ? t("addressCopied") : t("copyAddress")}
+            title={copied ? t("addressCopied") : t("copyAddress")}
+            onClick={() => {
+              void onCopy().catch((error: unknown) => {
+                logError("Failed to copy text to clipboard:", error);
+              });
+            }}
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{copied ? t("copied") : t("copyAddress")}</span>
+          </button>
+        </div>
+        <span aria-live="polite" className="sr-only">
+          {copied ? t("addressClipboard") : ""}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("min-w-0 max-w-full", className)}>
@@ -123,39 +191,7 @@ export function AddressDisclosure({
       <span aria-live="polite" className="sr-only">
         {copied ? t("addressClipboard") : ""}
       </span>
-      {expanded && (
-        <div
-          id={fullAddressId}
-          data-testid="address-disclosure-full"
-          className="mt-2 min-w-0 max-w-full rounded-md border border-border bg-background/50 p-2"
-        >
-          <span
-            className={cn(
-              "inline-block min-w-0 max-w-full font-data text-xs leading-relaxed break-words [overflow-wrap:anywhere]",
-              fullAddressClassName,
-            )}
-            data-testid="address-disclosure-full-text"
-            title={address}
-          >
-            {/*
-              Groups are spaced with margins, so
-              the rendered text nodes concatenate to the exact address for both
-              assistive technology and a manual drag-copy.
-            */}
-            {revealedParts.map((part, index) => (
-              <span
-                key={`${index}-${part}`}
-                className={cn(
-                  "inline-block",
-                  index < revealedParts.length - 1 && "mr-1",
-                )}
-              >
-                {part}
-              </span>
-            ))}
-          </span>
-        </div>
-      )}
+      {expanded && fullAddressBox}
     </div>
   );
 }

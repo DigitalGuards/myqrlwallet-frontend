@@ -1,6 +1,12 @@
 /** @jest-environment jsdom */
 
-import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from "@testing-library/react";
 import { copyToClipboard } from "@/utils/nativeApp";
 import { logError } from "@/utils/log";
 import { AddressDisclosure } from "../AddressDisclosure";
@@ -163,5 +169,28 @@ describe("AddressDisclosure", () => {
     expect(jest.getTimerCount()).toBe(1);
     view.unmount();
     expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it("renders the full address immediately with copy and no reveal toggle when alwaysExpanded is set", async () => {
+    const view = render(<AddressDisclosure address={ADDRESS} alwaysExpanded />);
+
+    expect(view.getByTestId("address-disclosure-full")).toBeTruthy();
+    expect(view.getByTestId("address-disclosure-full-text").textContent).toBe(
+      ADDRESS,
+    );
+    expect(
+      view.queryByRole("button", { name: "Show full address" }),
+    ).toBeNull();
+    expect(
+      view.queryByRole("button", { name: "Hide full address" }),
+    ).toBeNull();
+
+    fireEvent.click(view.getByRole("button", { name: "Copy address" }));
+    await waitFor(() => {
+      expect(copyToClipboard).toHaveBeenCalledWith(ADDRESS);
+    });
+    await waitFor(() => {
+      expect(view.getByRole("button", { name: "Address copied" })).toBeTruthy();
+    });
   });
 });
