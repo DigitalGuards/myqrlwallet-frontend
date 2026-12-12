@@ -1,5 +1,5 @@
 import type { BlockchainSelection } from "@/utils/storage/storage";
-import { IS_NATIVE_BUILD, IS_V3_PROFILE } from "./runtimeProfile";
+import { IS_NATIVE_BUILD, IS_V3_PROFILE, setV3TestnetChain } from "./runtimeProfile";
 import { MAINNET_V3_ID, NO_MAINNET_BUILD, TESTNET_V3_ID, v3Profile } from "./deploymentProfile";
 import type { NetworkConfig } from "./deploymentProfile";
 
@@ -39,6 +39,8 @@ const v3Env = {
 };
 
 const profile = IS_V3_PROFILE ? v3Profile(v3Env, IS_NATIVE_BUILD) : null;
+// Transaction history follows the chain the v3 test network is pinned to.
+if (profile) setV3TestnetChain(profile.testnet.network.expectedChainId ?? "");
 // The deployment the build starts on. Build-wide values (the wallet API for
 // the relay and IPFS, the footer explorer link) follow it.
 const v3 = profile?.initial ?? null;

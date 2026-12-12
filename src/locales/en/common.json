@@ -45,5 +45,6 @@
   "mainnetFull": "QRL 2.0 Mainnet",
   "testnetFull": "QRL 2.0 Testnet",
   "testnetV3": "Testnet v3",
+  "testnetRc1": "RC1 Testnet",
   "englishOnly": "This page is available in English only."
 }

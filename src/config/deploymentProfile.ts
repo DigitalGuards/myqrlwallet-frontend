@@ -115,6 +115,30 @@ function optionalContract(env: Record<string, unknown>, key: string): string {
   return value;
 }
 
+/** Chain ID of the QRL Foundation's QRL v2.0 RC1 Testnet (32382). */
+export const RC1_CHAIN_ID = "0x7e7e";
+
+/**
+ * The identity name of the v3 test network a build is pinned to. A build for
+ * the QRL v2.0 RC1 Testnet carries the Foundation's name for it; every other
+ * v3 build keeps the identity it had, so a 512-bit build still reads as
+ * Testnet v3. People see the catalogue name (src/i18n/networkName.ts).
+ */
+export function v3NetworkName(expectedChainId: string): string {
+  return expectedChainId === RC1_CHAIN_ID
+    ? "QRL v2.0 RC1 Testnet"
+    : "QRL Testnet v3 (Private)";
+}
+
+/**
+ * The wallet API route that serves transaction history for a v3 test network
+ * pinned to `expectedChainId`: rc1 for the QRL v2.0 RC1 Testnet, and testnet
+ * for every other chain, the route those builds have always used.
+ */
+export function v3HistoryNetwork(expectedChainId: string): "testnet" | "rc1" {
+  return expectedChainId === RC1_CHAIN_ID ? "rc1" : "testnet";
+}
+
 export function v3Deployment(env: Record<string, unknown>) {
   const expectedChainId = canonicalChainId(env["VITE_V3_CHAIN_ID"]);
   const genesisHash = env["VITE_V3_GENESIS_HASH"];
@@ -128,7 +152,7 @@ export function v3Deployment(env: Record<string, unknown>) {
   const serverUrl = requiredUrl(env, "VITE_V3_SERVER_URL");
   const network: NetworkConfig = {
     id: TESTNET_V3_ID,
-    name: "QRL Testnet v3 (Private)",
+    name: v3NetworkName(expectedChainId),
     url: requiredUrl(env, "VITE_V3_RPC_URL"),
     explorer: explorerUrl,
     expectedChainId,

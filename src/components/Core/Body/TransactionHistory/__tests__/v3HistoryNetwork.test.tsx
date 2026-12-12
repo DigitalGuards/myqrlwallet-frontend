@@ -9,7 +9,7 @@ jest.mock("@/components/SEO/SEO", () => ({ SEO: () => null }));
 import { cleanup, render, screen } from "@testing-library/react";
 import axios from "axios";
 import type { AxiosRequestConfig } from "axios";
-import { historyNetwork } from "@/config/runtimeProfile";
+import { historyNetwork, setV3TestnetChain } from "@/config/runtimeProfile";
 import TransactionHistory from "../TransactionHistory";
 import { TransactionHistoryPopup } from "../../AccountList/ActiveAccount/TransactionHistoryPopup";
 
@@ -160,6 +160,23 @@ describe("v3 request assertion correlation", () => {
     controller.abort();
     expect(expectV3HistoryRequest).not.toThrow();
   });
+});
+
+it("routes the history of a build pinned to the RC1 test network through the rc1 route", async () => {
+  setV3TestnetChain("0x7e7e");
+  try {
+    expect(historyNetwork("TEST_NET_V3")).toBe("rc1");
+    render(<TransactionHistory />);
+    await screen.findByRole("button", { name: "No more transactions" });
+    expect(post).toHaveBeenCalledWith(
+      "https://v3-wallet.example/api/tx-history",
+      expect.objectContaining({ network: "rc1", page: 1 }),
+      expect.anything(),
+    );
+  } finally {
+    setV3TestnetChain("0x301826");
+  }
+  expect(historyNetwork("TEST_NET_V3")).toBe("testnet");
 });
 
 it.each(["TEST_NET", "MAIN_NET", "unknown"])(

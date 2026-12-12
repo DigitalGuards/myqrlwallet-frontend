@@ -45,6 +45,32 @@ it("names the v3 test network in English text by its display name", () => {
   ).toBe("Resolving alice.qrl on Testnet v3.");
 });
 
+// The identity a build pinned to the QRL v2.0 RC1 Testnet carries.
+const RC1 = "QRL v2.0 RC1 Testnet";
+
+it.each([
+  ["en", "RC1 Testnet"],
+  ["de", "RC1-Testnetz"],
+  ["es", "Red de prueba RC1"],
+  ["ru", "Тестовая сеть RC1"],
+  ["zh-CN", "RC1 测试网"],
+] as const)("%s shows the RC1 test network as %s", async (language, shown) => {
+  await applyLanguage(language);
+  expect(networkName(RC1, i18n.getFixedT(language, "common"))).toBe(shown);
+  const t = i18n.getFixedT(language, [
+    "transfer",
+    "common",
+    "settings",
+  ] as const);
+  const text = transferMessage(`Resolving alice.qrl on ${RC1}.`, t);
+  expect(text).toContain(shown);
+  expect(text).not.toContain(RC1);
+});
+
+it("names the RC1 test network in English text by its display name", () => {
+  expect(englishNetworkName(RC1)).toBe("RC1 Testnet");
+});
+
 it("keeps names it does not know", () => {
   expect(englishNetworkName("chain 0x99")).toBe("chain 0x99");
   expect(networkName("Example network", i18n.getFixedT("en", "common"))).toBe(
