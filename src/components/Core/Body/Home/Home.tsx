@@ -156,7 +156,7 @@ const Home = observer(() => {
                 <Card className="w-full relative overflow-hidden surface-ember">
                   <DecorativeAccountVideo />
                   <div className="relative z-10">
-                    <CardContent className="pt-6">
+                    <CardContent className="pt-5 pb-4">
                       <ActiveAccountDisplay
                         onShowAddress={() => {
                           setReceiveOpen(true);
