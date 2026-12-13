@@ -15,6 +15,10 @@ exports[`preserves origin/dev English: ActiveAccountDisplay 1`] = `
         "aria-label",
         "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
       ],
+      [
+        "title",
+        "Copy address",
+      ],
     ],
   ],
   "text": "123.00QuantaQ11111111...11111111...11111111Show full",
@@ -249,6 +253,10 @@ exports[`preserves origin/dev English: Home 1`] = `
       [
         "aria-label",
         "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+      ],
+      [
+        "title",
+        "Copy address",
       ],
     ],
     [
@@ -593,18 +601,8 @@ exports[`preserves origin/dev English: ReceivePopup 1`] = `
         "Copy address",
       ],
     ],
-    [
-      [
-        "aria-label",
-        "Show full address",
-      ],
-      [
-        "title",
-        "Show full address",
-      ],
-    ],
   ],
-  "text": "Receive Quanta×Share this address or QR code to receive Quanta.",
+  "text": "Receive Quanta×Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Copy addressShare this address or QR code to receive Quanta.",
 }
 `;
 

@@ -365,9 +365,7 @@ try {
     await page
       .getByRole("heading", { name: catalogs.home.receiveQuanta })
       .waitFor();
-    await page
-      .getByRole("button", { name: catalogs.common.showAddress, exact: true })
-      .click();
+    await page.getByTestId("address-disclosure-full").waitFor();
     await snapshot("receive");
     await page
       .getByRole("button", { name: catalogs.common.close, exact: true })
