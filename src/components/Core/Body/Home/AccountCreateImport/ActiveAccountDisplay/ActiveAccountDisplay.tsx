@@ -1,15 +1,17 @@
 import { logger } from "@/utils/log";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useStore } from "../../../../../../stores/store";
 import { observer } from "mobx-react-lite";
-import { Copy, Check, RefreshCw } from "lucide-react";
+import { Copy, Check, Maximize2, RefreshCw } from "lucide-react";
 import { formatBalance } from "@/utils/formatting";
 import { copyToClipboard } from "@/utils/nativeApp";
 import { SlotBalance } from "./SlotBalance";
-import { QrlAddress } from "@/components/UI/QrlAddress";
+import { CompactAddressText } from "@/components/UI/QrlAddress";
 
 export const ActiveAccountDisplay = observer(
   ({ onShowAddress }: { onShowAddress: () => void }) => {
+    const { t } = useTranslation("common");
     const { qrlStore } = useStore();
     const {
       activeAccount,
@@ -143,24 +145,47 @@ export const ActiveAccountDisplay = observer(
           </div>
         )}
         <div className="flex justify-center">
-          <div
-            className="active-account-address inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-identity-accent/30 bg-identity-accent/[0.08] px-3 sm:px-4 py-1.5 text-[clamp(0.6rem,2.5vw,0.875rem)] group cursor-pointer backdrop-blur-sm transition-colors hover:border-identity-accent/60"
-            onClick={() => {
-              handleCopy(accountAddress, "address").catch((error: unknown) => {
-                logger.error("Failed to copy address:", error);
-              });
-            }}
-          >
-            <QrlAddress
-              address={accountAddress}
-              onShowFull={onShowAddress}
-              addressClassName="text-identity-accent"
+          <div className="active-account-address inline-flex max-w-full items-stretch overflow-hidden rounded-lg border border-identity-accent/20 bg-black/25 text-[clamp(0.65rem,2.5vw,0.8125rem)]">
+            <button
+              type="button"
+              className="inline-flex min-w-0 cursor-pointer items-center gap-2 px-3 py-1.5 text-identity-accent transition-colors hover:bg-identity-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              aria-label={t("qrlAddress", { address: accountAddress })}
+              title={
+                copiedItem === "address" ? t("addressCopied") : t("copyAddress")
+              }
+              onClick={() => {
+                handleCopy(accountAddress, "address").catch(
+                  (error: unknown) => {
+                    logger.error("Failed to copy address:", error);
+                  },
+                );
+              }}
+            >
+              <CompactAddressText address={accountAddress} />
+              {copiedItem === "address" ? (
+                <Check
+                  className="h-3.5 w-3.5 shrink-0 text-success"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Copy
+                  className="h-3.5 w-3.5 shrink-0 text-identity-accent/70"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+            <span
+              className="w-px self-stretch bg-identity-accent/20"
+              aria-hidden="true"
             />
-            {copiedItem === "address" ? (
-              <Check className="w-3.5 h-3.5 text-success" />
-            ) : (
-              <Copy className="w-3.5 h-3.5 text-identity-accent/60" />
-            )}
+            <button
+              type="button"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-identity-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              onClick={onShowAddress}
+            >
+              <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{t("showFull")}</span>
+            </button>
           </div>
         </div>
       </div>
