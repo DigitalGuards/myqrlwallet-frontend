@@ -123,7 +123,7 @@ export const ActiveAccountDisplay = observer(
           </span>
         </div>
         {showsFiatValue && qrlPrice > 0 && (
-          <div className="flex items-center justify-center gap-2 text-sm mt-1 mb-4 font-numeric">
+          <div className="flex items-center justify-center gap-2 text-sm mt-1 font-numeric">
             <span className="text-muted-foreground">
               ≈ $
               {activeAccountBalanceUsd.toLocaleString("en-US", {
@@ -144,11 +144,11 @@ export const ActiveAccountDisplay = observer(
             )}
           </div>
         )}
-        <div className="flex justify-center">
+        <div className="flex justify-center mt-2">
           <div className="active-account-address inline-flex max-w-full items-stretch overflow-hidden rounded-lg border border-identity-accent/20 bg-black/25 text-[clamp(0.65rem,2.5vw,0.8125rem)]">
             <button
               type="button"
-              className="inline-flex min-w-0 cursor-pointer items-center gap-2 px-3 py-1.5 text-identity-accent transition-colors hover:bg-identity-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 px-2.5 py-1 text-identity-accent transition-colors hover:bg-identity-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               aria-label={t("qrlAddress", { address: accountAddress })}
               title={
                 copiedItem === "address" ? t("addressCopied") : t("copyAddress")
@@ -180,7 +180,7 @@ export const ActiveAccountDisplay = observer(
             />
             <button
               type="button"
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-identity-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-identity-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               onClick={onShowAddress}
             >
               <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
