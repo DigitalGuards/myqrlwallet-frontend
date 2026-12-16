@@ -263,20 +263,71 @@ function setItemAtWalletEpoch(
   throw new Error("Wallet identity changed during sensitive storage write");
 }
 
+export type ListKind = "token" | "hiddenToken" | "nft" | "hiddenNft";
+
+const LIST_IDENTIFIERS: Record<ListKind, string> = {
+  token: TOKEN_LIST_IDENTIFIER,
+  hiddenToken: HIDDEN_TOKENS_IDENTIFIER,
+  nft: NFT_LIST_IDENTIFIER,
+  hiddenNft: HIDDEN_NFTS_IDENTIFIER,
+};
+
+const CHAIN_TAG_PATTERN = /^g[0-9a-f]+$/;
+
 /**
- * Token list - keyed by `${toTemplateString(blockchain)}_${account}` (mirrors the NFT
- * list) so manually-added tokens from one wallet/chain never bleed
- * into another and survive logout/re-import of the same account.
- * Returns `[]` when either scope component is empty (caller bootstrap
- * typically races init). Replaces the older global key which leaked
- * across accounts on switch and across networks on chain switch.
+ * Short tag of the chain a network id currently points at: `g` plus hex
+ * characters 2 to 18 of the pinned block 0 hash. A network keeps its id when
+ * the chain behind it is replaced, so the tag keeps lists of the old chain out
+ * of the new one. Empty when the network has no pinned genesis hash (the
+ * non-v3 profile, or an unpinned network): its keys keep the untagged format.
+ * Looked up on every call so it follows the configured network list.
  */
+function chainTag(blockchain: BlockchainSelection): string {
+  const id = toTemplateString(blockchain);
+  const hash = AVAILABLE_NETWORKS.find((network) => network.id === id)?.genesisHash;
+  if (typeof hash !== "string" || !/^0x[0-9a-fA-F]{16,}$/.test(hash)) return "";
+  return `g${hash.slice(2, 18).toLowerCase()}`;
+}
+
+function scopePrefix(blockchain: BlockchainSelection, account: string): string {
+  return `${toTemplateString(blockchain)}_${account.toLowerCase()}_`;
+}
+
+/**
+ * Account-scoped list keys: `${network}_${account}_${tag}_${IDENTIFIER}`, or
+ * the untagged `${network}_${account}_${IDENTIFIER}` when the network has no
+ * chain tag. The identifier stays the suffix so removeKeysEndingWith still
+ * finds every variant. Replaces the older global key which leaked across
+ * accounts on switch and across networks on chain switch.
+ */
+function scopedKey(
+  kind: ListKind,
+  blockchain: BlockchainSelection,
+  account: string,
+  tag: string = chainTag(blockchain),
+): string {
+  return `${scopePrefix(blockchain, account)}${tag ? `${tag}_` : ""}${LIST_IDENTIFIERS[kind]}`;
+}
+
+/** The pre-tag key of a (network, account) list. */
+function legacyScopedKey(kind: ListKind, blockchain: BlockchainSelection, account: string) {
+  return scopedKey(kind, blockchain, account, "");
+}
+
 function tokenListKey(blockchain: BlockchainSelection, account: string) {
-  return `${toTemplateString(blockchain)}_${account.toLowerCase()}_${TOKEN_LIST_IDENTIFIER}`;
+  return scopedKey("token", blockchain, account);
 }
 
 function hiddenTokensKey(blockchain: BlockchainSelection, account: string) {
-  return `${toTemplateString(blockchain)}_${account.toLowerCase()}_${HIDDEN_TOKENS_IDENTIFIER}`;
+  return scopedKey("hiddenToken", blockchain, account);
+}
+
+function nftListKey(blockchain: BlockchainSelection, account: string) {
+  return scopedKey("nft", blockchain, account);
+}
+
+function hiddenNftsKey(blockchain: BlockchainSelection, account: string) {
+  return scopedKey("hiddenNft", blockchain, account);
 }
 
 function removeKeysEndingWith(suffix: string): void {
@@ -291,18 +342,31 @@ function removeKeysEndingWith(suffix: string): void {
 }
 
 /**
- * NFT list - keyed by `${toTemplateString(blockchain)}_${account}` so collectibles from
- * one wallet/chain never bleed into another. Returns `[]` when either
- * scope component is empty (caller's bootstrap typically races init).
- * Replaces the older global key which leaked across accounts on
- * re-import and across networks on chain switch.
+ * Removes one account's list of the given kinds on this network: the untagged
+ * legacy key and the tagged key of every chain. Never touches another account.
  */
-function nftListKey(blockchain: BlockchainSelection, account: string) {
-  return `${toTemplateString(blockchain)}_${account.toLowerCase()}_${NFT_LIST_IDENTIFIER}`;
-}
-
-function hiddenNftsKey(blockchain: BlockchainSelection, account: string) {
-  return `${toTemplateString(blockchain)}_${account.toLowerCase()}_${HIDDEN_NFTS_IDENTIFIER}`;
+function removeAccountListVariants(
+  kinds: readonly ListKind[],
+  blockchain: BlockchainSelection,
+  account: string,
+): void {
+  const prefix = scopePrefix(blockchain, account);
+  const identifiers = kinds.map((kind) => LIST_IDENTIFIERS[kind]);
+  const toRemove: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key?.startsWith(prefix)) continue;
+    const rest = key.slice(prefix.length);
+    const matches = identifiers.some((identifier) => {
+      if (rest === identifier) return true;
+      const tail = `_${identifier}`;
+      return rest.endsWith(tail) && CHAIN_TAG_PATTERN.test(rest.slice(0, -tail.length));
+    });
+    if (matches) toRemove.push(key);
+  }
+  toRemove.forEach((k) => {
+    localStorage.removeItem(k);
+  });
 }
 
 /**
@@ -393,8 +457,57 @@ const StorageUtil = {
   clearTokenList: (blockchain: BlockchainSelection, account: string): Promise<void> => {
     return runAsPromise(() => {
       if (!blockchain || !account) return;
-      localStorage.removeItem(tokenListKey(blockchain, account));
+      // Removes the account's list: legacy key and every chain's tagged key.
+      removeAccountListVariants(["token"], blockchain, account);
     });
+  },
+
+  /**
+   * Reads an account list saved before lists were tagged with a chain
+   * (`${network}_${account}_${IDENTIFIER}`). Returns null when the network has
+   * no chain tag (the untagged key is then the live key), when no such key
+   * exists, or when its value is not a list.
+   */
+  getLegacyScopedList: (
+    kind: ListKind,
+    blockchain: BlockchainSelection,
+    account: string,
+  ): unknown[] | null => {
+    if (!blockchain || !account || !chainTag(blockchain)) return null;
+    const value = getItem(legacyScopedKey(kind, blockchain, account));
+    return isArray(value) ? value : null;
+  },
+
+  /** True while an untagged key of this account's list exists on a tagged network. */
+  hasLegacyScopedList: (
+    kind: ListKind,
+    blockchain: BlockchainSelection,
+    account: string,
+  ): boolean => {
+    if (!blockchain || !account || !chainTag(blockchain)) return false;
+    return localStorage.getItem(legacyScopedKey(kind, blockchain, account)) !== null;
+  },
+
+  /** Writes a hidden list (tokens or NFTs) to the current chain's key. */
+  setHiddenList: (
+    kind: "hiddenToken" | "hiddenNft",
+    blockchain: BlockchainSelection,
+    account: string,
+    list: string[],
+  ): Promise<void> => {
+    return runAsPromise(() => {
+      if (!blockchain || !account) return;
+      setItem(scopedKey(kind, blockchain, account), list);
+    });
+  },
+
+  removeLegacyScopedList: (
+    kind: ListKind,
+    blockchain: BlockchainSelection,
+    account: string,
+  ): void => {
+    if (!blockchain || !account || !chainTag(blockchain)) return;
+    localStorage.removeItem(legacyScopedKey(kind, blockchain, account));
   },
 
   /**
@@ -1045,6 +1158,7 @@ const StorageUtil = {
   clearHiddenTokens: (blockchain: BlockchainSelection, account: string): Promise<void> => {
     return runAsPromise(() => {
       if (!blockchain || !account) return;
+      // Re-show all: resets the current chain's list only.
       localStorage.removeItem(hiddenTokensKey(blockchain, account));
     });
   },
@@ -1075,7 +1189,8 @@ const StorageUtil = {
   clearNftList: (blockchain: BlockchainSelection, account: string): Promise<void> => {
     return runAsPromise(() => {
       if (!blockchain || !account) return;
-      localStorage.removeItem(nftListKey(blockchain, account));
+      // Removes the account's list: legacy key and every chain's tagged key.
+      removeAccountListVariants(["nft"], blockchain, account);
     });
   },
 
@@ -1110,6 +1225,7 @@ const StorageUtil = {
   clearHiddenNfts: (blockchain: BlockchainSelection, account: string): Promise<void> => {
     return runAsPromise(() => {
       if (!blockchain || !account) return;
+      // Re-show all: resets the current chain's list only.
       localStorage.removeItem(hiddenNftsKey(blockchain, account));
     });
   },

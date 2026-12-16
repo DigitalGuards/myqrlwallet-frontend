@@ -21,6 +21,7 @@ import { getQrlWeb3 } from "@/utils/web3";
 import { IS_V3_PROFILE } from '@/config/runtimeProfile';
 import { QRL_PROVIDER } from "@/config";
 import { StorageUtil } from "@/utils/storage";
+import { migrateLegacyNftLists } from "@/utils/storage/chainScopedMigration";
 import { deriveHexSeedAsync } from "@/utils/crypto";
 import { isDesktop, desktopSigner } from "@/desktop/bridge";
 import {
@@ -242,8 +243,34 @@ class NftStore {
     );
   }
 
+  // Moves lists saved before they carried a chain tag into the current
+  // chain's keys, keeping only entries the current chain still confirms.
+  // Pending while the old key exists; an RPC failure defers it to the next
+  // load and never throws.
+  // Returns false when the active scope changed during the wait, so the
+  // caller stops and leaves the load to the newer account change.
+  private async migrateUntaggedLists(
+    blockchain: BlockchainSelection,
+    account: string,
+  ): Promise<boolean> {
+    if (!blockchain || !account) return true;
+    if (
+      !StorageUtil.hasLegacyScopedList("nft", blockchain, account) &&
+      !StorageUtil.hasLegacyScopedList("hiddenNft", blockchain, account)
+    )
+      return true;
+    const rpcUrl = QRL_PROVIDER[blockchainKey(blockchain)].url;
+    await migrateLegacyNftLists(blockchain, account, rpcUrl);
+    const now = this.scope;
+    return (
+      now.blockchain === blockchain &&
+      now.account.toLowerCase() === account.toLowerCase()
+    );
+  }
+
   async initialize() {
     const { blockchain, account } = this.scope;
+    if (!(await this.migrateUntaggedLists(blockchain, account))) return;
     const persisted = await StorageUtil.getNftList(blockchain, account);
     runInAction(() => {
       this.nftList = persisted;
@@ -261,6 +288,7 @@ class NftStore {
     // needed; the old account's list stays under its own key for when
     // the user switches back.
     const blockchain = this.qrlStore.qrlConnection.blockchain;
+    if (!(await this.migrateUntaggedLists(blockchain, newActiveAccount))) return;
     const persisted = await StorageUtil.getNftList(blockchain, newActiveAccount);
     const hidden = await StorageUtil.getHiddenNfts(blockchain, newActiveAccount);
     runInAction(() => {

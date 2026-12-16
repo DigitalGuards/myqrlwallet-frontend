@@ -163,7 +163,7 @@ describe("testnet storage", () => {
     );
   });
 
-  it("keeps the testnet keys byte-identical and gives mainnet its own", async () => {
+  it("tags the token and NFT keys with the chain and gives mainnet its own", async () => {
     mockAvailableIds = ["TEST_NET_V3", "MAIN_NET_V3"];
     await StorageUtil.setBlockChain("TEST_NET_V3");
     await StorageUtil.setActiveAccount("TEST_NET_V3", ACCOUNT);
@@ -178,8 +178,8 @@ describe("testnet storage", () => {
         SELECTION_KEY,
         "TEST_NET_V3_QIP55_ACTIVE_ACCOUNT",
         "TEST_NET_V3_QIP55_ACCOUNT_LIST",
-        `TEST_NET_V3_${ACCOUNT.toLowerCase()}_TOKEN_LIST_V3`,
-        `TEST_NET_V3_${ACCOUNT.toLowerCase()}_NFT_LIST_V3`,
+        `TEST_NET_V3_${ACCOUNT.toLowerCase()}_gabababababababab_TOKEN_LIST_V3`,
+        `TEST_NET_V3_${ACCOUNT.toLowerCase()}_gabababababababab_NFT_LIST_V3`,
       ].sort(),
     );
     await StorageUtil.setActiveAccount("MAIN_NET_V3", ACCOUNT);
@@ -194,7 +194,7 @@ describe("testnet storage", () => {
       [
         "MAIN_NET_V3_QIP55_ACTIVE_ACCOUNT",
         "MAIN_NET_V3_QIP55_ACCOUNT_LIST",
-        `MAIN_NET_V3_${ACCOUNT.toLowerCase()}_TOKEN_LIST_V3`,
+        `MAIN_NET_V3_${ACCOUNT.toLowerCase()}_gcdcdcdcdcdcdcdcd_TOKEN_LIST_V3`,
       ].sort(),
     );
   });

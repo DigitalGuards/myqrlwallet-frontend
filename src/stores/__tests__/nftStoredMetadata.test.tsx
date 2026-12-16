@@ -15,6 +15,7 @@ import { malformed } from "@/test-utils/malformed";
 import { deferred } from "@/test-utils/deferred";
 
 jest.mock("@/config", () => ({
+  AVAILABLE_NETWORKS: [],
   QRL_PROVIDER: { TEST_NET: { id: "TEST_NET", url: "https://rpc.invalid" } },
   getNFTDiscoveryApiUrl: () => "https://explorer.invalid/nfts",
 }));
