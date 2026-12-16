@@ -120,6 +120,7 @@ const Home = observer(() => {
         keywords={t("home:seoKeywords")}
       />
       <PageShell
+        compactTitle
         title={
           activeAccount.accountAddress
             ? t("home:activeAccount")

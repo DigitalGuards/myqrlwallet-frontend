@@ -8,6 +8,7 @@ import { formatBalance } from "@/utils/formatting";
 import { copyToClipboard } from "@/utils/nativeApp";
 import { SlotBalance } from "./SlotBalance";
 import { CompactAddressText } from "@/components/UI/QrlAddress";
+import { showFullLabelClass } from "./showFullLabel";
 
 export const ActiveAccountDisplay = observer(
   ({ onShowAddress }: { onShowAddress: () => void }) => {
@@ -161,7 +162,12 @@ export const ActiveAccountDisplay = observer(
                 );
               }}
             >
-              <CompactAddressText address={accountAddress} />
+              {/* First and last part only, so the chip stays on one line on a
+                  narrow phone. Show full opens the whole address. */}
+              <CompactAddressText
+                address={accountAddress}
+                compactFormat="short"
+              />
               {copiedItem === "address" ? (
                 <Check
                   className="h-3.5 w-3.5 shrink-0 text-success"
@@ -180,11 +186,16 @@ export const ActiveAccountDisplay = observer(
             />
             <button
               type="button"
+              aria-label={t("showFull")}
               className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-identity-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               onClick={onShowAddress}
             >
               <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t("showFull")}</span>
+              {/* The word hides on a phone too narrow for it beside the
+                  address, leaving the icon; aria-label keeps the name. */}
+              <span className={showFullLabelClass(t("showFull"))}>
+                {t("showFull")}
+              </span>
             </button>
           </div>
         </div>

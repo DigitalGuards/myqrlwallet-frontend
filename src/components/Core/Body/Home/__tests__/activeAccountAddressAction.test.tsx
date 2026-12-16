@@ -111,7 +111,9 @@ it("opens Receive through Show full without expanding or copying the wallet addr
 
   expect(onShowAddress).toHaveBeenCalledTimes(1);
   expect(copyToClipboard).not.toHaveBeenCalled();
-  expect(view.getByText("Qd5812F6C...e547985f...8A9A8B72")).toBeTruthy();
+  // The chip shows the first and last part only, so it fits one line.
+  expect(view.getByText("Qd5812F6C...8A9A8B72")).toBeTruthy();
+  expect(view.queryByText("Qd5812F6C...e547985f...8A9A8B72")).toBeNull();
   expect(view.queryByRole("button", { name: "Show less" })).toBeNull();
   expect(view.container.querySelector('[data-address-mode="full"]')).toBeNull();
 });
