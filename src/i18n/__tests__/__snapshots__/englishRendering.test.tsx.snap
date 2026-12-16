@@ -20,6 +20,12 @@ exports[`preserves origin/dev English: ActiveAccountDisplay 1`] = `
         "Copy address",
       ],
     ],
+    [
+      [
+        "aria-label",
+        "Show full",
+      ],
+    ],
   ],
   "text": "123.00QuantaQ11111111...11111111Show full",
 }
@@ -257,6 +263,12 @@ exports[`preserves origin/dev English: Home 1`] = `
       [
         "title",
         "Copy address",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Show full",
       ],
     ],
     [

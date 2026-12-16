@@ -186,12 +186,13 @@ export const ActiveAccountDisplay = observer(
             />
             <button
               type="button"
+              aria-label={t("showFull")}
               className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-identity-accent/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               onClick={onShowAddress}
             >
               <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {/* On a phone too narrow for the word beside the address only
-                  the icon shows; the button keeps its name. */}
+              {/* The word hides on a phone too narrow for it beside the
+                  address, leaving the icon; aria-label keeps the name. */}
               <span className={showFullLabelClass(t("showFull"))}>
                 {t("showFull")}
               </span>
