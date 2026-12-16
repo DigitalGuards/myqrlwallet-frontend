@@ -161,7 +161,12 @@ export const ActiveAccountDisplay = observer(
                 );
               }}
             >
-              <CompactAddressText address={accountAddress} />
+              {/* First and last part only, so the chip stays on one line on a
+                  narrow phone. Show full opens the whole address. */}
+              <CompactAddressText
+                address={accountAddress}
+                compactFormat="short"
+              />
               {copiedItem === "address" ? (
                 <Check
                   className="h-3.5 w-3.5 shrink-0 text-success"
@@ -184,7 +189,9 @@ export const ActiveAccountDisplay = observer(
               onClick={onShowAddress}
             >
               <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t("showFull")}</span>
+              {/* Under 341px the word would push the address onto two lines,
+                  so only the icon shows; the button keeps its name. */}
+              <span className="max-[340px]:sr-only">{t("showFull")}</span>
             </button>
           </div>
         </div>

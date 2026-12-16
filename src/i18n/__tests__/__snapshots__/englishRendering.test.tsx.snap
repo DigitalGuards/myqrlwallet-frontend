@@ -21,7 +21,7 @@ exports[`preserves origin/dev English: ActiveAccountDisplay 1`] = `
       ],
     ],
   ],
-  "text": "123.00QuantaQ11111111...11111111...11111111Show full",
+  "text": "123.00QuantaQ11111111...11111111Show full",
 }
 `;
 
@@ -296,7 +296,7 @@ exports[`preserves origin/dev English: Home 1`] = `
       ],
     ],
   ],
-  "text": "Active accountTESTNET123.00QuantaQ11111111...11111111...11111111Show fullTransferHistoryReceiveTokensNameSymbolToken AddressBalanceActionsExample tokenEXQ11111111...11111111Show fullCopy1.2345NFTs1 collectionExample collection1 item · ERC-721 · Q11111111...11111111...11111111",
+  "text": "Active accountTESTNET123.00QuantaQ11111111...11111111Show fullTransferHistoryReceiveTokensNameSymbolToken AddressBalanceActionsExample tokenEXQ11111111...11111111Show fullCopy1.2345NFTs1 collectionExample collection1 item · ERC-721 · Q11111111...11111111...11111111",
 }
 `;
 

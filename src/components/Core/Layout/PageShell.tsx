@@ -15,6 +15,14 @@ type PageShellProps = {
    * slot so this shell stays free of the router.
    */
   back?: ReactNode;
+  /**
+   * For a short title with a small action (Home: scan button and network
+   * badge). The title reserves less room, so on a narrow phone the action
+   * stays on the title's row; the title wraps first, and the action moves
+   * below it only on the narrowest screens. A page with a subtitle keeps the
+   * default, so the subtitle is not squeezed beside the action.
+   */
+  compactTitle?: boolean;
   children: ReactNode;
 };
 
@@ -25,6 +33,7 @@ export function PageShell({
   width = "default",
   seoTitle,
   back,
+  compactTitle = false,
   children,
 }: PageShellProps) {
   return (
@@ -42,7 +51,14 @@ export function PageShell({
       >
         {back}
         <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-[1_1_16rem]">
+          <div
+            className={cn(
+              "min-w-0",
+              compactTitle && !subtitle
+                ? "flex-[1_1_8rem]"
+                : "flex-[1_1_16rem]",
+            )}
+          >
             <h1 className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
               {title}
             </h1>
