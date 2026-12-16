@@ -8,6 +8,7 @@ import { formatBalance } from "@/utils/formatting";
 import { copyToClipboard } from "@/utils/nativeApp";
 import { SlotBalance } from "./SlotBalance";
 import { CompactAddressText } from "@/components/UI/QrlAddress";
+import { showFullLabelClass } from "./showFullLabel";
 
 export const ActiveAccountDisplay = observer(
   ({ onShowAddress }: { onShowAddress: () => void }) => {
@@ -189,9 +190,11 @@ export const ActiveAccountDisplay = observer(
               onClick={onShowAddress}
             >
               <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {/* Under 341px the word would push the address onto two lines,
-                  so only the icon shows; the button keeps its name. */}
-              <span className="max-[340px]:sr-only">{t("showFull")}</span>
+              {/* On a phone too narrow for the word beside the address only
+                  the icon shows; the button keeps its name. */}
+              <span className={showFullLabelClass(t("showFull"))}>
+                {t("showFull")}
+              </span>
             </button>
           </div>
         </div>
