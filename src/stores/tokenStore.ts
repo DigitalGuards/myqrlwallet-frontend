@@ -263,7 +263,12 @@ class TokenStore {
     if (!blockchain || !account) return;
 
     const legacyTokens = StorageUtil.getLegacyGlobalTokenList();
-    if (Number(propertyValue(legacyTokens, "length")) > 0) {
+    if (Number(propertyValue(legacyTokens, "length")) > 0 && StorageUtil.hasChainTag(blockchain)) {
+      // A tagged network cannot tell which chain the global list came from.
+      // Park it in the account's untagged legacy key: the chain check that
+      // runs next keeps only what the current chain still confirms.
+      StorageUtil.mergeIntoLegacyTokenList(blockchain, account, tokenListValue(legacyTokens));
+    } else if (Number(propertyValue(legacyTokens, "length")) > 0) {
       const existing = await StorageUtil.getTokenList(blockchain, account);
       const seen = new Set(tokenListValue(existing).map((t) => t.address.toLowerCase()));
       const merged = [

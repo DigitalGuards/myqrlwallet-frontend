@@ -488,17 +488,64 @@ const StorageUtil = {
     return localStorage.getItem(legacyScopedKey(kind, blockchain, account)) !== null;
   },
 
-  /** Writes a hidden list (tokens or NFTs) to the current chain's key. */
-  setHiddenList: (
+  /** True when the network carries a chain tag (its untagged key is then legacy). */
+  hasChainTag: (blockchain: BlockchainSelection): boolean => !!chainTag(blockchain),
+
+  /**
+   * Merges tokens into the account's untagged legacy list, deduplicated by
+   * lowercase address, so the chain check that migrates it sees them.
+   */
+  mergeIntoLegacyTokenList: (
+    blockchain: BlockchainSelection,
+    account: string,
+    tokens: readonly { address: string }[],
+  ): void => {
+    if (!blockchain || !account || !chainTag(blockchain)) return;
+    const key = legacyScopedKey("token", blockchain, account);
+    const current = getItem(key);
+    const merged: unknown[] = isArray(current) ? [...current] : [];
+    const seen = new Set(
+      merged.map((item) => (isRecord(item) ? stringValue(item["address"]).toLowerCase() : "")),
+    );
+    for (const token of tokens) {
+      const lower = token.address.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      merged.push(token);
+    }
+    setItem(key, merged);
+  },
+
+  /**
+   * Epoch-aware writes for the chain migration: they throw, and write nothing
+   * that survives, when the wallet identity changed since `epoch` was read.
+   */
+  updateTokenListAtEpoch: (
+    blockchain: BlockchainSelection,
+    account: string,
+    list: TokenInterface[],
+    epoch: WalletEpoch,
+  ): void => {
+    setItemAtWalletEpoch(tokenListKey(blockchain, account), list, epoch);
+  },
+
+  updateNftListAtEpoch: (
+    blockchain: BlockchainSelection,
+    account: string,
+    list: unknown,
+    epoch: WalletEpoch,
+  ): void => {
+    setItemAtWalletEpoch(nftListKey(blockchain, account), list, epoch);
+  },
+
+  setHiddenListAtEpoch: (
     kind: "hiddenToken" | "hiddenNft",
     blockchain: BlockchainSelection,
     account: string,
     list: string[],
-  ): Promise<void> => {
-    return runAsPromise(() => {
-      if (!blockchain || !account) return;
-      setItem(scopedKey(kind, blockchain, account), list);
-    });
+    epoch: WalletEpoch,
+  ): void => {
+    setItemAtWalletEpoch(scopedKey(kind, blockchain, account), list, epoch);
   },
 
   removeLegacyScopedList: (
@@ -1158,8 +1205,10 @@ const StorageUtil = {
   clearHiddenTokens: (blockchain: BlockchainSelection, account: string): Promise<void> => {
     return runAsPromise(() => {
       if (!blockchain || !account) return;
-      // Re-show all: resets the current chain's list only.
+      // Re-show all: resets the current chain's list. The account's legacy
+      // key goes too, so a pending migration cannot bring the entries back.
       localStorage.removeItem(hiddenTokensKey(blockchain, account));
+      localStorage.removeItem(legacyScopedKey("hiddenToken", blockchain, account));
     });
   },
 
@@ -1225,8 +1274,10 @@ const StorageUtil = {
   clearHiddenNfts: (blockchain: BlockchainSelection, account: string): Promise<void> => {
     return runAsPromise(() => {
       if (!blockchain || !account) return;
-      // Re-show all: resets the current chain's list only.
+      // Re-show all: resets the current chain's list. The account's legacy
+      // key goes too, so a pending migration cannot bring the entries back.
       localStorage.removeItem(hiddenNftsKey(blockchain, account));
+      localStorage.removeItem(legacyScopedKey("hiddenNft", blockchain, account));
     });
   },
 };

@@ -8,6 +8,7 @@ import {
 } from "@/utils/web3/contractChecks";
 import { tokenListValue } from "@/constants/tokens";
 import { nftKey } from "@/utils/web3/nft";
+import { getWalletEpoch } from "@/utils/walletEpoch";
 import { logger } from "@/utils/log";
 
 /**
@@ -17,12 +18,15 @@ import { logger } from "@/utils/log";
  * token and NFT entries are kept only when the current chain still shows the
  * same contract. Hidden lists move as they are.
  *
- * A failed or timed-out RPC call (which differs from "no code") leaves the
- * legacy key and the tagged list untouched, and the next load retries.
+ * A transient RPC failure or a timeout (which differs from "no code" and from
+ * a revert) leaves the legacy key and the tagged list untouched, and the next
+ * load retries. A revert is an answer and is decided per entry.
  */
 
 const CHECK_TIMEOUT_MS = 8000;
+const MAX_CONCURRENT_CHECKS = 4;
 
+/** Each RPC call gets its own timeout; a timeout counts as a transient failure. */
 function withTimeout<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -33,6 +37,31 @@ function withTimeout<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, timeout]).finally(() => {
     clearTimeout(timer);
   });
+}
+
+/**
+ * Runs `worker` over `items`, at most MAX_CONCURRENT_CHECKS at a time. At the
+ * first failure no further item starts and the whole run rejects.
+ */
+async function runLimited<T, R>(items: readonly T[], worker: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array<R>(items.length);
+  const queue = [...items.entries()];
+  let failed = false;
+  const lane = async (): Promise<void> => {
+    for (let task = queue.shift(); task && !failed; task = queue.shift()) {
+      const [index, item] = task;
+      try {
+        results[index] = await worker(item);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(MAX_CONCURRENT_CHECKS, items.length) }, lane),
+  );
+  return results;
 }
 
 const inFlight = new Map<string, Promise<void>>();
@@ -48,15 +77,18 @@ function once(key: string, run: () => Promise<void>): Promise<void> {
 }
 
 function stringList(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string")
-    : [];
+  return isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function sameText(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
 async function migrateHidden(
   kind: "hiddenToken" | "hiddenNft",
   blockchain: BlockchainSelection,
   account: string,
+  epoch: string,
 ): Promise<void> {
   if (!StorageUtil.hasLegacyScopedList(kind, blockchain, account)) return;
   const legacy = StorageUtil.getLegacyScopedList(kind, blockchain, account);
@@ -70,7 +102,7 @@ async function migrateHidden(
     seen.add(item.toLowerCase());
     merged.push(item);
   }
-  await StorageUtil.setHiddenList(kind, blockchain, account, merged);
+  StorageUtil.setHiddenListAtEpoch(kind, blockchain, account, merged, epoch);
   StorageUtil.removeLegacyScopedList(kind, blockchain, account);
 }
 
@@ -87,7 +119,9 @@ export function migrateLegacyTokenLists(
   if (!blockchain || !account) return Promise.resolve();
   return once(scopeId("token", blockchain, account), async () => {
     try {
-      await migrateHidden("hiddenToken", blockchain, account);
+      // Read before any RPC wait: a wallet removal in between changes it.
+      const epoch = getWalletEpoch();
+      await migrateHidden("hiddenToken", blockchain, account, epoch);
       if (!StorageUtil.hasLegacyScopedList("token", blockchain, account)) return;
       const legacy = StorageUtil.getLegacyScopedList("token", blockchain, account);
       if (legacy === null) return;
@@ -96,16 +130,29 @@ export function migrateLegacyTokenLists(
         (item): item is Record<string, unknown> & { address: string } =>
           isRecord(item) && typeof item["address"] === "string",
       );
-      const verdicts = await withTimeout(
-        Promise.all(
-          entries.map(async (entry) => {
-            if (!(await hasContractCode(entry.address, rpcUrl))) return false;
-            const symbol = await fetchTokenSymbol(entry.address, rpcUrl);
-            return typeof entry["symbol"] === "string" && symbol === entry["symbol"];
-          }),
-        ),
-      );
-      const kept = entries.filter((_, index) => verdicts[index]);
+      // One check per address. A value of null means no code at the address,
+      // undefined means symbol() reverted or could not be decoded.
+      const firstSeen = new Map<string, string>();
+      for (const entry of entries) {
+        const lower = entry.address.toLowerCase();
+        if (!firstSeen.has(lower)) firstSeen.set(lower, entry.address);
+      }
+      const addresses = [...firstSeen.keys()];
+      const onChain = new Map<string, string | undefined | null>();
+      const checked = await runLimited([...firstSeen.values()], async (address) => {
+        if (!(await withTimeout(hasContractCode(address, rpcUrl)))) return null;
+        return withTimeout(fetchTokenSymbol(address, rpcUrl));
+      });
+      addresses.forEach((address, index) => onChain.set(address, checked[index]));
+
+      const kept = entries.filter((entry) => {
+        const symbol = onChain.get(entry.address.toLowerCase());
+        return (
+          typeof symbol === "string" &&
+          typeof entry["symbol"] === "string" &&
+          sameText(symbol, entry["symbol"])
+        );
+      });
 
       const existing = await StorageUtil.getTokenList(blockchain, account);
       const merged: unknown[] = isArray(existing) ? [...existing] : [];
@@ -118,7 +165,7 @@ export function migrateLegacyTokenLists(
         seen.add(key);
         merged.push(entry);
       }
-      await StorageUtil.updateTokenList(blockchain, account, tokenListValue(merged));
+      StorageUtil.updateTokenListAtEpoch(blockchain, account, tokenListValue(merged), epoch);
       StorageUtil.removeLegacyScopedList("token", blockchain, account);
     } catch (error) {
       logger.warn("Legacy token list migration deferred:", error);
@@ -135,7 +182,8 @@ export function migrateLegacyNftLists(
   if (!blockchain || !account) return Promise.resolve();
   return once(scopeId("nft", blockchain, account), async () => {
     try {
-      await migrateHidden("hiddenNft", blockchain, account);
+      const epoch = getWalletEpoch();
+      await migrateHidden("hiddenNft", blockchain, account, epoch);
       if (!StorageUtil.hasLegacyScopedList("nft", blockchain, account)) return;
       const legacy = StorageUtil.getLegacyScopedList("nft", blockchain, account);
       if (legacy === null) return;
@@ -144,33 +192,38 @@ export function migrateLegacyNftLists(
         (item): item is Record<string, unknown> & { contractAddress: string } =>
           isRecord(item) && typeof item["contractAddress"] === "string",
       );
+      const savedName = (entry: Record<string, unknown>): string =>
+        typeof entry["collectionName"] === "string" ? entry["collectionName"] : "";
       // One check per contract, however many token ids the account saved.
-      const checks = new Map<string, Promise<{ code: boolean; name?: string }>>();
-      const check = (address: string, needName: boolean) => {
-        const key = `${address.toLowerCase()}|${needName}`;
-        let pending = checks.get(key);
-        if (!pending) {
-          pending = (async () => {
-            if (!(await hasContractCode(address, rpcUrl))) return { code: false };
-            return needName
-              ? { code: true, name: await fetchNftCollectionName(address, rpcUrl) }
-              : { code: true };
-          })();
-          checks.set(key, pending);
-        }
-        return pending;
-      };
-      const verdicts = await withTimeout(
-        Promise.all(
-          entries.map(async (entry) => {
-            const saved = entry["collectionName"];
-            const needName = typeof saved === "string" && saved !== "";
-            const result = await check(entry.contractAddress, needName);
-            return result.code && (!needName || result.name === saved);
-          }),
-        ),
+      const firstSeenContract = new Map<string, string>();
+      for (const entry of entries) {
+        const lower = entry.contractAddress.toLowerCase();
+        if (!firstSeenContract.has(lower)) firstSeenContract.set(lower, entry.contractAddress);
+      }
+      const contracts = [...firstSeenContract.keys()];
+      const needsName = new Set(
+        entries.filter((entry) => savedName(entry) !== "").map((e) => e.contractAddress.toLowerCase()),
       );
-      const kept = entries.filter((_, index) => verdicts[index]);
+      const onChain = new Map<string, { code: boolean; name?: string }>();
+      const checked = await runLimited([...firstSeenContract.values()], async (address) => {
+        if (!(await withTimeout(hasContractCode(address, rpcUrl)))) return { code: false };
+        if (!needsName.has(address.toLowerCase())) return { code: true };
+        const name = await withTimeout(fetchNftCollectionName(address, rpcUrl));
+        return name === undefined ? { code: true } : { code: true, name };
+      });
+      contracts.forEach((address, index) => {
+        const result = checked[index];
+        if (result) onChain.set(address, result);
+      });
+
+      const kept = entries.filter((entry) => {
+        const result = onChain.get(entry.contractAddress.toLowerCase());
+        if (!result?.code) return false;
+        const saved = savedName(entry);
+        // name() is optional in ERC-721: a contract with code and no readable
+        // name keeps the entry. A readable name has to match.
+        return saved === "" || result.name === undefined || sameText(result.name, saved);
+      });
 
       const existing = await StorageUtil.getNftList(blockchain, account);
       const merged: unknown[] = isArray(existing) ? [...existing] : [];
@@ -185,7 +238,7 @@ export function migrateLegacyNftLists(
         seen.add(key);
         merged.push(entry);
       }
-      await StorageUtil.updateNftList(blockchain, account, merged);
+      StorageUtil.updateNftListAtEpoch(blockchain, account, merged, epoch);
       StorageUtil.removeLegacyScopedList("nft", blockchain, account);
     } catch (error) {
       logger.warn("Legacy NFT list migration deferred:", error);
