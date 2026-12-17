@@ -1,6 +1,7 @@
 import { SidebarProvider } from "@/components/UI/sidebar"
 import { AppSidebar } from "@/components/Core/Layout/app-sidebar"
 import Footer, { FooterLinks } from "@/components/Core/Layout/Footer"
+import DonationLine from "@/components/Core/Layout/DonationLine"
 import MobileNav from "@/components/Core/Layout/MobileNav"
 import MyQRLWalletLogo from "@/components/Core/Header/MyQRLWalletLogo/MyQRLWalletLogo"
 
@@ -29,6 +30,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                         {/* On mobile the nav links live in the page flow, not a fixed
                             footer, so they don't collide with the bottom tab bar. */}
                         <FooterLinks className="md:hidden py-6" />
+                        {/* Hosted web wallet only (renders nothing in the app and desktop builds). */}
+                        <DonationLine className="pb-6 md:pb-4" />
                     </main>
                 </div>
                 <MobileNav />
