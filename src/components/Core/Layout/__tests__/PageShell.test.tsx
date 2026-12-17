@@ -89,6 +89,42 @@ it("keeps the optional action in the wrapping heading row and preserves its hand
   expect(add).toHaveBeenCalledTimes(1);
 });
 
+it("lets a compact title keep its action on the row unless a subtitle needs it", () => {
+  const view = render(
+    <PageShell compactTitle title="Active account" action={<span>Badge</span>}>
+      <Card>Balance</Card>
+    </PageShell>,
+  );
+  const column = () => {
+    const element = screen.getByRole("heading", { level: 1 }).parentElement;
+    if (!element) throw new Error("The title column is missing");
+    return element;
+  };
+  // A small reserve for the title, so a narrow phone keeps the action beside it.
+  expect(column().classList.contains("flex-[1_1_8rem]")).toBe(true);
+  expect(column().classList.contains("flex-[1_1_16rem]")).toBe(false);
+
+  view.rerender(
+    <PageShell
+      compactTitle
+      title="Start"
+      subtitle="Create or import an account"
+      action={<span>Badge</span>}
+    >
+      <Card>Setup</Card>
+    </PageShell>,
+  );
+  expect(column().classList.contains("flex-[1_1_16rem]")).toBe(true);
+  expect(column().classList.contains("flex-[1_1_8rem]")).toBe(false);
+
+  view.rerender(
+    <PageShell title="Address Book" action={<span>Add</span>}>
+      <Card>Recipients</Card>
+    </PageShell>,
+  );
+  expect(column().classList.contains("flex-[1_1_16rem]")).toBe(true);
+});
+
 it("uses the default width and preserves status announcements in a rich title", () => {
   render(
     <PageShell title={<span aria-live="polite">Waiting for approval</span>}>
