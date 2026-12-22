@@ -1,7 +1,7 @@
 import {
   dotForTypedComma,
   normalizeAmount,
-  usesDecimalComma,
+  typesDecimalComma,
 } from "@/utils/formatting/amountInput";
 import { transferError } from "@/i18n/transferError";
 import { transferMessage } from "@/i18n/transferMessage";
@@ -77,6 +77,7 @@ import {
   copyToClipboard,
   openExternalUrl,
   isInNativeApp,
+  isIOSDevice,
   requestQRScan,
   subscribeToNativeMessages,
   triggerHaptic,
@@ -1069,7 +1070,10 @@ const Transfer = observer(() => {
                                 const raw = dotForTypedComma(
                                   amountInputValue,
                                   e.target.value,
-                                  usesDecimalComma(navigator.language),
+                                  typesDecimalComma(
+                                    navigator.language,
+                                    isIOSDevice(),
+                                  ),
                                 );
                                 const value = normalizeAmount(raw);
                                 setPercentageQuote(null);
