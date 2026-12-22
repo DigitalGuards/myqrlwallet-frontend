@@ -1,4 +1,8 @@
-import { normalizeAmount } from "@/utils/formatting/amountInput";
+import {
+  dotForTypedComma,
+  normalizeAmount,
+  usesDecimalComma,
+} from "@/utils/formatting/amountInput";
 import { transferError } from "@/i18n/transferError";
 import { transferMessage } from "@/i18n/transferMessage";
 import { Trans, useTranslation } from "react-i18next";
@@ -1062,7 +1066,11 @@ const Transfer = observer(() => {
                               disabled={isSubmitting}
                               value={amountInputValue}
                               onChange={(e) => {
-                                const raw = e.target.value;
+                                const raw = dotForTypedComma(
+                                  amountInputValue,
+                                  e.target.value,
+                                  usesDecimalComma(navigator.language),
+                                );
                                 const value = normalizeAmount(raw);
                                 setPercentageQuote(null);
                                 setAmountInputValue(raw);
