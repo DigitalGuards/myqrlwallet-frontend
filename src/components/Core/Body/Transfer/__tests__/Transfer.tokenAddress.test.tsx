@@ -263,3 +263,29 @@ it("keeps the amount as typed and refuses a comma or an oversized amount", async
   fireEvent.change(amount, { target: { value: "9".repeat(101) } });
   expect(await screen.findByText("This amount is too large")).toBeTruthy();
 });
+
+it("shows a comma typed on a comma keypad as a dot", async () => {
+  const language = jest.spyOn(window.navigator, "language", "get").mockReturnValue("nl-NL");
+  try {
+    fixture("native");
+    await act(() => {
+      render(<Transfer />);
+      return Promise.resolve();
+    });
+    const amount = screen.getByPlaceholderText("Enter amount");
+    if (!(amount instanceof HTMLInputElement)) throw new Error("Missing amount input");
+    const comma = "Use a dot (.) for decimals, without thousands separators";
+    for (const key of "1,234") {
+      fireEvent.change(amount, { target: { value: amount.value + key } });
+    }
+    expect(amount.value).toBe("1.234");
+    expect(screen.queryByText(comma)).toBeNull();
+    fireEvent.change(amount, { target: { value: "" } });
+    // Pasted text keeps its comma and is still refused.
+    fireEvent.change(amount, { target: { value: "1,000" } });
+    expect(amount.value).toBe("1,000");
+    expect(await screen.findByText(comma)).toBeTruthy();
+  } finally {
+    language.mockRestore();
+  }
+});
