@@ -180,6 +180,7 @@ jest.mock("@/config", () => ({
 }));
 jest.mock("@/utils/nativeApp", () => ({
   isInNativeApp: () => mockNative,
+  isIOSDevice: () => false,
   copyToClipboard: (value: string) => mockCopy(value),
   openExternalUrl: jest.fn(),
   shareContent: jest.fn(),

@@ -129,6 +129,23 @@ describe('optional browser capabilities', () => {
     expect(native.nativeAppPlatform()).toBe('ios');
   });
 
+  it('takes the platform the app declares over its iPhone user agent', async () => {
+    const native = await import('../nativeApp');
+    setNavigator({ userAgent: 'MyQRLWallet iPhone' });
+    const declare = (platform: string): void => {
+      Object.assign(events, {
+        ReactNativeWebView: {
+          postMessage,
+          injectedObjectJson: () => JSON.stringify({ qrlWalletCapabilities: { platform } }),
+        },
+      });
+    };
+    declare('android');
+    expect(native.isIOSDevice()).toBe(false);
+    declare('ios');
+    expect(native.isIOSDevice()).toBe(true);
+  });
+
   it('reports an unavailable clipboard and returns false', async () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     setNavigator({ userAgent: 'browser' });
