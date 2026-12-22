@@ -215,6 +215,15 @@ const declaredNativePlatform = (): 'ios' | 'android' | null => {
 export const isIOSNativeApp = (): boolean => nativeAppPlatform() === 'ios';
 
 /**
+ * An iPhone or iPad, in the native app or in its browser. The app answers for
+ * itself, because its user agent says iPhone on Android as well.
+ */
+export const isIOSDevice = (): boolean =>
+  isInNativeApp()
+    ? isIOSNativeApp()
+    : typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
+
+/**
  * Send a message to the native app
  * Only works when running inside the native WebView
  */
