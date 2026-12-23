@@ -1,7 +1,7 @@
 import type { BlockchainSelection } from "@/utils/storage/storage";
 import type { TransactionReceipt } from "@theqrl/web3";
 import { isRecord } from "@/utils/guards";
-import { isUserRejection } from "@/utils/signerRejection";
+import { isUserRejection, withoutDesktopIpcPrefix } from "@/utils/signerRejection";
 import { historyHash, unsignedQuantity } from "@/utils/transactionHistory";
 import { receiptExecutionStatus } from "@/utils/web3/txPolling";
 
@@ -98,7 +98,10 @@ export function approvalRejection(error: unknown): string | null {
   ) {
     return "The approval request was cancelled.";
   }
-  if (isUserRejection(error)) {
+  // Cancel in the desktop's approval window arrives as "user rejected
+  // signature" behind Electron's IPC prefix.
+  const unwrapped = withoutDesktopIpcPrefix(message);
+  if (isUserRejection(error) || (unwrapped !== message && isUserRejection(unwrapped))) {
     return "The transaction was declined or the approval request was closed in your signer.";
   }
   return null;
