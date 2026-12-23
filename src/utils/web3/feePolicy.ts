@@ -74,15 +74,55 @@ export const MAX_FEE_OVER_BASE_FEE = BigInt(10);
  * Quanta however the node answers. They are far above anything this network
  * produces and exist to bound the worst case rather than to price anything.
  *
- * These are also the only limits that apply to the legacy `qrl_gasPrice`
- * fallback, which reports no base fee, so there is nothing to compare against.
- * That is deliberate: the fallback exists for nodes that do not serve the fee
- * market, and refusing every such quote would break those networks outright.
- * The bound it leaves is the absolute ceiling, which at a million gas is about
- * one Quanta.
+ * These are also the only limits `feeQuoteViolation` applies to the legacy
+ * `qrl_gasPrice` fallback, which reports no base fee, so there is nothing to
+ * compare against. That is deliberate: the fallback exists for nodes that do
+ * not serve the fee market, and refusing every such quote would break those
+ * networks outright. The wallet's own fallback quotes stay far below them,
+ * because `quoteFees` caps the tip there too (`capSuggestedTip`).
  */
 export const ABSOLUTE_MAX_PRIORITY_FEE_PER_GAS = BigInt(1_000) * GPLANCK;
 export const ABSOLUTE_MAX_FEE_PER_GAS = BigInt(10_000) * GPLANCK;
+
+/**
+ * The most a tip may be at this base fee. The check below refuses anything
+ * above it, and `capSuggestedTip` keeps the wallet's own quotes under it.
+ */
+function tipAllowanceAt(baseFeePerGas: bigint): bigint {
+  const relative = baseFeePerGas * MAX_TIP_OVER_BASE_FEE;
+  return relative > MIN_TIP_ALLOWANCE ? relative : MIN_TIP_ALLOWANCE;
+}
+
+/** The highest fee level pays this many times the suggested tip. */
+export const MAX_TIP_LEVEL_MULTIPLIER = BigInt(2);
+
+/**
+ * Lower a tip suggestion that no fee level could pay within policy.
+ *
+ * The node suggests what recent transactions paid, so on a quiet chain one
+ * sender with a large fixed tip sets the suggestion for everybody, and every
+ * wallet that follows it is refused by the check below although blocks are
+ * nearly empty. A capped tip still pays far more than such a chain asks for.
+ *
+ * The suggestion is capped before the level multiplier, at half the
+ * allowance, so the highest level lands on the allowance and the levels keep
+ * different prices. It only ever lowers. `feeQuoteViolation` still runs on the
+ * finished quote and stays the limit on what can be signed.
+ *
+ * A caller that knows no base fee passes zero, which gives the floor.
+ */
+export function capSuggestedTip(
+  suggestedTip: bigint,
+  baseFeePerGas: bigint,
+): bigint {
+  const allowance = tipAllowanceAt(baseFeePerGas);
+  const highest =
+    allowance < ABSOLUTE_MAX_PRIORITY_FEE_PER_GAS
+      ? allowance
+      : ABSOLUTE_MAX_PRIORITY_FEE_PER_GAS;
+  const cap = highest / MAX_TIP_LEVEL_MULTIPLIER;
+  return suggestedTip > cap ? cap : suggestedTip;
+}
 
 /** The part of a fee quote these limits apply to. */
 export interface FeeQuoteLimits {
@@ -121,10 +161,7 @@ export function feeQuoteViolation(quote: FeeQuoteLimits): string | null {
   const baseFee = quote.baseFeePerGas;
   if (baseFee === undefined) return null;
 
-  const tipAllowance = (() => {
-    const relative = baseFee * MAX_TIP_OVER_BASE_FEE;
-    return relative > MIN_TIP_ALLOWANCE ? relative : MIN_TIP_ALLOWANCE;
-  })();
+  const tipAllowance = tipAllowanceAt(baseFee);
   if (quote.maxPriorityFeePerGas > tipAllowance) {
     return `the tip ${quote.maxPriorityFeePerGas} is above ${tipAllowance}, the allowance at a base fee of ${baseFee}`;
   }
