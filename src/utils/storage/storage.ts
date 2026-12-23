@@ -202,6 +202,15 @@ function getItem(key: string, expires = true): unknown {
   }
 }
 
+/**
+ * A list the user built (tokens, NFT collections, hidden entries) lasts at any
+ * age, like the address book: an expired read would return [] and the next
+ * load would save that over the list.
+ */
+function getList(key: string): unknown {
+  return getItem(key, false);
+}
+
 function isEncryptedSeedList(value: unknown): value is EncryptedSeedData[] {
   // Optional fields stay unknown so inventory and revision checks see every
   // record, including legacy records with incomplete metadata.
@@ -371,7 +380,7 @@ function removeAccountListVariants(
 
 /**
  * A utility for storing and retrieving states of different components using localStorage.
- * Data expires after 6 hours.
+ * Data expires after 6 hours, except the token and NFT lists read through getList.
  */
 const StorageUtil = {
   /**
@@ -449,7 +458,7 @@ const StorageUtil = {
     return runAsPromise(() => {
       if (!blockchain || !account) return [];
       return (
-        getItem(tokenListKey(blockchain, account)) ?? []
+        getList(tokenListKey(blockchain, account)) ?? []
       );
     });
   },
@@ -474,7 +483,7 @@ const StorageUtil = {
     account: string,
   ): unknown[] | null => {
     if (!blockchain || !account || !chainTag(blockchain)) return null;
-    const value = getItem(legacyScopedKey(kind, blockchain, account));
+    const value = getList(legacyScopedKey(kind, blockchain, account));
     return isArray(value) ? value : null;
   },
 
@@ -502,7 +511,7 @@ const StorageUtil = {
   ): void => {
     if (!blockchain || !account || !chainTag(blockchain)) return;
     const key = legacyScopedKey("token", blockchain, account);
-    const current = getItem(key);
+    const current = getList(key);
     const merged: unknown[] = isArray(current) ? [...current] : [];
     const seen = new Set(
       merged.map((item) => (isRecord(item) ? stringValue(item["address"]).toLowerCase() : "")),
@@ -562,14 +571,14 @@ const StorageUtil = {
    * by the migration that moves it under the active account's scope.
    */
   getLegacyGlobalTokenList: (): unknown => {
-    return getItem(TOKEN_LIST_IDENTIFIER) ?? [];
+    return getList(TOKEN_LIST_IDENTIFIER) ?? [];
   },
 
   /**
    * Reads the pre-per-account global hidden-tokens list (legacy key).
    */
   getLegacyGlobalHiddenTokens: (): unknown => {
-    return getItem(HIDDEN_TOKENS_IDENTIFIER) ?? [];
+    return getList(HIDDEN_TOKENS_IDENTIFIER) ?? [];
   },
 
   /**
@@ -1139,7 +1148,7 @@ const StorageUtil = {
     return runAsPromise(() => {
       if (!blockchain || !account) return [];
       return (
-        getItem(hiddenTokensKey(blockchain, account)) ?? []
+        getList(hiddenTokensKey(blockchain, account)) ?? []
       );
     });
   },
@@ -1219,7 +1228,7 @@ const StorageUtil = {
     return runAsPromise(() => {
       if (!blockchain || !account) return [];
       return (
-        getItem(nftListKey(blockchain, account)) ?? []
+        getList(nftListKey(blockchain, account)) ?? []
       );
     });
   },
@@ -1250,7 +1259,7 @@ const StorageUtil = {
     return runAsPromise(() => {
       if (!blockchain || !account) return [];
       return (
-        getItem(hiddenNftsKey(blockchain, account)) ?? []
+        getList(hiddenNftsKey(blockchain, account)) ?? []
       );
     });
   },

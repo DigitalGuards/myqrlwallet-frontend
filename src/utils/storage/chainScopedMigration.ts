@@ -2,6 +2,7 @@ import StorageUtil, { type ListKind } from "./storage";
 import type { BlockchainSelection } from "./storage";
 import { isArray, isRecord, stringValue, toTemplateString } from "@/utils/guards";
 import {
+  assertNodeCaughtUp,
   fetchNftCollectionName,
   fetchTokenSymbol,
   hasContractCode,
@@ -20,7 +21,8 @@ import { logger } from "@/utils/log";
  *
  * Any other RPC error or a timeout (which differs from "no code" and from a
  * revert) leaves the legacy key and the tagged list untouched, and the next
- * load retries. A revert is an answer and is decided per entry.
+ * load retries. So does a node that is still catching up: it has no code yet
+ * for a newer contract. A revert is an answer and is decided per entry.
  */
 
 const CHECK_TIMEOUT_MS = 8000;
@@ -130,6 +132,7 @@ export function migrateLegacyTokenLists(
         (item): item is Record<string, unknown> & { address: string } =>
           isRecord(item) && typeof item["address"] === "string",
       );
+      if (entries.length > 0) await withTimeout(assertNodeCaughtUp(rpcUrl));
       // One check per address. A value of null means no code at the address,
       // undefined means symbol() reverted or could not be decoded.
       const firstSeen = new Map<string, string>();
@@ -192,6 +195,7 @@ export function migrateLegacyNftLists(
         (item): item is Record<string, unknown> & { contractAddress: string } =>
           isRecord(item) && typeof item["contractAddress"] === "string",
       );
+      if (entries.length > 0) await withTimeout(assertNodeCaughtUp(rpcUrl));
       const savedName = (entry: Record<string, unknown>): string =>
         typeof entry["collectionName"] === "string" ? entry["collectionName"] : "";
       // One check per contract, however many token ids the account saved.

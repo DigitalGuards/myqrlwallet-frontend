@@ -18,6 +18,7 @@ jest.mock("@/utils/walletEpoch", () => ({
   isWalletEpochCurrent: (epoch: string) => epoch === mockEpoch,
 }));
 jest.mock("@/utils/web3/contractChecks", () => ({
+  assertNodeCaughtUp: jest.fn(),
   hasContractCode: jest.fn(),
   fetchTokenSymbol: jest.fn(),
   fetchNftCollectionName: jest.fn(),
@@ -29,6 +30,7 @@ import {
   migrateLegacyTokenLists,
 } from "../chainScopedMigration";
 import {
+  assertNodeCaughtUp,
   fetchNftCollectionName,
   fetchTokenSymbol,
   hasContractCode,
@@ -86,6 +88,7 @@ const tagged = (tag: string, identifier: string, account = ACCOUNT) =>
 const allKeys = (): string[] =>
   Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "");
 
+const caughtUpMock = jest.mocked(assertNodeCaughtUp);
 const codeMock = jest.mocked(hasContractCode);
 const symbolMock = jest.mocked(fetchTokenSymbol);
 const nameMock = jest.mocked(fetchNftCollectionName);
@@ -102,6 +105,7 @@ beforeEach(() => {
     value: new MemoryStorage(),
   });
   setGenesis(HASH_A);
+  caughtUpMock.mockReset();
   codeMock.mockReset();
   symbolMock.mockReset();
   nameMock.mockReset();
@@ -213,6 +217,37 @@ describe("chain-tagged list keys", () => {
   });
 });
 
+describe("saved lists at any age", () => {
+  const sevenHoursOld = (value: unknown) =>
+    JSON.stringify({ value, timestamp: Date.now() - 7 * 60 * 60 * 1000, version: "v1" });
+
+  it("reads the tagged lists and keeps their keys", async () => {
+    localStorage.setItem(tagged(TAG_A, "TOKEN_LIST_V3"), sevenHoursOld([{ address: T1 }]));
+    localStorage.setItem(tagged(TAG_A, "HIDDEN_TOKENS_V3"), sevenHoursOld([T2]));
+    localStorage.setItem(tagged(TAG_A, "NFT_LIST_V3"), sevenHoursOld([{ contractAddress: T1, tokenId: "1" }]));
+    localStorage.setItem(tagged(TAG_A, "HIDDEN_NFTS_V3"), sevenHoursOld([`${T2}:1`]));
+    expect(await StorageUtil.getTokenList(NET, ACCOUNT)).toEqual([{ address: T1 }]);
+    expect(await StorageUtil.getHiddenTokens(NET, ACCOUNT)).toEqual([T2]);
+    expect(await StorageUtil.getNftList(NET, ACCOUNT)).toEqual([{ contractAddress: T1, tokenId: "1" }]);
+    expect(await StorageUtil.getHiddenNfts(NET, ACCOUNT)).toEqual([`${T2}:1`]);
+    await StorageUtil.hideToken(NET, ACCOUNT, T3);
+    await StorageUtil.hideNft(NET, ACCOUNT, `${T3}:1`);
+    expect(stored(tagged(TAG_A, "HIDDEN_TOKENS_V3"))).toEqual([T2, T3.toLowerCase()]);
+    expect(stored(tagged(TAG_A, "HIDDEN_NFTS_V3"))).toEqual([`${T2}:1`, `${T3}:1`.toLowerCase()]);
+  });
+
+  it("reads the untagged and global lists an older version saved", () => {
+    localStorage.setItem(legacy("TOKEN_LIST_V3"), sevenHoursOld([{ address: T1 }]));
+    localStorage.setItem("TOKEN_LIST_V3", sevenHoursOld([{ address: T2 }]));
+    localStorage.setItem("HIDDEN_TOKENS_V3", sevenHoursOld([T3]));
+    expect(StorageUtil.getLegacyScopedList("token", NET, ACCOUNT)).toEqual([{ address: T1 }]);
+    expect(StorageUtil.getLegacyGlobalTokenList()).toEqual([{ address: T2 }]);
+    expect(StorageUtil.getLegacyGlobalHiddenTokens()).toEqual([T3]);
+    StorageUtil.mergeIntoLegacyTokenList(NET, ACCOUNT, [{ address: T3 }]);
+    expect(stored(legacy("TOKEN_LIST_V3"))).toEqual([{ address: T1 }, { address: T3 }]);
+  });
+});
+
 describe("migration of untagged token lists", () => {
   const savedTokens = [
     { address: T1, symbol: "AAA" },
@@ -248,6 +283,23 @@ describe("migration of untagged token lists", () => {
     codeMock.mockResolvedValue(true);
     symbolMock.mockImplementation((address) =>
       Promise.resolve(savedTokens.find((t) => t.address === address)?.symbol ?? ""),
+    );
+    await migrateLegacyTokenLists(NET, ACCOUNT, RPC);
+    expect(stored(tagged(TAG_A, "TOKEN_LIST_V3"))).toEqual(savedTokens);
+    expect(localStorage.getItem(legacy("TOKEN_LIST_V3"))).toBeNull();
+  });
+
+  it("waits for a node that is still catching up and has no code for any contract yet", async () => {
+    localStorage.setItem(legacy("TOKEN_LIST_V3"), wrapped(savedTokens));
+    caughtUpMock.mockRejectedValueOnce(new Error("The node is still catching up"));
+    codeMock.mockResolvedValue(false);
+    await migrateLegacyTokenLists(NET, ACCOUNT, RPC);
+    expect(localStorage.getItem(tagged(TAG_A, "TOKEN_LIST_V3"))).toBeNull();
+    expect(stored(legacy("TOKEN_LIST_V3"))).toEqual(savedTokens);
+
+    codeMock.mockResolvedValue(true);
+    symbolMock.mockImplementation((address) =>
+      Promise.resolve(savedTokens.find((t) => t.address === address)?.symbol),
     );
     await migrateLegacyTokenLists(NET, ACCOUNT, RPC);
     expect(stored(tagged(TAG_A, "TOKEN_LIST_V3"))).toEqual(savedTokens);
@@ -435,6 +487,21 @@ describe("migration of untagged NFT lists", () => {
     nameMock.mockResolvedValue("Other");
     await migrateLegacyNftLists(NET, ACCOUNT, RPC);
     expect(stored(tagged(TAG_A, "NFT_LIST_V3"))).toEqual([]);
+  });
+
+  it("waits for a node that is still catching up and has no code for any contract yet", async () => {
+    localStorage.setItem(legacy("NFT_LIST_V3"), wrapped(nfts));
+    caughtUpMock.mockRejectedValueOnce(new Error("The node is still catching up"));
+    codeMock.mockResolvedValue(false);
+    await migrateLegacyNftLists(NET, ACCOUNT, RPC);
+    expect(localStorage.getItem(tagged(TAG_A, "NFT_LIST_V3"))).toBeNull();
+    expect(stored(legacy("NFT_LIST_V3"))).toEqual(nfts);
+
+    codeMock.mockResolvedValue(true);
+    nameMock.mockResolvedValue(undefined);
+    await migrateLegacyNftLists(NET, ACCOUNT, RPC);
+    expect(stored(tagged(TAG_A, "NFT_LIST_V3"))).toEqual(nfts);
+    expect(localStorage.getItem(legacy("NFT_LIST_V3"))).toBeNull();
   });
 
   it("merges by address and token id and keeps the legacy key on an RPC error", async () => {
