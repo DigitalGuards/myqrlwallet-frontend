@@ -215,13 +215,19 @@ const declaredNativePlatform = (): 'ios' | 'android' | null => {
 export const isIOSNativeApp = (): boolean => nativeAppPlatform() === 'ios';
 
 /**
- * An iPhone or iPad, in the native app or in its browser. The app answers for
- * itself, because its user agent says iPhone on Android as well.
+ * An iPhone, in the native app or in its browser: the device whose decimal
+ * keypad has a single separator key. An iPad opens its full keyboard instead,
+ * with both a comma and a dot. The app declares its platform, because its user
+ * agent says iPhone on Android and on an iPad as well, so there the screen
+ * tells the two apart (the largest iPhone is 440 points wide, the smallest
+ * iPad 744).
  */
-export const isIOSDevice = (): boolean =>
+const SMALLEST_TABLET_WIDTH = 700;
+export const isIPhone = (): boolean =>
   isInNativeApp()
-    ? isIOSNativeApp()
-    : typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
+    ? isIOSNativeApp() &&
+      Math.min(window.screen.width, window.screen.height) < SMALLEST_TABLET_WIDTH
+    : typeof navigator !== 'undefined' && /iPhone|iPod/.test(navigator.userAgent);
 
 /**
  * Send a message to the native app

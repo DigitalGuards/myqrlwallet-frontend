@@ -57,6 +57,12 @@ describe("dotForTypedComma", () => {
 });
 
 describe("typesDecimalComma", () => {
+  it("never reads a thousand typed in English on an iPad as one", () => {
+    const typed = type("1,000", typesDecimalComma("en-US", false));
+    expect(typed).toBe("1,000");
+    expect(normalizeAmount(typed)).toBe("1,000");
+  });
+
   it.each([
     ["nl-NL", false, true],
     ["de-DE", false, true],
@@ -66,7 +72,7 @@ describe("typesDecimalComma", () => {
     ["not a locale", false, false],
     // English as the language, the Netherlands as the region.
     ["en-US", true, true],
-  ])("%s, iPhone or iPad %s: %s", (locale, iosDevice, expected) => {
-    expect(typesDecimalComma(locale, iosDevice)).toBe(expected);
+  ])("%s, iPhone %s: %s", (locale, iPhone, expected) => {
+    expect(typesDecimalComma(locale, iPhone)).toBe(expected);
   });
 });
