@@ -18,6 +18,19 @@ const ABI_DECODING_CODE = 205;
 const CONTRACT_FAILURE_PATTERN =
   /execution reverted|invalid opcode|out of gas|stack underflow|stack limit reached|invalid jump destination|return data out of bounds|write protection|gas uint64 overflow|max call depth exceeded/i;
 
+/** True when the contract's own code ended the call: it reverted or failed while it ran. */
+export function contractFailed(error: unknown): boolean {
+  if (!isRecord(error)) return false;
+  if (error["code"] === EXECUTION_REVERTED_CODE) return true;
+  const inner = error["cause"] ?? error["innerError"];
+  return (
+    isRecord(inner) &&
+    typeof inner["code"] === "number" &&
+    typeof inner["message"] === "string" &&
+    CONTRACT_FAILURE_PATTERN.test(inner["message"])
+  );
+}
+
 /**
  * True when the contract itself gave the answer: it reverted, its code failed,
  * or it returned something that is no string. Everything else says nothing
@@ -26,15 +39,7 @@ const CONTRACT_FAILURE_PATTERN =
  * strength of this answer, so an error nobody recognises is no answer.
  */
 export function contractAnswered(error: unknown): boolean {
-  if (!isRecord(error)) return false;
-  if (error["code"] === EXECUTION_REVERTED_CODE || error["code"] === ABI_DECODING_CODE) return true;
-  const inner = error["cause"] ?? error["innerError"];
-  return (
-    isRecord(inner) &&
-    typeof inner["code"] === "number" &&
-    typeof inner["message"] === "string" &&
-    CONTRACT_FAILURE_PATTERN.test(inner["message"])
-  );
+  return contractFailed(error) || (isRecord(error) && error["code"] === ABI_DECODING_CODE);
 }
 
 /** True when the address holds contract code. Throws on an RPC failure. */
