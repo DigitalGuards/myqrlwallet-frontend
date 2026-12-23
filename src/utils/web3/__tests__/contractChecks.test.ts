@@ -43,6 +43,7 @@ const answers: [string, unknown][] = [
   ["empty return data", { name: "AbiError", code: 205, message: "Parameter decoding error" }],
   ["an invalid opcode", nodeError(-32000, "invalid opcode: INVALID")],
   ["a call out of gas", nodeError(-32000, "out of gas")],
+  ["a gas overflow", nodeError(-32000, "gas uint64 overflow")],
   ["a stack underflow", nodeError(-32000, "stack underflow (0 <=> 1)")],
 ];
 const noAnswers: [string, unknown][] = [

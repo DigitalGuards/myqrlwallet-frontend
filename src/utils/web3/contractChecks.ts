@@ -14,9 +14,9 @@ import { isRecord } from "@/utils/guards";
 const EXECUTION_REVERTED_CODE = 310;
 const ABI_DECODING_CODE = 205;
 
-/** The node's words for a call that the contract's own code ended. */
+/** The node's words (go-qrl core/vm/errors.go) for a call that the contract's own code ended. */
 const CONTRACT_FAILURE_PATTERN =
-  /execution reverted|invalid opcode|out of gas|stack underflow|stack limit reached|invalid jump destination|return data out of bounds|write protection/i;
+  /execution reverted|invalid opcode|out of gas|stack underflow|stack limit reached|invalid jump destination|return data out of bounds|write protection|gas uint64 overflow|max call depth exceeded/i;
 
 /**
  * True when the contract itself gave the answer: it reverted, its code failed,

@@ -104,9 +104,15 @@ class TokenStore {
   isRefreshingBalances = false;
   _balanceRequestId = 0;
   _creationRequestId = 0;
+  // Scope the current tokenList was loaded for, or null while the next one is
+  // being prepared. activeAccount flips before handleActiveAccountChanged swaps
+  // the list, so a balance refresh compares both (as nftStore does): a list may
+  // only be saved under the account and network it belongs to.
+  private tokenListScope: { blockchain: BlockchainSelection; account: string } | null = null;
 
   constructor(private qrlStore: QrlStore) {
-    makeAutoObservable(this, {
+    makeAutoObservable<this, "tokenListScope">(this, {
+      tokenListScope: false,
       creatingToken: observable.struct,
       createdToken: observable.struct,
       tokenList: observable.struct,
@@ -201,11 +207,22 @@ class TokenStore {
 
     runInAction(() => {
       this.tokenList = initialList;
+      this.tokenListScope = { blockchain, account };
     });
 
     // Also persist the merged list so KNOWN_TOKEN_LIST entries land in storage
     await StorageUtil.updateTokenList(blockchain, account, initialList);
     await this.loadHiddenTokens();
+  }
+
+  /** True when tokenList was loaded for the account and network in use now. */
+  private tokenListSettled(): boolean {
+    const { blockchain, account } = this.scope;
+    return (
+      this.tokenListScope !== null &&
+      this.tokenListScope.blockchain === blockchain &&
+      this.tokenListScope.account.toLowerCase() === account.toLowerCase()
+    );
   }
 
   // Moves lists saved before they carried a chain tag into the current
@@ -224,6 +241,14 @@ class TokenStore {
       !StorageUtil.hasLegacyScopedList("hiddenToken", blockchain, account)
     )
       return true;
+    // The check takes seconds. The previous list must not show, or be saved,
+    // under this account in the meantime, so show what this account already
+    // has. A null scope holds balance refreshes back until the load is done.
+    const saved = tokenListValue(await StorageUtil.getTokenList(blockchain, account));
+    runInAction(() => {
+      this.tokenList = saved;
+      this.tokenListScope = null;
+    });
     const rpcUrl = QRL_PROVIDER[blockchainKey(blockchain)].url;
     await migrateLegacyTokenLists(blockchain, account, rpcUrl);
     const now = this.scope;
@@ -328,6 +353,7 @@ class TokenStore {
 
     runInAction(() => {
       this.tokenList = initialList;
+      this.tokenListScope = { blockchain, account: newActiveAccount };
       this.hiddenTokens = hidden;
       // Discovered list is per-address; drop it so a picker opened
       // after the switch can't leak the prior account's results.
@@ -828,6 +854,8 @@ class TokenStore {
       const provider = this.qrlStore.qrlInstance;
       const startAccount = this.qrlStore.activeAccount.accountAddress;
       if (!startAccount) return;
+      // Still the previous account's list: the switch refreshes when it is done.
+      if (!this.tokenListSettled()) return;
 
       // Freeze the list at entry and iterate the snapshot, not the
       // observable. If the user switches accounts mid-fetch, the
@@ -869,7 +897,8 @@ class TokenStore {
         || this.qrlStore.activeAccount.accountAddress !== startAccount
         || this.qrlStore.qrlConnection.blockchain !== startBlockchain
         || this.qrlStore.qrlInstance !== provider
-        || this.tokenList !== startList) {
+        || this.tokenList !== startList
+        || !this.tokenListSettled()) {
         log(
           "refreshTokenBalances: active account changed mid-refresh, abandoning stale results",
         );
