@@ -1,0 +1,75 @@
+/** @jest-environment jsdom */
+import { configure } from "mobx";
+import QrlStore from "../qrlStore";
+import { fetchBalance } from "@/utils/web3";
+import TokenStore from "../tokenStore";
+
+// A start of the wallet with a saved token list, as on a desktop restart.
+
+jest.mock("@/config", () => ({
+  QRL_PROVIDER: { TEST_NET_V3: { id: "TEST_NET_V3", url: "https://rpc.invalid" } },
+  AVAILABLE_NETWORKS: [{ id: "TEST_NET_V3", genesisHash: `0x${"aa".repeat(64)}` }],
+  EXPLORER_BASE: "https://explorer.invalid",
+  SERVER_URL: "https://server.invalid",
+}));
+jest.mock("@/config/runtimeProfile", () => ({
+  IS_V3_PROFILE: true,
+  profileStorageKey: (key: string) => key,
+  assertSupportedAccountSource: () => undefined,
+}));
+jest.mock("@/utils", () => ({ log: jest.fn() }));
+jest.mock("@/utils/crypto", () => ({ deriveHexSeedAsync: jest.fn() }));
+jest.mock("@/desktop/bridge", () => ({ isDesktop: false, desktopSigner: {} }));
+jest.mock("@/desktop/walletHydration", () => ({}));
+jest.mock("@/utils/storage", () => ({
+  StorageUtil: jest.requireActual<typeof import("@/utils/storage/storage")>(
+    "@/utils/storage/storage",
+  ).default,
+}));
+jest.mock("@/utils/web3", () => ({ getQrlWeb3: jest.fn(), fetchBalance: jest.fn() }));
+jest.mock("@/utils/web3/vm64Logs", () => ({}));
+jest.mock("@/utils/nativeWalletMutation", () => ({ walletMutations: {} }));
+jest.mock("@/constants", () => ({ KNOWN_TOKEN_LIST: [] }));
+jest.mock("@/utils/formatting", () => ({ getOptimalTokenBalance: (value: string) => value }));
+jest.mock("@/utils/web3/contractChecks", () => ({
+  hasContractCode: jest.fn(),
+  fetchTokenSymbol: jest.fn(),
+  fetchNftCollectionName: jest.fn(),
+}));
+
+const ACCOUNT = `Q${"1".repeat(128)}`;
+const T1 = `Q${"a".repeat(40)}`;
+const TAG = `g${"aa".repeat(8)}`;
+const listKey = `TEST_NET_V3_${ACCOUNT.toLowerCase()}_${TAG}_TOKEN_LIST_V3`;
+
+const wrapped = (value: unknown) =>
+  JSON.stringify({ value, timestamp: Date.now(), version: "v1" });
+
+function makeStore() {
+  const store = new QrlStore();
+  store.qrlConnection.blockchain = "TEST_NET_V3";
+  store.activeAccount.accountAddress = ACCOUNT;
+  return store;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  configure({ enforceActions: "never" });
+  jest.spyOn(QrlStore.prototype, "initializeBlockchain").mockResolvedValue(undefined);
+  localStorage.clear();
+  localStorage.setItem("TOKEN_LIST_GATE_MIGRATED_V1", "1");
+  localStorage.setItem("TOKEN_LIST_PER_ACCOUNT_MIGRATED_V1", "1");
+  localStorage.setItem(listKey, wrapped([{ address: T1, symbol: "AAA", decimals: 18, amount: "0" }]));
+  jest.mocked(fetchBalance).mockResolvedValue(BigInt(0));
+});
+
+it("a balance refresh before the first load keeps the saved list", async () => {
+  // Home refreshes balances as soon as the active account is known, which on
+  // a start is before initialize() has read the saved list.
+  const tokens = new TokenStore(makeStore());
+  await tokens.refreshTokenBalances();
+  expect(localStorage.getItem(listKey)).toContain(T1);
+  await tokens.initialize();
+  expect(tokens.tokenList.map((t) => t.address)).toEqual([T1]);
+  expect(localStorage.getItem(listKey)).toContain(T1);
+});
