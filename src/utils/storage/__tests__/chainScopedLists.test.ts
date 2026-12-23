@@ -213,6 +213,37 @@ describe("chain-tagged list keys", () => {
   });
 });
 
+describe("saved lists at any age", () => {
+  const sevenHoursOld = (value: unknown) =>
+    JSON.stringify({ value, timestamp: Date.now() - 7 * 60 * 60 * 1000, version: "v1" });
+
+  it("reads the tagged lists and keeps their keys", async () => {
+    localStorage.setItem(tagged(TAG_A, "TOKEN_LIST_V3"), sevenHoursOld([{ address: T1 }]));
+    localStorage.setItem(tagged(TAG_A, "HIDDEN_TOKENS_V3"), sevenHoursOld([T2]));
+    localStorage.setItem(tagged(TAG_A, "NFT_LIST_V3"), sevenHoursOld([{ contractAddress: T1, tokenId: "1" }]));
+    localStorage.setItem(tagged(TAG_A, "HIDDEN_NFTS_V3"), sevenHoursOld([`${T2}:1`]));
+    expect(await StorageUtil.getTokenList(NET, ACCOUNT)).toEqual([{ address: T1 }]);
+    expect(await StorageUtil.getHiddenTokens(NET, ACCOUNT)).toEqual([T2]);
+    expect(await StorageUtil.getNftList(NET, ACCOUNT)).toEqual([{ contractAddress: T1, tokenId: "1" }]);
+    expect(await StorageUtil.getHiddenNfts(NET, ACCOUNT)).toEqual([`${T2}:1`]);
+    await StorageUtil.hideToken(NET, ACCOUNT, T3);
+    await StorageUtil.hideNft(NET, ACCOUNT, `${T3}:1`);
+    expect(stored(tagged(TAG_A, "HIDDEN_TOKENS_V3"))).toEqual([T2, T3.toLowerCase()]);
+    expect(stored(tagged(TAG_A, "HIDDEN_NFTS_V3"))).toEqual([`${T2}:1`, `${T3}:1`.toLowerCase()]);
+  });
+
+  it("reads the untagged and global lists an older version saved", () => {
+    localStorage.setItem(legacy("TOKEN_LIST_V3"), sevenHoursOld([{ address: T1 }]));
+    localStorage.setItem("TOKEN_LIST_V3", sevenHoursOld([{ address: T2 }]));
+    localStorage.setItem("HIDDEN_TOKENS_V3", sevenHoursOld([T3]));
+    expect(StorageUtil.getLegacyScopedList("token", NET, ACCOUNT)).toEqual([{ address: T1 }]);
+    expect(StorageUtil.getLegacyGlobalTokenList()).toEqual([{ address: T2 }]);
+    expect(StorageUtil.getLegacyGlobalHiddenTokens()).toEqual([T3]);
+    StorageUtil.mergeIntoLegacyTokenList(NET, ACCOUNT, [{ address: T3 }]);
+    expect(stored(legacy("TOKEN_LIST_V3"))).toEqual([{ address: T1 }, { address: T3 }]);
+  });
+});
+
 describe("migration of untagged token lists", () => {
   const savedTokens = [
     { address: T1, symbol: "AAA" },

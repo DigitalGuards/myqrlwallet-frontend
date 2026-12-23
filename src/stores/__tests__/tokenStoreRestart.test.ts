@@ -73,3 +73,34 @@ it("a balance refresh before the first load keeps the saved list", async () => {
   expect(tokens.tokenList.map((t) => t.address)).toEqual([T1]);
   expect(localStorage.getItem(listKey)).toContain(T1);
 });
+
+describe("a list saved more than six hours ago", () => {
+  const OTHER = `Q${"2".repeat(128)}`;
+  const T2 = `Q${"b".repeat(40)}`;
+  const old = (value: unknown) =>
+    JSON.stringify({ value, timestamp: Date.now() - 7 * 60 * 60 * 1000, version: "v1" });
+  const key = (account: string, identifier: string) =>
+    `TEST_NET_V3_${account.toLowerCase()}_${TAG}_${identifier}`;
+
+  it("is loaded at start with its hidden entries", async () => {
+    localStorage.setItem(listKey, old([{ address: T1, symbol: "AAA", decimals: 18, amount: "0" }]));
+    localStorage.setItem(key(ACCOUNT, "HIDDEN_TOKENS_V3"), old([T2.toLowerCase()]));
+    const tokens = new TokenStore(makeStore());
+    await tokens.initialize();
+    expect(tokens.tokenList.map((t) => t.address)).toEqual([T1]);
+    expect(tokens.hiddenTokens).toEqual([T2.toLowerCase()]);
+    expect(localStorage.getItem(listKey)).toContain(T1);
+    expect(localStorage.getItem(key(ACCOUNT, "HIDDEN_TOKENS_V3"))).toContain(T2.toLowerCase());
+  });
+
+  it("is loaded on a switch to that account", async () => {
+    const qrl = makeStore();
+    const tokens = new TokenStore(qrl);
+    await tokens.initialize();
+    localStorage.setItem(key(OTHER, "TOKEN_LIST_V3"), old([{ address: T2, symbol: "BBB", decimals: 18, amount: "0" }]));
+    qrl.activeAccount.accountAddress = OTHER;
+    await tokens.handleActiveAccountChanged(OTHER);
+    expect(tokens.tokenList.map((t) => t.address)).toEqual([T2]);
+    expect(localStorage.getItem(key(OTHER, "TOKEN_LIST_V3"))).toContain(T2);
+  });
+});
