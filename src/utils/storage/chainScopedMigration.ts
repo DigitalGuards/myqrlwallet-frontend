@@ -18,8 +18,8 @@ import { logger } from "@/utils/log";
  * token and NFT entries are kept only when the current chain still shows the
  * same contract. Hidden lists move as they are.
  *
- * A transient RPC failure or a timeout (which differs from "no code" and from
- * a revert) leaves the legacy key and the tagged list untouched, and the next
+ * Any other RPC error or a timeout (which differs from "no code" and from a
+ * revert) leaves the legacy key and the tagged list untouched, and the next
  * load retries. A revert is an answer and is decided per entry.
  */
 

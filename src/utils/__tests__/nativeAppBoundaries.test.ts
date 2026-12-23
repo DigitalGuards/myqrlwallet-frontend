@@ -140,10 +140,16 @@ describe('optional browser capabilities', () => {
         },
       });
     };
+    Object.assign(events, { screen: { width: 393, height: 852 } });
     declare('android');
-    expect(native.isIOSDevice()).toBe(false);
+    expect(native.isIPhone()).toBe(false);
     declare('ios');
-    expect(native.isIOSDevice()).toBe(true);
+    expect(native.isIPhone()).toBe(true);
+    // The app sends the same iPhone user agent on an iPad, in both rotations.
+    Object.assign(events, { screen: { width: 744, height: 1133 } });
+    expect(native.isIPhone()).toBe(false);
+    Object.assign(events, { screen: { width: 1133, height: 744 } });
+    expect(native.isIPhone()).toBe(false);
   });
 
   it('reports an unavailable clipboard and returns false', async () => {

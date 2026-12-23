@@ -2,13 +2,40 @@ import { getQrlWeb3 } from "./web3Lazy";
 import { contractMethods } from "./contractFactory";
 import { customERC20ABI as CustomERC20ABI } from "@/abi/CustomERC20ABI";
 import { erc721ABI } from "@/abi/ERC721ABI";
-import { isTransientRpcError } from "./nft";
+import { isRecord } from "@/utils/guards";
 
 /**
  * Reads used to re-check a saved list entry against the current chain. Each
  * one throws when the node cannot answer, so a caller can tell a network
  * error apart from a real "no contract here" or a different symbol.
  */
+
+/** `ERR_CONTRACT_EXECUTION_REVERTED` and `ERR_ABI_ENCODING` in @theqrl/web3. */
+const EXECUTION_REVERTED_CODE = 310;
+const ABI_DECODING_CODE = 205;
+
+/** The node's words for a call that the contract's own code ended. */
+const CONTRACT_FAILURE_PATTERN =
+  /execution reverted|invalid opcode|out of gas|stack underflow|stack limit reached|invalid jump destination|return data out of bounds|write protection/i;
+
+/**
+ * True when the contract itself gave the answer: it reverted, its code failed,
+ * or it returned something that is no string. Everything else says nothing
+ * about the contract, for example a node that is still syncing ("header not
+ * found") or a proxy that refuses the method. A saved entry is removed on the
+ * strength of this answer, so an error nobody recognises is no answer.
+ */
+export function contractAnswered(error: unknown): boolean {
+  if (!isRecord(error)) return false;
+  if (error["code"] === EXECUTION_REVERTED_CODE || error["code"] === ABI_DECODING_CODE) return true;
+  const inner = error["cause"] ?? error["innerError"];
+  return (
+    isRecord(inner) &&
+    typeof inner["code"] === "number" &&
+    typeof inner["message"] === "string" &&
+    CONTRACT_FAILURE_PATTERN.test(inner["message"])
+  );
+}
 
 /** True when the address holds contract code. Throws on an RPC failure. */
 export async function hasContractCode(address: string, rpcUrl: string): Promise<boolean> {
@@ -21,7 +48,7 @@ export async function hasContractCode(address: string, rpcUrl: string): Promise<
 /**
  * The on-chain ERC-20 symbol(). Returns undefined when the contract answered
  * with a revert or a value that cannot be decoded (a definitive answer).
- * Throws when the node could not answer (a transport failure).
+ * Throws when the contract gave no answer.
  */
 export async function fetchTokenSymbol(
   address: string,
@@ -33,14 +60,15 @@ export async function fetchTokenSymbol(
   try {
     return await methods.symbol().call();
   } catch (error) {
-    if (isTransientRpcError(error)) throw error;
+    if (!contractAnswered(error)) throw error;
     return undefined;
   }
 }
 
 /**
  * The on-chain collection name(). Returns undefined when the contract has no
- * readable name() (name is optional in ERC-721). Throws on a transport failure.
+ * readable name() (name is optional in ERC-721). Throws when the contract gave
+ * no answer.
  */
 export async function fetchNftCollectionName(
   address: string,
@@ -52,7 +80,7 @@ export async function fetchNftCollectionName(
   try {
     return await methods.name().call();
   } catch (error) {
-    if (isTransientRpcError(error)) throw error;
+    if (!contractAnswered(error)) throw error;
     return undefined;
   }
 }

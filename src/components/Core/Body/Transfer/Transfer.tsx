@@ -77,7 +77,7 @@ import {
   copyToClipboard,
   openExternalUrl,
   isInNativeApp,
-  isIOSDevice,
+  isIPhone,
   requestQRScan,
   subscribeToNativeMessages,
   triggerHaptic,
@@ -1072,7 +1072,7 @@ const Transfer = observer(() => {
                                   e.target.value,
                                   typesDecimalComma(
                                     navigator.language,
-                                    isIOSDevice(),
+                                    isIPhone(),
                                   ),
                                 );
                                 const value = normalizeAmount(raw);
