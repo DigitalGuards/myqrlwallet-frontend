@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 const mockCall = jest.fn<() => Promise<unknown>>();
+const mockGetBlock = jest.fn<(block: string) => Promise<unknown>>();
 jest.mock("../web3Lazy", () => ({
   getQrlWeb3: () =>
     Promise.resolve({
-      default: Object.assign(jest.fn(), { providers: { HttpProvider: jest.fn() } }),
+      default: Object.assign(
+        jest.fn(() => ({ qrl: { getBlock: mockGetBlock } })),
+        { providers: { HttpProvider: jest.fn() } },
+      ),
     }),
 }));
 jest.mock("../contractFactory", () => ({
@@ -14,7 +18,12 @@ jest.mock("../contractFactory", () => ({
   }),
 }));
 
-import { contractAnswered, fetchNftCollectionName, fetchTokenSymbol } from "../contractChecks";
+import {
+  assertNodeCaughtUp,
+  contractAnswered,
+  fetchNftCollectionName,
+  fetchTokenSymbol,
+} from "../contractChecks";
 
 const ADDRESS = `Q${"a".repeat(128)}`;
 const RPC = "https://rpc.example";
@@ -87,5 +96,34 @@ describe.each([
   it.each(noAnswers)("throws on %s, so the saved entry stays", async (_case, error) => {
     mockCall.mockRejectedValue(error);
     await expect(read(ADDRESS, RPC)).rejects.toBe(error);
+  });
+});
+
+describe("assertNodeCaughtUp", () => {
+  const headOfAge = (seconds: number) => ({
+    timestamp: BigInt(Math.floor(Date.now() / 1000) - seconds),
+  });
+
+  it.each([
+    ["now", 0],
+    ["an hour ago", 3600],
+  ])("accepts a head of %s", async (_name, age) => {
+    mockGetBlock.mockResolvedValue(headOfAge(age));
+    await expect(assertNodeCaughtUp(RPC)).resolves.toBeUndefined();
+    expect(mockGetBlock).toHaveBeenLastCalledWith("latest");
+  });
+
+  it.each([
+    ["two days ago", headOfAge(2 * 86_400)],
+    ["block 0 without a time", { timestamp: BigInt(0) }],
+    ["an answer without a time", {}],
+  ])("refuses a head of %s", async (_name, head) => {
+    mockGetBlock.mockResolvedValue(head);
+    await expect(assertNodeCaughtUp(RPC)).rejects.toThrow("still catching up");
+  });
+
+  it("passes an RPC error on", async () => {
+    mockGetBlock.mockRejectedValue(new Error("failed to fetch"));
+    await expect(assertNodeCaughtUp(RPC)).rejects.toThrow("failed to fetch");
   });
 });

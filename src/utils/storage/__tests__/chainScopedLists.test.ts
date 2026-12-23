@@ -18,6 +18,7 @@ jest.mock("@/utils/walletEpoch", () => ({
   isWalletEpochCurrent: (epoch: string) => epoch === mockEpoch,
 }));
 jest.mock("@/utils/web3/contractChecks", () => ({
+  assertNodeCaughtUp: jest.fn(),
   hasContractCode: jest.fn(),
   fetchTokenSymbol: jest.fn(),
   fetchNftCollectionName: jest.fn(),
@@ -29,6 +30,7 @@ import {
   migrateLegacyTokenLists,
 } from "../chainScopedMigration";
 import {
+  assertNodeCaughtUp,
   fetchNftCollectionName,
   fetchTokenSymbol,
   hasContractCode,
@@ -86,6 +88,7 @@ const tagged = (tag: string, identifier: string, account = ACCOUNT) =>
 const allKeys = (): string[] =>
   Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "");
 
+const caughtUpMock = jest.mocked(assertNodeCaughtUp);
 const codeMock = jest.mocked(hasContractCode);
 const symbolMock = jest.mocked(fetchTokenSymbol);
 const nameMock = jest.mocked(fetchNftCollectionName);
@@ -102,6 +105,7 @@ beforeEach(() => {
     value: new MemoryStorage(),
   });
   setGenesis(HASH_A);
+  caughtUpMock.mockReset();
   codeMock.mockReset();
   symbolMock.mockReset();
   nameMock.mockReset();
@@ -279,6 +283,23 @@ describe("migration of untagged token lists", () => {
     codeMock.mockResolvedValue(true);
     symbolMock.mockImplementation((address) =>
       Promise.resolve(savedTokens.find((t) => t.address === address)?.symbol ?? ""),
+    );
+    await migrateLegacyTokenLists(NET, ACCOUNT, RPC);
+    expect(stored(tagged(TAG_A, "TOKEN_LIST_V3"))).toEqual(savedTokens);
+    expect(localStorage.getItem(legacy("TOKEN_LIST_V3"))).toBeNull();
+  });
+
+  it("waits for a node that is still catching up and has no code for any contract yet", async () => {
+    localStorage.setItem(legacy("TOKEN_LIST_V3"), wrapped(savedTokens));
+    caughtUpMock.mockRejectedValueOnce(new Error("The node is still catching up"));
+    codeMock.mockResolvedValue(false);
+    await migrateLegacyTokenLists(NET, ACCOUNT, RPC);
+    expect(localStorage.getItem(tagged(TAG_A, "TOKEN_LIST_V3"))).toBeNull();
+    expect(stored(legacy("TOKEN_LIST_V3"))).toEqual(savedTokens);
+
+    codeMock.mockResolvedValue(true);
+    symbolMock.mockImplementation((address) =>
+      Promise.resolve(savedTokens.find((t) => t.address === address)?.symbol),
     );
     await migrateLegacyTokenLists(NET, ACCOUNT, RPC);
     expect(stored(tagged(TAG_A, "TOKEN_LIST_V3"))).toEqual(savedTokens);
@@ -466,6 +487,21 @@ describe("migration of untagged NFT lists", () => {
     nameMock.mockResolvedValue("Other");
     await migrateLegacyNftLists(NET, ACCOUNT, RPC);
     expect(stored(tagged(TAG_A, "NFT_LIST_V3"))).toEqual([]);
+  });
+
+  it("waits for a node that is still catching up and has no code for any contract yet", async () => {
+    localStorage.setItem(legacy("NFT_LIST_V3"), wrapped(nfts));
+    caughtUpMock.mockRejectedValueOnce(new Error("The node is still catching up"));
+    codeMock.mockResolvedValue(false);
+    await migrateLegacyNftLists(NET, ACCOUNT, RPC);
+    expect(localStorage.getItem(tagged(TAG_A, "NFT_LIST_V3"))).toBeNull();
+    expect(stored(legacy("NFT_LIST_V3"))).toEqual(nfts);
+
+    codeMock.mockResolvedValue(true);
+    nameMock.mockResolvedValue(undefined);
+    await migrateLegacyNftLists(NET, ACCOUNT, RPC);
+    expect(stored(tagged(TAG_A, "NFT_LIST_V3"))).toEqual(nfts);
+    expect(localStorage.getItem(legacy("NFT_LIST_V3"))).toBeNull();
   });
 
   it("merges by address and token id and keeps the legacy key on an RPC error", async () => {

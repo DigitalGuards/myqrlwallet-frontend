@@ -38,6 +38,7 @@ jest.mock("@/utils/nativeWalletMutation", () => ({ walletMutations: {} }));
 jest.mock("@/constants", () => ({ KNOWN_TOKEN_LIST: [] }));
 jest.mock("@/utils/formatting", () => ({ getOptimalTokenBalance: (value: string) => value }));
 jest.mock("@/utils/web3/contractChecks", () => ({
+  assertNodeCaughtUp: jest.fn(),
   hasContractCode: jest.fn(),
   fetchTokenSymbol: jest.fn(),
   fetchNftCollectionName: jest.fn(),

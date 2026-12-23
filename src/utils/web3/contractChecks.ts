@@ -42,6 +42,21 @@ export function contractAnswered(error: unknown): boolean {
   return contractFailed(error) || (isRecord(error) && error["code"] === ABI_DECODING_CODE);
 }
 
+/** The contracts of an untagged list are weeks old: a node whose head is one day old shows them all. */
+const MAX_HEAD_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Throws when the node is still catching up. Such a node has no code yet for a
+ * contract above its own head, and that looks the same as "no contract here".
+ */
+export async function assertNodeCaughtUp(rpcUrl: string): Promise<void> {
+  const { default: Web3 } = await getQrlWeb3();
+  const web3 = new Web3(new Web3.providers.HttpProvider(rpcUrl));
+  const head = await web3.qrl.getBlock("latest");
+  const age = Date.now() - Number(head.timestamp) * 1000;
+  if (!(age <= MAX_HEAD_AGE_MS)) throw new Error("The node is still catching up");
+}
+
 /** True when the address holds contract code. Throws on an RPC failure. */
 export async function hasContractCode(address: string, rpcUrl: string): Promise<boolean> {
   const { default: Web3 } = await getQrlWeb3();
