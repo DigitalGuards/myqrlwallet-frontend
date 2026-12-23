@@ -22,6 +22,7 @@ import { englishNetworkName } from "@/i18n/networkName";
 import { formatUnits, parseUnits } from "@/utils/web3/units";
 import {
   assertFeeQuoteWithinPolicy,
+  capSuggestedTip,
   assertSignedFeeWithinApproved,
   FEE_NOT_SHOWN,
   type ApprovedFeeInput,
@@ -92,15 +93,20 @@ const FEE_MULTIPLIERS: Record<FeeLevel, { maxFee: bigint; priorityFee: bigint }>
 // Legacy gasPrice-multiplier math. qrl_gasPrice already includes the base
 // fee, so this overprices the tip; it remains only as the fallback in
 // quoteFees for nodes/proxies that do not serve qrl_maxPriorityFeePerGas.
+// No base fee is known here, so the tip is capped as if it were zero. The
+// maximum fee keeps the full gas price: what the base fee does not use of it
+// is refunded, while the tip is paid in full.
 function applyFeeLevel(baseGasPrice: bigint, level: FeeLevel) {
   const m = FEE_MULTIPLIERS[level];
   return {
     maxFeePerGas: (baseGasPrice * m.maxFee) / BigInt(100),
-    maxPriorityFeePerGas: (baseGasPrice * m.priorityFee) / BigInt(100),
+    maxPriorityFeePerGas:
+      (capSuggestedTip(baseGasPrice, BigInt(0)) * m.priorityFee) / BigInt(100),
   };
 }
 
-// Multipliers on the node's suggested tip (percent).
+// Multipliers on the node's suggested tip (percent). The highest one is
+// MAX_TIP_LEVEL_MULTIPLIER in feePolicy.ts.
 const TIP_MULTIPLIERS: Record<FeeLevel, bigint> = {
   low: BigInt(100),
   medium: BigInt(150),
@@ -153,7 +159,9 @@ export async function quoteFees(
     }
     const baseFeePerGas = BigInt(baseFee);
     const maxPriorityFeePerGas =
-      (BigInt(suggestedTip) * TIP_MULTIPLIERS[level]) / BigInt(100);
+      (capSuggestedTip(BigInt(suggestedTip), baseFeePerGas) *
+        TIP_MULTIPLIERS[level]) /
+      BigInt(100);
     quote = {
       maxFeePerGas: BigInt(2) * baseFeePerGas + maxPriorityFeePerGas,
       maxPriorityFeePerGas,
