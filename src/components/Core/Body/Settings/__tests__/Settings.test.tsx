@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import Settings from "../Settings";
 import { ExportWalletFile } from "../ExportWalletFile";
 import { NetworkSettings } from "../NetworkSettings/NetworkSettings";
+import { DONATION_ADDRESS } from "@/config/donation";
 import { StorageUtil } from "@/utils/storage";
 import {
   decryptStoredSeedAsync,
@@ -241,6 +242,29 @@ it.each([
   });
   expect(document.querySelector('[data-category="security"]')).toBeNull();
   expect(screen.queryByRole("button", { name: /Change PIN/ })).toBeNull();
+});
+
+it("ends the page with the donation address, outside every category", async () => {
+  render(<Settings />);
+  await screen.findByRole("button", { name: /Change PIN/ });
+  const address = screen.getByText(DONATION_ADDRESS);
+  // A category that is not selected is hidden on wide screens.
+  expect(address.closest("[data-category]")).toBeNull();
+  const categories = [...document.querySelectorAll("[data-category]")];
+  expect(categories).toHaveLength(4);
+  for (const category of categories) {
+    expect(
+      category.compareDocumentPosition(address) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  }
+});
+
+it("leaves the donation address out of the desktop shell", async () => {
+  mockShell = "desktop";
+  render(<Settings />);
+  await screen.findByLabelText("Language");
+  expect(screen.queryByText(DONATION_ADDRESS)).toBeNull();
 });
 
 it("keeps an open Change PIN panel and the selected category across category changes", async () => {

@@ -5,6 +5,7 @@ import {
 } from "@/i18n/pinErrorMessage";
 import { LanguageSettings } from "./LanguageSettings";
 import { ThemeSettings } from "./ThemeSettings";
+import DonationLine from "./DonationLine";
 import { SettingsLayout, type SettingsCategory } from "./SettingsLayout";
 import { SettingsBusyProvider } from "./SettingsBusyProvider";
 import { useTranslation } from "react-i18next";
@@ -766,6 +767,7 @@ const Settings = observer(() => {
             typeof requestedCategory === "string" ? requestedCategory : undefined
           }
           pending={!seedsChecked}
+          footer={<DonationLine className="mt-10 lg:col-start-2 lg:mt-0" />}
         />
       </PageShell>
     </SettingsBusyProvider>
