@@ -16,7 +16,7 @@ import { cn } from "@/utils/cn";
  * constants, so the app-embedded document and the desktop renderer build drop
  * this component together with the address. The isDesktop check covers a
  * hosted bundle that runs inside the desktop shell.
- * Placed at the end of the page content in Layout, above the footer links bar.
+ * It stands at the end of the settings page and on no other page.
  */
 const DonationRow = ({ className }: { className?: string }) => {
   const { t } = useTranslation("common");
