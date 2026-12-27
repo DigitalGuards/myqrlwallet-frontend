@@ -767,8 +767,8 @@ const Settings = observer(() => {
             typeof requestedCategory === "string" ? requestedCategory : undefined
           }
           pending={!seedsChecked}
+          footer={<DonationLine className="mt-10 lg:col-start-2 lg:mt-0" />}
         />
-        <DonationLine className="mt-10" />
       </PageShell>
     </SettingsBusyProvider>
   );

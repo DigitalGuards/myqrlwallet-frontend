@@ -53,12 +53,18 @@ export function SettingsLayout({
   categories,
   requested,
   pending = false,
+  footer,
 }: {
   categories: SettingsCategory[];
   /** A category asked for by the navigation that opened Settings. */
   requested?: string | undefined;
   /** True until every category is known; holds the fallback selection. */
   pending?: boolean;
+  /**
+   * Closes the page below the categories, whichever is selected. On wide
+   * screens it needs lg:col-start-2 to stand in the column of their content.
+   */
+  footer?: ReactNode;
 }) {
   const { t } = useTranslation("common");
   const { busy } = useSettingsBusy();
@@ -277,6 +283,7 @@ export function SettingsLayout({
           );
         })}
       </div>
+      {footer}
     </div>
   );
 }
