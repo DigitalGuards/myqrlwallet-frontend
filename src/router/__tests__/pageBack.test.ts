@@ -5,7 +5,6 @@ import {
   followsBrowserHistory,
   historyIndex,
   pageBack,
-  type BackPlatform,
 } from "@/router/pageBack";
 
 let mockDesktop = false;
@@ -24,34 +23,40 @@ beforeEach(() => {
   mockInApp = false;
 });
 
-const PLATFORMS: readonly BackPlatform[] = ["web", "desktop", "app"];
 const WALLET_STATES = [false, true] as const;
 
-/** The pages the sidebar and the mobile navigation link to. */
+/** The pages both the side menu and the phone's bar link to. */
 const MENU: readonly RoutePath[] = [
   ROUTES.HOME,
   ROUTES.ACCOUNT_LIST,
+  ROUTES.TOOLS,
+  ROUTES.SETTINGS,
+];
+
+/** The pages only the side menu lists. */
+const SIDE_MENU_ONLY: readonly RoutePath[] = [
   ROUTES.TRANSFER,
   ROUTES.ADDRESS_BOOK,
-  ROUTES.SETTINGS,
+  ROUTES.DAPP_SESSIONS,
+  ROUTES.CREATE_TOKEN,
 ];
 
 /** Routes that render outside the wallet layout and show no Back. */
 const OUTSIDE: readonly RoutePath[] = [ROUTES.TELEGRAM, ROUTES.DEFAULT];
 
-/** The route inventory: each sub-page's parent, by platform and wallet. */
-function expectedParent(
-  route: RoutePath,
-  platform: BackPlatform,
-  hasWallet: boolean,
-): string | null {
+/** The route inventory: each sub-page's parent, with and without a wallet. */
+function expectedParent(route: RoutePath, hasWallet: boolean): string | null {
   switch (route) {
     case ROUTES.CREATE_ACCOUNT:
     case ROUTES.IMPORT_ACCOUNT:
       return hasWallet ? ROUTES.ACCOUNT_LIST : ROUTES.HOME;
     case ROUTES.ADD_ACCOUNT:
       return ROUTES.ACCOUNT_LIST;
+    case ROUTES.ADDRESS_BOOK:
+    case ROUTES.DAPP_SESSIONS:
     case ROUTES.CREATE_TOKEN:
+      return ROUTES.TOOLS;
+    case ROUTES.TRANSFER:
     case ROUTES.TOKEN_STATUS:
     case ROUTES.QR_VIEW:
     case ROUTES.TRANSACTION_HISTORY:
@@ -63,10 +68,6 @@ function expectedParent(
     case ROUTES.DISCLAIMER:
     case ROUTES.SECURITY:
       return ROUTES.LEGAL;
-    case ROUTES.DAPP_SESSIONS:
-      return { web: ROUTES.SETTINGS, desktop: null, app: ROUTES.HOME }[
-        platform
-      ];
     default:
       return null;
   }
@@ -76,48 +77,38 @@ const allRoutes = Object.values(ROUTES);
 
 describe("which pages show Back", () => {
   it.each(MENU)("%s is a menu destination with no Back", (route) => {
-    for (const platform of PLATFORMS)
-      for (const hasWallet of WALLET_STATES)
-        expect(backParent(route, { platform, hasWallet })).toBeNull();
+    for (const hasWallet of WALLET_STATES)
+      expect(backParent(route, { hasWallet })).toBeNull();
   });
 
   it.each(OUTSIDE)("%s is outside the wallet layout and has no Back", (route) => {
-    for (const platform of PLATFORMS)
-      expect(backParent(route, { platform })).toBeNull();
+    expect(backParent(route)).toBeNull();
   });
 
-  it("treats dApp connections as a menu destination on desktop only", () => {
-    expect(backParent(ROUTES.DAPP_SESSIONS, { platform: "desktop" })).toBeNull();
-    expect(backParent(ROUTES.DAPP_SESSIONS, { platform: "web" })).toBe(
-      ROUTES.SETTINGS,
-    );
-    // The phone app's Settings is a native screen.
-    expect(backParent(ROUTES.DAPP_SESSIONS, { platform: "app" })).toBe(
-      ROUTES.HOME,
-    );
+  it("shows Back on a phone only where the side menu lists the page", () => {
+    const phoneOnly = allRoutes.filter((route) => pageBack(route)?.phoneOnly);
+    expect(phoneOnly.sort()).toEqual([...SIDE_MENU_ONLY].sort());
   });
 
   it("gives every route the parent from the route inventory", () => {
     for (const route of allRoutes)
-      for (const platform of PLATFORMS)
-        for (const hasWallet of WALLET_STATES)
-          expect([route, platform, hasWallet, backParent(route, { platform, hasWallet })]).toEqual([
-            route,
-            platform,
-            hasWallet,
-            expectedParent(route, platform, hasWallet),
-          ]);
+      for (const hasWallet of WALLET_STATES)
+        expect([route, hasWallet, backParent(route, { hasWallet })]).toEqual([
+          route,
+          hasWallet,
+          expectedParent(route, hasWallet),
+        ]);
   });
 
-  it("lists exactly these sub-pages on the web", () => {
-    const subPages = allRoutes.filter(
-      (route) => backParent(route, { platform: "web" }) !== null,
-    );
+  it("lists exactly these sub-pages", () => {
+    const subPages = allRoutes.filter((route) => backParent(route) !== null);
     expect(subPages.sort()).toEqual(
       [
         ROUTES.CREATE_ACCOUNT,
         ROUTES.IMPORT_ACCOUNT,
         ROUTES.ADD_ACCOUNT,
+        ROUTES.TRANSFER,
+        ROUTES.ADDRESS_BOOK,
         ROUTES.CREATE_TOKEN,
         ROUTES.TOKEN_STATUS,
         ROUTES.QR_VIEW,
@@ -134,41 +125,35 @@ describe("which pages show Back", () => {
   });
 
   it("follows parents to a menu destination without a loop", () => {
-    const routePaths = new Set<string>(allRoutes);
-    const isRoute = (path: string): path is RoutePath => routePaths.has(path);
-    for (const platform of PLATFORMS)
-      for (const hasWallet of WALLET_STATES)
-        for (const route of allRoutes) {
-          let current: RoutePath = route;
-          const seen = new Set<string>([current]);
-          let parent = backParent(current, { platform, hasWallet });
-          while (parent !== null) {
-            if (!isRoute(parent)) throw new Error(`${parent} is not a route`);
-            expect(seen.has(parent)).toBe(false);
-            seen.add(parent);
-            current = parent;
-            parent = backParent(current, { platform, hasWallet });
-          }
-          if (!OUTSIDE.includes(current))
-            expect([...MENU, ROUTES.DAPP_SESSIONS]).toContain(current);
-          // No chain is longer than two steps: Security, Imprint, Home.
-          expect(seen.size).toBeLessThanOrEqual(3);
+    for (const hasWallet of WALLET_STATES)
+      for (const route of allRoutes) {
+        let current: RoutePath = route;
+        const seen = new Set<RoutePath>([current]);
+        let parent = backParent(current, { hasWallet });
+        while (parent !== null) {
+          expect(seen.has(parent)).toBe(false);
+          seen.add(parent);
+          current = parent;
+          parent = backParent(current, { hasWallet });
         }
+        if (!OUTSIDE.includes(current)) expect(MENU).toContain(current);
+        // No chain is longer than two steps: Security, Imprint, Home.
+        expect(seen.size).toBeLessThanOrEqual(3);
+      }
   });
 });
 
 describe("pageBack", () => {
   it("gives a menu destination no Back", () => {
     expect(pageBack(ROUTES.SETTINGS)).toBeUndefined();
-    expect(
-      pageBack(ROUTES.DAPP_SESSIONS, { platform: "desktop" }),
-    ).toBeUndefined();
+    expect(pageBack(ROUTES.TOOLS)).toBeUndefined();
   });
 
   it("sets a sub-page's parent and leaves Back enabled", () => {
     expect(pageBack(ROUTES.DISCLAIMER)).toEqual({
       fallback: ROUTES.LEGAL,
       disabled: false,
+      phoneOnly: false,
       onBack: undefined,
     });
   });
@@ -181,18 +166,12 @@ describe("pageBack", () => {
         disabled: true,
         onBack,
       }),
-    ).toEqual({ fallback: "/?collection=abc", disabled: true, onBack });
-  });
-
-  it("opens Settings' Connections from the dApp sessions page", () => {
-    expect(pageBack(ROUTES.DAPP_SESSIONS, { platform: "web" })).toMatchObject({
-      fallback: ROUTES.SETTINGS,
-      fallbackState: { settingsCategory: "connections" },
+    ).toEqual({
+      fallback: "/?collection=abc",
+      disabled: true,
+      phoneOnly: false,
+      onBack,
     });
-    expect(
-      pageBack(ROUTES.DAPP_SESSIONS, { platform: "app" })?.fallbackState,
-    ).toBeUndefined();
-    expect(pageBack(ROUTES.LEGAL)?.fallbackState).toBeUndefined();
   });
 
   it("passes the platform through, which decides how Back walks", () => {
@@ -233,13 +212,5 @@ describe("the running platform", () => {
 
   it("knows no history index without a browser", () => {
     expect(historyIndex()).toBeUndefined();
-  });
-
-  it("uses it when the caller leaves the platform out", () => {
-    mockDesktop = true;
-    expect(pageBack(ROUTES.DAPP_SESSIONS)).toBeUndefined();
-    mockDesktop = false;
-    mockInApp = true;
-    expect(pageBack(ROUTES.DAPP_SESSIONS)?.fallback).toBe(ROUTES.HOME);
   });
 });

@@ -15,6 +15,7 @@ import { LANGUAGE_STORAGE_KEY } from "@/i18n/preference";
 import { logger } from "@/utils/log";
 
 const mockOpenDesktopSettings = jest.fn(() => Promise.resolve());
+const mockLock = jest.fn(() => Promise.resolve());
 
 jest.mock("@/config/runtimeProfile", () => ({
   profileStorageKey: (key: string) => key,
@@ -24,8 +25,13 @@ jest.mock("@/utils", () =>
   jest.requireActual<typeof import("@/utils/cn")>("@/utils/cn"),
 );
 jest.mock("@/desktop/bridge", () => ({
-  desktopSigner: { openDesktopSettings: () => mockOpenDesktopSettings() },
+  desktopSigner: {
+    openDesktopSettings: () => mockOpenDesktopSettings(),
+    lock: () => mockLock(),
+  },
 }));
+let mockIsNarrow = false;
+jest.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => mockIsNarrow }));
 
 const setLanguage = jest.fn();
 
@@ -40,6 +46,7 @@ function SettingsPage() {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockIsNarrow = false;
   localStorage.clear();
   Object.defineProperty(window, "qrlWallet", {
     configurable: true,
@@ -81,9 +88,10 @@ it.each(languages)(
       "autoLock",
       "showTokens",
       "showNfts",
-      "connections",
       "export",
-      "sessions",
+      "logoutHint",
+      "version",
+      "about",
     ] as const) {
       expect(screen.queryByText(t(key), { exact: true })).toBeNull();
     }
@@ -139,4 +147,26 @@ it("shows a localized native settings error and clears it on retry", async () =>
     expect(mockOpenDesktopSettings).toHaveBeenCalledTimes(2);
   });
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("offers the lock in a window too narrow for the side menu", async () => {
+  mockIsNarrow = true;
+  const failure = new Error("Signer unavailable");
+  const report = jest
+    .spyOn(logger, "error")
+    .mockImplementation(() => undefined);
+  render(<SettingsPage />);
+  await screen.findByRole("combobox", { name: "Language" });
+  const lock = screen.getByRole("button", { name: "Lock wallet" });
+  fireEvent.click(lock);
+  expect(mockLock).toHaveBeenCalledTimes(1);
+  expect(mockOpenDesktopSettings).not.toHaveBeenCalled();
+  mockLock.mockRejectedValueOnce(failure);
+  fireEvent.click(lock);
+  await waitFor(() => {
+    expect(report).toHaveBeenCalledWith(
+      "Failed to lock desktop wallet:",
+      failure,
+    );
+  });
 });

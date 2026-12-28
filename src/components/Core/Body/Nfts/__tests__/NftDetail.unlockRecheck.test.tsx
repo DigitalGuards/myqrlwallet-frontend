@@ -149,7 +149,7 @@ async function startTransfer() {
   });
   fireEvent.change(screen.getByLabelText("PIN"), { target: { value: "123456" } });
   await act(() => {
-    fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
     return Promise.resolve();
   });
   await waitFor(() => {
@@ -191,7 +191,7 @@ it.each<[string, () => void]>([
   // One batch: React has not re-rendered when the tap handler runs.
   await act(() => {
     runInAction(change);
-    fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
     return Promise.resolve();
   });
   expect(
@@ -209,7 +209,7 @@ it("refuses a stored network that differs from the one on screen", async () => {
   });
   fireEvent.change(screen.getByLabelText("PIN"), { target: { value: "123456" } });
   await act(() => {
-    fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
     return Promise.resolve();
   });
   expect(

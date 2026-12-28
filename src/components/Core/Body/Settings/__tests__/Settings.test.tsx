@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import Settings from "../Settings";
@@ -46,10 +47,6 @@ jest.mock("@/utils", () =>
 jest.mock("@/components/Core/Layout/PageShell", () => ({
   PageShell: ({ children }: { children: ReactNode }) => children,
 }));
-jest.mock("../../DAppConnect/DAppSessionsList", () => ({
-  __esModule: true,
-  default: () => null,
-}));
 let mockShell = "web";
 jest.mock("@/desktop/bridge", () => ({
   get isDesktop() {
@@ -69,7 +66,7 @@ jest.mock("react-router", () => ({
   }),
 }));
 jest.mock("@/router/router", () => ({
-  ROUTES: { ADDRESS_BOOK: "/address-book" },
+  ROUTES: { HOME: "/", LEGAL: "/legal" },
 }));
 jest.mock("@/config", () => ({
   IS_V3_PROFILE: false,
@@ -105,6 +102,14 @@ jest.mock("@/utils/crypto", () => ({
     downloadWallet: jest.fn(),
   },
 }));
+const mockLogoutRemoves = jest.fn(() => Promise.resolve("wallet"));
+jest.mock("@/utils/logoutRemoves", () => ({
+  logoutRemoves: () => mockLogoutRemoves(),
+}));
+const mockHandleLogout = jest.fn(() => Promise.resolve());
+jest.mock("@/utils/logout", () => ({
+  handleLogout: () => mockHandleLogout(),
+}));
 jest.mock("@/components/UI/QrlAddress", () => ({
   QrlAddress: ({ address }: { address: string }) => address,
 }));
@@ -130,6 +135,8 @@ beforeEach(() => {
   mockLocationState = null;
   mockStore.qrlStore.activeAccount.accountAddress = address;
   mockSelectBlockchain.mockResolvedValue(undefined);
+  mockLogoutRemoves.mockResolvedValue("wallet");
+  mockHandleLogout.mockResolvedValue(undefined);
   jest.mocked(StorageUtil).getWalletSettings.mockResolvedValue(settings);
   jest.mocked(StorageUtil).setWalletSettings.mockResolvedValue(undefined);
   jest.mocked(StorageUtil).hasEncryptedSeeds.mockResolvedValue(true);
@@ -160,8 +167,15 @@ function fillPins(values: string[]) {
   });
 }
 
+function submitPinChange() {
+  // The row that opened the panel has the same words.
+  const panel = document.getElementById("change-pin-panel");
+  if (!panel) throw new Error("The Change PIN panel is closed");
+  fireEvent.click(within(panel).getByRole("button", { name: "Change PIN" }));
+}
+
 function submitExport() {
-  fireEvent.click(screen.getByRole("button", { name: /Export Wallet File/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Export wallet file/ }));
   fillPins(["123456"]);
   fireEvent.change(screen.getByLabelText("File Password"), {
     target: { value: "Synthetic!123" },
@@ -169,7 +183,7 @@ function submitExport() {
   fireEvent.change(screen.getByLabelText("Confirm File Password"), {
     target: { value: "Synthetic!123" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Export Wallet File" }));
+  fireEvent.click(screen.getByRole("button", { name: "Export wallet file" }));
 }
 
 it.each(["web", "native", "desktop"])(
@@ -178,7 +192,7 @@ it.each(["web", "native", "desktop"])(
     mockShell = shell;
     render(<Settings />);
     const timer = await screen.findByRole("spinbutton", {
-      name: "Auto-lock Timer",
+      name: "Log out after",
     });
     await waitFor(() => {
       expect(timer).toHaveProperty("value", "15");
@@ -205,22 +219,17 @@ it("shows the Theme row in every build", async () => {
 
 const categoryNames = () =>
   screen
-    .getAllByRole("tab", { name: /^(Preferences|Network|Connections|Security)$/ })
+    .getAllByRole("tab")
     .map((item) => item.textContent);
 
-it("lists every category with the Security section last", async () => {
+it("lists the four groups in their order", async () => {
   render(<Settings />);
   await screen.findByRole("button", { name: /Change PIN/ });
-  expect(categoryNames()).toEqual([
-    "Preferences",
-    "Network",
-    "Connections",
-    "Security",
-  ]);
+  expect(categoryNames()).toEqual(["General", "Security", "Data", "About"]);
   const order = [...document.querySelectorAll("[data-category]")].map(
     (element) => element.getAttribute("data-category"),
   );
-  expect(order).toEqual(["preferences", "network", "connections", "security"]);
+  expect(order).toEqual(["general", "security", "data", "about"]);
 });
 
 it.each([
@@ -233,15 +242,16 @@ it.each([
   ["the native app", () => {
     mockShell = "native";
   }],
-])("leaves Security out of the list and the page for %s", async (_name, arrange) => {
+])("leaves out the PIN, the wallet file and the empty group for %s", async (_name, arrange) => {
   arrange();
   render(<Settings />);
   await screen.findByLabelText("Language");
   await waitFor(() => {
-    expect(categoryNames()).toEqual(["Preferences", "Network", "Connections"]);
+    expect(categoryNames()).toEqual(["General", "Security", "About"]);
   });
-  expect(document.querySelector('[data-category="security"]')).toBeNull();
+  expect(document.querySelector('[data-category="data"]')).toBeNull();
   expect(screen.queryByRole("button", { name: /Change PIN/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
 });
 
 it("ends the page with the donation address, outside every category", async () => {
@@ -273,7 +283,7 @@ it("keeps an open Change PIN panel and the selected category across category cha
   fireEvent.click(toggle);
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
   fireEvent.click(screen.getByRole("tab", { name: "Security" }));
-  fireEvent.click(screen.getByRole("tab", { name: "Network" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Data" }));
   fireEvent.click(screen.getByRole("tab", { name: "Security" }));
   expect(
     document
@@ -287,14 +297,10 @@ it("keeps an open Change PIN panel and the selected category across category cha
 it("labels each section by its heading", async () => {
   render(<Settings />);
   await screen.findByRole("button", { name: /Change PIN/ });
-  expect(
-    screen.getByRole("region", { name: "Preferences" }),
-  ).toBeTruthy();
-  expect(screen.getByRole("region", { name: "Network" })).toBeTruthy();
-  expect(screen.getByRole("region", { name: "Connections" })).toBeTruthy();
-  expect(screen.getByRole("region", { name: "Security" })).toBeTruthy();
+  for (const name of ["General", "Security", "Data", "About"]) {
+    expect(screen.getByRole("region", { name })).toBeTruthy();
+  }
 });
-
 
 // A controllable (min-width: 64rem) media query for the wide layout.
 let wideMatches = false;
@@ -323,12 +329,12 @@ const selectedCategories = () =>
     .filter((element) => element.getAttribute("data-selected") === "true")
     .map((element) => element.getAttribute("data-category"));
 
-it.each(["network", "connections"])(
+it.each(["general", "about"])(
   "opens the %s category named by the navigation state",
   async (category) => {
     mockLocationState = { settingsCategory: category };
     render(<Settings />);
-    await screen.findByRole("tab", { name: "Preferences" });
+    await screen.findByRole("tab", { name: "Data" });
     expect(selectedCategories()).toEqual([category]);
   },
 );
@@ -336,23 +342,148 @@ it.each(["network", "connections"])(
 it("ignores an unknown category in the navigation state", async () => {
   mockLocationState = { settingsCategory: "elsewhere" };
   render(<Settings />);
-  await screen.findByRole("tab", { name: "Preferences" });
-  expect(selectedCategories()).toEqual(["preferences"]);
+  await screen.findByRole("tab", { name: "Data" });
+  expect(selectedCategories()).toEqual(["general"]);
 });
 
+it.each(["preferences", "network", "connections"])(
+  "opens the first group for a session that remembers the old %s category",
+  async (category) => {
+    sessionStorage.setItem("settingsCategory", category);
+    render(<Settings />);
+    await screen.findByRole("tab", { name: "Data" });
+    expect(selectedCategories()).toEqual(["general"]);
+  },
+);
+
 it("holds the fallback until the encrypted-seeds check resolves", async () => {
-  sessionStorage.setItem("settingsCategory", "security");
+  sessionStorage.setItem("settingsCategory", "data");
   const check = deferred<boolean>();
   jest.mocked(StorageUtil).hasEncryptedSeeds.mockReturnValue(check.promise);
   render(<Settings />);
-  await screen.findByRole("tab", { name: "Preferences" });
+  await screen.findByRole("tab", { name: "General" });
   expect(selectedCategories()).toEqual([]);
   await act(async () => {
     check.resolve(true);
     await check.promise;
   });
-  await screen.findByRole("tab", { name: "Security" });
-  expect(selectedCategories()).toEqual(["security"]);
+  await screen.findByRole("tab", { name: "Data" });
+  expect(selectedCategories()).toEqual(["data"]);
+});
+
+it("shows the version and opens the legal pages from About", async () => {
+  const failure = new Error("Navigation unavailable");
+  const report = jest
+    .spyOn(logger, "error")
+    .mockImplementation(() => undefined);
+  mockNavigate.mockRejectedValueOnce(failure);
+  render(<Settings />);
+  await screen.findByRole("tab", { name: "Data" });
+  const about = within(screen.getByRole("region", { name: "About" }));
+  // The value of __QRL_APP_VERSION__ in jest.config.cjs.
+  expect(about.getByText("Version").parentElement?.parentElement?.textContent)
+    .toBe("Version1.2.3");
+  fireEvent.click(
+    about.getByRole("button", { name: "Privacy, terms and legal" }),
+  );
+  expect(mockNavigate).toHaveBeenCalledWith("/legal");
+  await waitFor(() => {
+    expect(report).toHaveBeenCalledWith(
+      "Failed to open the legal pages:",
+      failure,
+    );
+  });
+});
+
+describe("Log out on a phone", () => {
+  const setWidth = (value: number) => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value,
+    });
+  };
+  const logoutRow = () => screen.queryByRole("button", { name: /^Log out/ });
+  beforeEach(() => {
+    setWidth(390);
+  });
+  afterEach(() => {
+    setWidth(1024);
+  });
+
+  it("closes Data, and asks before it removes the wallet", async () => {
+    render(<Settings />);
+    await waitFor(() => {
+      expect(logoutRow()).toBeTruthy();
+    });
+    const data = within(screen.getByRole("region", { name: "Data" }));
+    expect(
+      data.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual([
+      "Export wallet fileYour account as an encrypted file",
+      "Log outRemoves this wallet from this browser. Asks first.",
+    ]);
+    fireEvent.click(
+      data.getByRole("button", {
+        name: "Log out Removes this wallet from this browser. Asks first.",
+      }),
+    );
+    const question = await screen.findByRole("dialog", {
+      name: "Log out of this browser?",
+    });
+    expect(mockHandleLogout).not.toHaveBeenCalled();
+    fireEvent.click(within(question).getByRole("button", { name: "Log out" }));
+    expect(mockHandleLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it("stands alone in Data for accounts whose keys are elsewhere", async () => {
+    jest.mocked(StorageUtil).hasEncryptedSeeds.mockResolvedValue(false);
+    mockLogoutRemoves.mockResolvedValue("connected");
+    render(<Settings />);
+    await waitFor(() => {
+      expect(logoutRow()).toBeTruthy();
+    });
+    expect(categoryNames()).toEqual(["General", "Security", "Data", "About"]);
+    expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
+    // Nothing gets removed there: both places say so.
+    expect(logoutRow()?.textContent).toBe(
+      "Log outDisconnects your wallet from this browser. Asks first.",
+    );
+    expect(
+      screen.getByText(
+        "Minutes without use. Disconnects your wallet from this browser.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Removes this wallet/)).toBeNull();
+  });
+
+  it("is absent when there is nothing to log out of", async () => {
+    jest.mocked(StorageUtil).hasEncryptedSeeds.mockResolvedValue(false);
+    mockLogoutRemoves.mockResolvedValue("nothing");
+    render(<Settings />);
+    await waitFor(() => {
+      expect(selectedCategories()).toEqual(["general"]);
+    });
+    expect(logoutRow()).toBeNull();
+    expect(categoryNames()).toEqual(["General", "Security", "About"]);
+  });
+
+  it.each(["native", "desktop"])("is absent in the %s shell", async (shell) => {
+    mockShell = shell;
+    render(<Settings />);
+    await waitFor(() => {
+      expect(selectedCategories()).toEqual(["general"]);
+    });
+    expect(logoutRow()).toBeNull();
+    expect(mockLogoutRemoves).not.toHaveBeenCalled();
+  });
+
+  it("leaves it to the side menu on a wider screen", async () => {
+    setWidth(768);
+    render(<Settings />);
+    await screen.findByRole("button", { name: /Export/ });
+    expect(logoutRow()).toBeNull();
+  });
 });
 
 describe("lockout notice", () => {
@@ -364,7 +495,7 @@ describe("lockout notice", () => {
     recordFailedAttempt();
     recordFailedAttempt();
     render(<Settings />);
-    await screen.findByRole("tab", { name: "Security" });
+    await screen.findByRole("button", { name: /Change PIN/ });
     const notices = screen.getAllByText("3 attempts left");
     expect(notices.length).toBe(2);
     expect(
@@ -375,7 +506,7 @@ describe("lockout notice", () => {
   it("shows the lockout line at the top when locked", async () => {
     for (let attempt = 0; attempt < 5; attempt++) recordFailedAttempt();
     render(<Settings />);
-    await screen.findByRole("tab", { name: "Security" });
+    await screen.findByRole("button", { name: /Change PIN/ });
     expect(
       screen
         .getAllByText("Too many failed attempts. Please wait 15 minutes.")
@@ -385,11 +516,11 @@ describe("lockout notice", () => {
 
   it("shows nothing without failed attempts", async () => {
     render(<Settings />);
-    await screen.findByRole("tab", { name: "Security" });
+    await screen.findByRole("button", { name: /Change PIN/ });
     expect(screen.queryByText(/attempts? left/)).toBeNull();
   });
 
-  it("shows nothing where Security is not offered", async () => {
+  it("shows nothing where the PIN is not used", async () => {
     for (let attempt = 0; attempt < 5; attempt++) recordFailedAttempt();
     mockShell = "desktop";
     render(<Settings />);
@@ -403,15 +534,15 @@ it("keeps the category list on Security while a PIN change runs", async () => {
   const rotation = deferred<Awaited<ReturnType<typeof rotateStoredSeedPin>>>();
   jest.mocked(rotateStoredSeedPin).mockReturnValueOnce(rotation.promise);
   render(<Settings />);
-  fireEvent.click(await screen.findByRole("tab", { name: "Security" }));
-  fireEvent.click(screen.getByRole("button", { name: /Change PIN/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Change PIN/ }));
+  fireEvent.click(screen.getByRole("tab", { name: "Security" }));
   fillPins(["123456", "654321", "654321"]);
-  fireEvent.click(screen.getByRole("button", { name: "Change PIN" }));
+  submitPinChange();
   await screen.findByRole("button", { name: "Changing PIN..." });
   expect(
-    screen.getByRole("tab", { name: "Network" }).getAttribute("aria-disabled"),
+    screen.getByRole("tab", { name: "General" }).getAttribute("aria-disabled"),
   ).toBe("true");
-  fireEvent.click(screen.getByRole("tab", { name: "Network" }));
+  fireEvent.click(screen.getByRole("tab", { name: "General" }));
   expect(selectedCategories()).toEqual(["security"]);
   await act(async () => {
     rotation.resolve({ rotatedSeeds: 2 });
@@ -421,29 +552,76 @@ it("keeps the category list on Security while a PIN change runs", async () => {
     "PIN changed successfully! Your wallet PIN has been updated.",
   );
   expect(
-    screen.getByRole("tab", { name: "Network" }).getAttribute("aria-disabled"),
+    screen.getByRole("tab", { name: "General" }).getAttribute("aria-disabled"),
   ).toBeNull();
   expect(selectedCategories()).toEqual(["security"]);
 });
 
-it("brings Preferences up when a save error appears while another category shows", async () => {
-  wideMatches = true;
+it.each([
+  [
+    "security",
+    () => {
+      fireEvent.change(screen.getByRole("spinbutton"), {
+        target: { value: "20" },
+      });
+    },
+  ],
+  [
+    "general",
+    () => {
+      fireEvent.click(screen.getByRole("switch", { name: /Show NFTs/ }));
+    },
+  ],
+])(
+  "reports a failed save in the %s group it belongs to and brings it up",
+  async (group, change) => {
+    wideMatches = true;
+    jest.useFakeTimers();
+    render(<Settings />);
+    await waitFor(() => {
+      expect(screen.getByRole("spinbutton")).toHaveProperty("value", "15");
+    });
+    jest
+      .mocked(StorageUtil)
+      .setWalletSettings.mockRejectedValueOnce(new Error("disk full"));
+    change();
+    fireEvent.click(screen.getByRole("tab", { name: "About" }));
+    expect(selectedCategories()).toEqual(["about"]);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+    });
+    const failure = await screen.findByRole("alert");
+    expect(
+      failure.closest("[data-category]")?.getAttribute("data-category"),
+    ).toBe(group);
+    expect(selectedCategories()).toEqual([group]);
+  },
+);
+
+it("says Saved beside the heading of the group that changed", async () => {
   jest.useFakeTimers();
   render(<Settings />);
   await waitFor(() => {
     expect(screen.getByRole("spinbutton")).toHaveProperty("value", "15");
   });
-  jest
-    .mocked(StorageUtil)
-    .setWalletSettings.mockRejectedValueOnce(new Error("disk full"));
-  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "20" } });
-  fireEvent.click(screen.getByRole("tab", { name: "Network" }));
-  expect(selectedCategories()).toEqual(["network"]);
+  const savedIn = () =>
+    [...document.querySelectorAll("[data-category]")]
+      .filter((group) => group.querySelector("[role=status]"))
+      .map((group) => group.getAttribute("data-category"));
+  fireEvent.click(screen.getByRole("switch", { name: /Show NFTs/ }));
   await act(async () => {
-    await jest.advanceTimersByTimeAsync(1000);
+    await jest.advanceTimersByTimeAsync(200);
   });
-  expect(await screen.findByRole("alert")).toBeTruthy();
-  expect(selectedCategories()).toEqual(["preferences"]);
+  expect(savedIn()).toEqual(["general"]);
+  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "20" } });
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(800);
+  });
+  expect(savedIn()).toEqual(["security"]);
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(2500);
+  });
+  expect(savedIn()).toEqual([]);
 });
 
 it("preserves pending preference defaults, debounce timing and overlapping saves", async () => {
@@ -459,12 +637,12 @@ it("preserves pending preference defaults, debounce timing and overlapping saves
   render(<Settings />);
   expect(
     screen
-      .getByRole("switch", { name: /Show Tokens Card/ })
+      .getByRole("switch", { name: /Show tokens on Home/ })
       .getAttribute("aria-checked"),
   ).toBe("true");
   expect(
     screen
-      .getByRole("switch", { name: /Show NFTs Card/ })
+      .getByRole("switch", { name: /Show NFTs on Home/ })
       .getAttribute("aria-checked"),
   ).toBe("true");
   await act(async () => {
@@ -473,10 +651,10 @@ it("preserves pending preference defaults, debounce timing and overlapping saves
   });
   expect(
     screen
-      .getByRole("switch", { name: /Show Tokens Card/ })
+      .getByRole("switch", { name: /Show tokens on Home/ })
       .getAttribute("aria-checked"),
   ).toBe("false");
-  fireEvent.click(screen.getByRole("switch", { name: /Show Tokens Card/ }));
+  fireEvent.click(screen.getByRole("switch", { name: /Show tokens on Home/ }));
   await act(async () => {
     await jest.advanceTimersByTimeAsync(199);
   });
@@ -488,7 +666,7 @@ it("preserves pending preference defaults, debounce timing and overlapping saves
     1,
     { ...settings, showTokensCard: true },
   );
-  fireEvent.click(screen.getByRole("switch", { name: /Show NFTs Card/ }));
+  fireEvent.click(screen.getByRole("switch", { name: /Show NFTs on Home/ }));
   await act(async () => {
     await jest.advanceTimersByTimeAsync(200);
   });
@@ -508,7 +686,7 @@ it("flushes a pending preference save on unmount and preserves unrelated storage
   await waitFor(() => {
     expect(screen.getByRole("spinbutton")).toHaveProperty("value", "15");
   });
-  fireEvent.click(screen.getByRole("switch", { name: /Show Tokens Card/ }));
+  fireEvent.click(screen.getByRole("switch", { name: /Show tokens on Home/ }));
   view.unmount();
   await waitFor(() => {
     expect(jest.mocked(StorageUtil).setWalletSettings).toHaveBeenCalledWith({
@@ -530,7 +708,7 @@ it.each(["pagehide", "visibilitychange"] as const)(
     await waitFor(() => {
       expect(screen.getByRole("spinbutton")).toHaveProperty("value", "15");
     });
-    fireEvent.click(screen.getByRole("switch", { name: /Show Tokens Card/ }));
+    fireEvent.click(screen.getByRole("switch", { name: /Show tokens on Home/ }));
     expect(StorageUtil.setWalletSettings).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -579,7 +757,7 @@ it("keeps a pending preference save debounced when the page becomes visible", as
   await waitFor(() => {
     expect(screen.getByRole("spinbutton")).toHaveProperty("value", "15");
   });
-  fireEvent.click(screen.getByRole("switch", { name: /Show Tokens Card/ }));
+  fireEvent.click(screen.getByRole("switch", { name: /Show tokens on Home/ }));
 
   await act(async () => {
     fireEvent(document, new Event("visibilitychange"));
@@ -609,20 +787,20 @@ it("loads a string timeout and keeps invalid display preferences subject to form
   });
   expect(
     screen
-      .getByRole("switch", { name: /Show Tokens Card/ })
+      .getByRole("switch", { name: /Show tokens on Home/ })
       .getAttribute("data-state"),
   ).toBe("checked");
   expect(
     screen
-      .getByRole("switch", { name: /Show Tokens Card/ })
+      .getByRole("switch", { name: /Show tokens on Home/ })
       .getAttribute("aria-checked"),
   ).toBe("true");
-  fireEvent.click(screen.getByRole("switch", { name: /Show NFTs Card/ }));
+  fireEvent.click(screen.getByRole("switch", { name: /Show NFTs on Home/ }));
   await act(async () => {
     await jest.advanceTimersByTimeAsync(200);
   });
   expect(StorageUtil.setWalletSettings).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("switch", { name: /Show Tokens Card/ }));
+  fireEvent.click(screen.getByRole("switch", { name: /Show tokens on Home/ }));
   await act(async () => {
     await jest.advanceTimersByTimeAsync(200);
   });
@@ -670,7 +848,7 @@ it.each(["submit", "validate"] as const)(
       expect(screen.getByRole("spinbutton")).toHaveProperty("value", "15");
     });
     if (operation === "submit") {
-      fireEvent.click(screen.getByRole("switch", { name: /Show Tokens Card/ }));
+      fireEvent.click(screen.getByRole("switch", { name: /Show tokens on Home/ }));
     } else {
       fireEvent.change(screen.getByRole("spinbutton"), {
         target: { value: "" },
@@ -690,23 +868,6 @@ it.each(["submit", "validate"] as const)(
   },
 );
 
-it("starts address-book navigation on click and reports rejection", async () => {
-  const failure = new Error("Navigation unavailable");
-  const report = jest
-    .spyOn(logger, "error")
-    .mockImplementation(() => undefined);
-  mockNavigate.mockRejectedValueOnce(failure);
-  render(<Settings />);
-  fireEvent.click(screen.getByRole("button", { name: /Address Book/ }));
-  expect(mockNavigate).toHaveBeenCalledWith("/address-book");
-  await waitFor(() => {
-    expect(report).toHaveBeenCalledWith(
-      "Failed to open address book:",
-      failure,
-    );
-  });
-});
-
 it("starts every network selection immediately with the store receiver", async () => {
   const first = deferred<undefined>();
   const failure = new Error("Network unavailable");
@@ -717,8 +878,14 @@ it("starts every network selection immediately with the store receiver", async (
     .mockReturnValueOnce(first.promise)
     .mockRejectedValueOnce(failure);
   render(<NetworkSettings />);
-  fireEvent.click(screen.getByRole("button", { name: "Mainnet" }));
-  fireEvent.click(screen.getByRole("button", { name: "Testnet" }));
+  const network = screen.getByRole("combobox", { name: "Network" });
+  // The main network first, and the network in use as the value.
+  expect(
+    [...network.querySelectorAll("option")].map((option) => option.textContent),
+  ).toEqual(["Mainnet", "Testnet"]);
+  expect(network).toHaveProperty("value", "TEST_NET");
+  fireEvent.change(network, { target: { value: "MAIN_NET" } });
+  fireEvent.change(network, { target: { value: "TEST_NET" } });
   expect(mockSelectBlockchain.mock.calls).toEqual([["MAIN_NET"], ["TEST_NET"]]);
   expect(mockSelectBlockchain.mock.contexts).toEqual([
     mockStore.qrlStore,
@@ -804,7 +971,7 @@ it("keeps PIN-change completion behind rotation and preserves its error", async 
   render(<Settings />);
   fireEvent.click(await screen.findByRole("button", { name: /Change PIN/ }));
   fillPins(["123456", "654321", "654321"]);
-  fireEvent.click(screen.getByRole("button", { name: "Change PIN" }));
+  submitPinChange();
   await waitFor(() => {
     expect(rotateStoredSeedPin).toHaveBeenCalledWith({
       blockchains: ["TEST_NET", "MAIN_NET"],
@@ -863,7 +1030,7 @@ it.each([
     render(<Settings />);
     fireEvent.click(await screen.findByRole("button", { name: /Change PIN/ }));
     fillPins(["123456", "654321", "654321"]);
-    fireEvent.click(screen.getByRole("button", { name: "Change PIN" }));
+    submitPinChange();
     expect((await screen.findByText(expected)).textContent).toBe(expected);
   },
 );

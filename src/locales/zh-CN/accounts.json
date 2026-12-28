@@ -1,8 +1,6 @@
 {
-  "seoTitle": "账户列表",
   "seoDescription": "安全管理你的 QRL 账户。查看余额、复制地址并使用抗量子账户。",
   "seoKeywords": "QRL 账户, 钱包管理, 账户余额, 抗量子账户, QRL 地址",
-  "title": "账户",
   "start": "开始使用",
   "limit": "已达钱包数量上限 ({{count}}/{{max}})",
   "removeToAdd": "移除现有钱包后可添加新钱包",
@@ -12,8 +10,6 @@
   "yours": "你的账户",
   "viewExplorer": "在浏览器中查看",
   "scanExplorer": "扫码在浏览器中打开",
-  "showHistory": "查看交易记录",
-  "transfer": "转账",
   "disconnectMobile": "断开手机应用",
   "switch": "切换到此账户",
   "extension": "扩展",

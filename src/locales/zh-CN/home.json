@@ -6,7 +6,6 @@
   "setupLocal": "已连接到区块链。创建新账户或导入已有账户。",
   "setupWeb": "已连接到区块链。你可以创建新账户、导入已有账户，或连接正在使用的钱包：浏览器扩展或 MyQRLWallet 手机应用。",
   "scan": "扫描二维码",
-  "transfer": "转账",
   "history": "历史记录",
   "receive": "收款",
   "receiveQuanta": "接收 Quanta",

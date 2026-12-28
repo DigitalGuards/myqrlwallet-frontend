@@ -195,7 +195,18 @@ export async function helperRouteProbes(browser, origin) {
           // These map values have no namespace, so also check their translated labels.
           for (const label of path === "/telegram"
             ? ["Control center", "Network status"]
-            : ["Send", "Wallets", "Contacts", "Settings"]) {
+            : width < 768
+              ? ["Home", "Accounts", "Tools", "Settings"]
+              : [
+                  "Home",
+                  "Accounts",
+                  "Send",
+                  "Tools",
+                  "Contacts",
+                  "dApps",
+                  "Create a token",
+                  "Settings",
+                ]) {
             assert.ok(
               visible.includes(label),
               `${name}: missing navigation label ${label}`,

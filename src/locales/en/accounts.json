@@ -1,8 +1,6 @@
 {
-  "seoTitle": "Account List",
   "seoDescription": "Manage your QRL accounts securely. View balances, copy addresses, and interact with your quantum-resistant accounts.",
   "seoKeywords": "QRL Accounts, Wallet Management, Account Balance, Quantum Resistant Accounts, QRL Address",
-  "title": "Accounts",
   "start": "Let's start",
   "limit": "Wallet limit reached ({{count}}/{{max}})",
   "removeToAdd": "Remove an existing wallet to add a new one",
@@ -12,8 +10,6 @@
   "yours": "Your accounts",
   "viewExplorer": "View on Explorer",
   "scanExplorer": "Scan to open in Explorer",
-  "showHistory": "Show Tx History",
-  "transfer": "Transfer",
   "disconnectMobile": "Disconnect mobile app",
   "switch": "Switch to this account",
   "extension": "Extension",

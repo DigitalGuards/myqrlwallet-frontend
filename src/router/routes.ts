@@ -14,6 +14,7 @@ export const ROUTES = {
   CREATE_TOKEN: "/create-token",
   QR_VIEW: "/qr-view",
   TRANSFER: "/transfer",
+  TOOLS: "/tools",
   SETTINGS: "/settings",
   TERMS: "/terms",
   PRIVACY: "/privacy",

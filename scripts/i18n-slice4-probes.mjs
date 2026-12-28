@@ -18,7 +18,6 @@ export async function slice4Screens({
   full = true,
   embedded = false,
 }) {
-  const c = catalogs.dapps;
   const go = async (path, title) => {
     await page.evaluate(
       ({ path, embedded }) => {
@@ -55,7 +54,7 @@ export async function slice4Screens({
     )
     .waitFor();
   await snapshot("telegram");
-  await go("/dapp-sessions", c.sessionsTitle);
+  await go("/dapp-sessions", catalogs.common.dapps);
   await page.waitForFunction(() => Boolean(window.__APP_STORE__));
   await page.evaluate((address) => {
     window.__APP_STORE__.qrlStore.activeAccount.accountAddress = address;
@@ -92,7 +91,19 @@ export async function slice4Screens({
     await snapshot(`dapp-session-${status}`);
   }
   await clear();
-  if (full) await bannerVisibilityProbes({ page, snapshot, address });
+  if (full) {
+    await bannerVisibilityProbes({ page, snapshot, address });
+    await page
+      .getByRole("button", {
+        name: catalogs.settings.connectDapp,
+        exact: true,
+      })
+      .click();
+    await page
+      .getByPlaceholder(catalogs.settings.pasteCode)
+      .scrollIntoViewIfNeeded();
+    await snapshot("dapp-sessions-connect");
+  }
   await go("/settings", catalogs.common.settings);
 }
 

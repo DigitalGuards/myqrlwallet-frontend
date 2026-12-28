@@ -451,7 +451,7 @@ const NftDetail = observer(() => {
 
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle className="text-lg">{t("home:transfer")}</CardTitle>
+          <CardTitle className="text-lg">{t("common:send")}</CardTitle>
         </CardHeader>
         <form
           onSubmit={(event) => {
@@ -575,7 +575,7 @@ const NftDetail = observer(() => {
               ) : (
                 <>
                   <Send className="mr-2 h-4 w-4" />
-                  {t("home:transfer")}
+                  {t("common:send")}
                 </>
               )}
             </Button>

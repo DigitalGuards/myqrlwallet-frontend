@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { cn } from "@/utils/cn";
 
 /**
- * The Home / Privacy / Terms / Explorer link row. Rendered two ways:
+ * The Privacy / Terms / Legal / Explorer link row. Rendered two ways:
  * - desktop: pinned in the fixed bottom Footer bar.
  * - mobile: inlined at the end of the page content (the fixed footer is
  *   hidden so it does not collide with the bottom tab bar).
@@ -28,9 +28,6 @@ export const FooterLinks = observer(({ className }: { className?: string }) => {
         className,
       )}
     >
-      <Link className={linkClass} to={ROUTES.HOME}>
-        {t("home")}
-      </Link>
       <Link className={linkClass} to={ROUTES.PRIVACY}>
         {t("privacy")}
       </Link>
@@ -58,7 +55,7 @@ export default function Footer() {
   return (
     // Hidden on mobile: the links move into the page flow (see Layout) so
     // they don't stack on top of the bottom tab bar.
-    <footer className="hidden md:block fixed bottom-0 bg-background/80 backdrop-blur-md w-full z-10 border-t border-foreground/[0.06]">
+    <footer className="hidden md:block fixed bottom-0 bg-background w-full z-10 border-t border-foreground/[0.06]">
       <FooterLinks className="min-h-10 py-1.5" />
     </footer>
   );

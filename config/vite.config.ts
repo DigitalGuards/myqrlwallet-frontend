@@ -16,6 +16,7 @@ import {
   THEME_STORAGE_NAME,
 } from '../src/theme/values'
 import { createHash } from 'crypto'
+import packageJson from '../package.json' with { type: 'json' }
 
 const require = createRequire(import.meta.url)
 const resolveNodePolyfill = (name: string) =>
@@ -50,6 +51,7 @@ const assertNoBrowserSeed = (mode: string, command: string) => {
     // app. The dev server keeps it so the app's `dev` web source can point at
     // a local frontend. config/vite.config.embedded.ts overrides it to true.
     __QRL_NATIVE_BRIDGE__: command === 'serve' ? 'true' : 'false',
+    __QRL_APP_VERSION__: JSON.stringify(packageJson.version),
     __QRL_WALLET_PROFILE__: JSON.stringify(profile),
     __QRL_NATIVE_BUILD__: JSON.stringify(nativeBuild),
     // The identity a native host must advertise: VITE_V3_NATIVE_NETWORK's

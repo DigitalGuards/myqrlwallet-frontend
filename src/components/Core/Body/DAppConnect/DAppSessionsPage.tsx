@@ -1,8 +1,7 @@
 import { useTranslation } from "react-i18next";
 /**
- * Standalone /dapp-sessions route: where web fragment-link handoffs land and
- * the consent modal navigates after a successful connect. Settings embeds
- * the same list in its own card.
+ * /dapp-sessions: listed under Tools, and where web fragment-link handoffs
+ * land and the consent modal navigates after a successful connect.
  */
 
 import { Card } from "@/components/UI/Card";
@@ -19,11 +18,10 @@ const DAppSessionsPage = observer(() => {
   const { dappConnectStore } = useStore();
   return (
     <PageShell
-      title={t("dapps:sessionsTitle")}
+      title={t("common:dapps")}
       subtitle={t("dapps:sessionsSubtitle")}
       width="wide"
-      seoTitle={t("dapps:sessionsSeo")}
-      // The desktop sidebar lists this page, so it shows no Back there.
+      seoTitle={t("common:dapps")}
       back={<RouteBack route={ROUTES.DAPP_SESSIONS} />}
       action={
         dappConnectStore.activeSessions.length > 0 && (
@@ -40,7 +38,7 @@ const DAppSessionsPage = observer(() => {
       }
     >
       <Card>
-        <DAppSessionsList showHeading={false} />
+        <DAppSessionsList />
       </Card>
     </PageShell>
   );

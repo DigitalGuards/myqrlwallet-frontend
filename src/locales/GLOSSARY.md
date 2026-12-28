@@ -14,6 +14,8 @@
 | Testnet         | Testnetz                 | Red de prueba         | Тестовая сеть        | 测试网     |
 | seed            | Seed                     | semilla               | сид                  | 种子       |
 
+A menu entry, the button that opens a page and the title of that page carry the same word. Those words live once in `common.json`: Home, Accounts, Send, Tools, Contacts, dApps, Create a token and Settings.
+
 Quanta, QRL, QRL 2.0, MyQRLWallet, addresses and token names/symbols remain unchanged. A seed may be represented by a recovery phrase or a hex seed; preserve the representation named by each security prompt. German uses neutral instructions, Spanish uses tú, and Russian uses вы. Inflect terms naturally within sentences.
 
 Keep warnings complete, including the required action, credential, affected account and consequences of failure. Amounts, dates and numbers retain the wallet's existing formatting.
@@ -29,7 +31,7 @@ Reference terminology: [MetaMask German catalog](https://github.com/MetaMask/met
 | confirmation     | Bestätigung            | confirmación           | подтверждение   | 确认     |
 | broadcast        | an das Netzwerk senden | difundir               | передать в сеть | 广播     |
 | recipient        | Empfänger              | destinatario           | получатель      | 收款人   |
-| address book     | Adressbuch             | libreta de direcciones | адресная книга  | 地址簿   |
+| contacts         | Kontakte               | contactos              | контакты        | 联系人   |
 | signer           | Signer                 | firmante               | модуль подписи  | 签名器   |
 | transaction hash | Transaktionshash       | hash de transacción    | хеш транзакции  | 交易哈希 |
 | reverted         | rückgängig gemacht     | revertida              | отменена        | 已回滚   |

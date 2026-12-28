@@ -1,9 +1,10 @@
 {
   "common": {
     "settings-language": [],
-    "transfer": [],
     "accounts": [],
+    "tools": [],
     "contacts": [],
+    "transfer": [],
     "create-account": [],
     "import-mnemonic": [],
     "import-file": [],

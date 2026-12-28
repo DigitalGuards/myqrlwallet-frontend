@@ -272,11 +272,7 @@ export function SettingsLayout({
               aria-labelledby={wide ? tabId(category.id) : undefined}
               data-category={category.id}
               data-selected={current ? "true" : "false"}
-              className={cn(
-                // Security closes the single column, set apart from the rest.
-                category.id === "security" && "pt-4 lg:pt-0",
-                !current && "lg:hidden",
-              )}
+              className={cn(!current && "lg:hidden")}
             >
               {category.content}
             </div>

@@ -362,7 +362,7 @@ exports[`Contact picker: closed 1`] = `
 exports[`Contact picker: empty 1`] = `
 {
   "labels": [],
-  "text": "Address BookPick a saved recipient.No saved addresses yet.Manage address book",
+  "text": "ContactsPick a saved recipient.No saved addresses yet.Manage contacts",
 }
 `;
 
@@ -382,7 +382,7 @@ exports[`Contact picker: offer 1`] = `
       ],
     ],
   ],
-  "text": "Address BookPick a saved recipient.Savings <safe>Q22222222...22222222...22222222Save Q11111111...11111111...11111111 asSaveManage address book",
+  "text": "ContactsPick a saved recipient.Savings <safe>Q22222222...22222222...22222222Save Q11111111...11111111...11111111 asSaveManage contacts",
 }
 `;
 
@@ -396,7 +396,7 @@ exports[`Contact picker: offer 2`] = `
       ],
     ],
   ],
-  "text": "Address BookPick a saved recipient.ExistingQ11111111...11111111...11111111Manage address book",
+  "text": "ContactsPick a saved recipient.ExistingQ11111111...11111111...11111111Manage contacts",
 }
 `;
 
@@ -410,7 +410,7 @@ exports[`Contact picker: saved 1`] = `
       ],
     ],
   ],
-  "text": "Address BookPick a saved recipient.Savings <safe>Q22222222...22222222...22222222Manage address book",
+  "text": "ContactsPick a saved recipient.Savings <safe>Q22222222...22222222...22222222Manage contacts",
 }
 `;
 
@@ -424,14 +424,14 @@ exports[`Contact picker: saved-current 1`] = `
       ],
     ],
   ],
-  "text": "Address BookPick a saved recipient.Savings <safe>Q22222222...22222222...22222222Manage address book",
+  "text": "ContactsPick a saved recipient.Savings <safe>Q22222222...22222222...22222222Manage contacts",
 }
 `;
 
 exports[`Contacts empty and add dialog 1`] = `
 {
   "labels": [],
-  "text": "Address BookSaved recipients for quick transfersAddNo saved addresses yet.Add one here, or save a recipient from the Transfer page.",
+  "text": "ContactsSaved recipients for quick transfersAddNo saved addresses yet.Add one here, or save a recipient when you send.",
 }
 `;
 
@@ -465,7 +465,7 @@ exports[`Contacts picker duplicate saved after the last render 1`] = `
       ],
     ],
   ],
-  "text": "Address BookPick a saved recipient.ExistingQ11111111...11111111...11111111Manage address book",
+  "text": "ContactsPick a saved recipient.ExistingQ11111111...11111111...11111111Manage contacts",
 }
 `;
 
@@ -503,7 +503,7 @@ exports[`Contacts populated, copied, rename and delete dialogs 1`] = `
       ],
     ],
   ],
-  "text": "Address BookSaved recipients for quick transfersAddSavings <safe>Q22222222...22222222...22222222Show full",
+  "text": "ContactsSaved recipients for quick transfersAddSavings <safe>Q22222222...22222222...22222222Show full",
 }
 `;
 
@@ -541,7 +541,7 @@ exports[`Contacts populated, copied, rename and delete dialogs 2`] = `
       ],
     ],
   ],
-  "text": "Address BookSaved recipients for quick transfersAddSavings <safe>Q22222222...22222222...22222222Show full",
+  "text": "ContactsSaved recipients for quick transfersAddSavings <safe>Q22222222...22222222...22222222Show full",
 }
 `;
 
@@ -555,14 +555,14 @@ exports[`Contacts populated, copied, rename and delete dialogs 3`] = `
 exports[`Contacts populated, copied, rename and delete dialogs 4`] = `
 {
   "labels": [],
-  "text": "Delete Address?"Savings <safe>" (Q22222222...22222222...22222222) will be removed from your address book.CancelDelete",
+  "text": "Delete Address?"Savings <safe>" (Q22222222...22222222...22222222) will be removed from your contacts.CancelDelete",
 }
 `;
 
 exports[`Contacts populated, copied, rename and delete dialogs 5`] = `
 {
   "labels": [],
-  "text": "Address BookSaved recipients for quick transfersAddNo saved addresses yet.Add one here, or save a recipient from the Transfer page.",
+  "text": "ContactsSaved recipients for quick transfersAddNo saved addresses yet.Add one here, or save a recipient when you send.",
 }
 `;
 
@@ -2930,15 +2930,15 @@ exports[`RecipientResolutionStatus: unavailable QRNS is not configured for QRL T
 }
 `;
 
-exports[`SEO copy: Account List 1`] = `
+exports[`SEO copy: Accounts 1`] = `
 [
   {
-    "content": "Account List | MyQRLWallet",
+    "content": "Accounts | MyQRLWallet",
     "name": null,
     "tag": "TITLE",
   },
   {
-    "content": "Account List | MyQRLWallet",
+    "content": "Accounts | MyQRLWallet",
     "name": "title",
     "tag": "META",
   },
@@ -2968,7 +2968,7 @@ exports[`SEO copy: Account List 1`] = `
     "tag": "META",
   },
   {
-    "content": "Account List | MyQRLWallet",
+    "content": "Accounts | MyQRLWallet",
     "name": "og:title",
     "tag": "META",
   },
@@ -3013,7 +3013,7 @@ exports[`SEO copy: Account List 1`] = `
     "tag": "META",
   },
   {
-    "content": "Account List | MyQRLWallet",
+    "content": "Accounts | MyQRLWallet",
     "name": "twitter:title",
     "tag": "META",
   },
@@ -3035,15 +3035,15 @@ exports[`SEO copy: Account List 1`] = `
 ]
 `;
 
-exports[`SEO copy: Address Book 1`] = `
+exports[`SEO copy: Contacts 1`] = `
 [
   {
-    "content": "Address Book | MyQRLWallet",
+    "content": "Contacts | MyQRLWallet",
     "name": null,
     "tag": "TITLE",
   },
   {
-    "content": "Address Book | MyQRLWallet",
+    "content": "Contacts | MyQRLWallet",
     "name": "title",
     "tag": "META",
   },
@@ -3073,7 +3073,7 @@ exports[`SEO copy: Address Book 1`] = `
     "tag": "META",
   },
   {
-    "content": "Address Book | MyQRLWallet",
+    "content": "Contacts | MyQRLWallet",
     "name": "og:title",
     "tag": "META",
   },
@@ -3118,7 +3118,112 @@ exports[`SEO copy: Address Book 1`] = `
     "tag": "META",
   },
   {
-    "content": "Address Book | MyQRLWallet",
+    "content": "Contacts | MyQRLWallet",
+    "name": "twitter:title",
+    "tag": "META",
+  },
+  {
+    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
+    "name": "twitter:description",
+    "tag": "META",
+  },
+  {
+    "content": "https://qrlwallet.com/og-image.png",
+    "name": "twitter:image",
+    "tag": "META",
+  },
+  {
+    "content": "MyQRLWallet: web wallet for QRL 2.0, the post-quantum blockchain",
+    "name": "twitter:image:alt",
+    "tag": "META",
+  },
+]
+`;
+
+exports[`SEO copy: Send 1`] = `
+[
+  {
+    "content": "Send | MyQRLWallet",
+    "name": null,
+    "tag": "TITLE",
+  },
+  {
+    "content": "Send | MyQRLWallet",
+    "name": "title",
+    "tag": "META",
+  },
+  {
+    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
+    "name": "description",
+    "tag": "META",
+  },
+  {
+    "content": "QRL, QRL 2.0, Quantum Resistant Ledger, post-quantum blockchain, QRL wallet, web wallet, cryptocurrency wallet",
+    "name": "keywords",
+    "tag": "META",
+  },
+  {
+    "content": "DigitalGuards",
+    "name": "author",
+    "tag": "META",
+  },
+  {
+    "content": "website",
+    "name": "og:type",
+    "tag": "META",
+  },
+  {
+    "content": "https://qrlwallet.com/",
+    "name": "og:url",
+    "tag": "META",
+  },
+  {
+    "content": "Send | MyQRLWallet",
+    "name": "og:title",
+    "tag": "META",
+  },
+  {
+    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
+    "name": "og:description",
+    "tag": "META",
+  },
+  {
+    "content": "https://qrlwallet.com/og-image.png",
+    "name": "og:image",
+    "tag": "META",
+  },
+  {
+    "content": "MyQRLWallet: web wallet for QRL 2.0, the post-quantum blockchain",
+    "name": "og:image:alt",
+    "tag": "META",
+  },
+  {
+    "content": "MyQRLWallet",
+    "name": "og:site_name",
+    "tag": "META",
+  },
+  {
+    "content": "en_US",
+    "name": "og:locale",
+    "tag": "META",
+  },
+  {
+    "content": "summary_large_image",
+    "name": "twitter:card",
+    "tag": "META",
+  },
+  {
+    "content": "@DigitalGuards",
+    "name": "twitter:site",
+    "tag": "META",
+  },
+  {
+    "content": "https://qrlwallet.com/",
+    "name": "twitter:url",
+    "tag": "META",
+  },
+  {
+    "content": "Send | MyQRLWallet",
     "name": "twitter:title",
     "tag": "META",
   },
@@ -3329,111 +3434,6 @@ exports[`SEO copy: Transaction History 1`] = `
   },
   {
     "content": "Transaction History | MyQRLWallet",
-    "name": "twitter:title",
-    "tag": "META",
-  },
-  {
-    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
-    "name": "twitter:description",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/og-image.png",
-    "name": "twitter:image",
-    "tag": "META",
-  },
-  {
-    "content": "MyQRLWallet: web wallet for QRL 2.0, the post-quantum blockchain",
-    "name": "twitter:image:alt",
-    "tag": "META",
-  },
-]
-`;
-
-exports[`SEO copy: Transfer 1`] = `
-[
-  {
-    "content": "Transfer | MyQRLWallet",
-    "name": null,
-    "tag": "TITLE",
-  },
-  {
-    "content": "Transfer | MyQRLWallet",
-    "name": "title",
-    "tag": "META",
-  },
-  {
-    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
-    "name": "description",
-    "tag": "META",
-  },
-  {
-    "content": "QRL, QRL 2.0, Quantum Resistant Ledger, post-quantum blockchain, QRL wallet, web wallet, cryptocurrency wallet",
-    "name": "keywords",
-    "tag": "META",
-  },
-  {
-    "content": "DigitalGuards",
-    "name": "author",
-    "tag": "META",
-  },
-  {
-    "content": "website",
-    "name": "og:type",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/",
-    "name": "og:url",
-    "tag": "META",
-  },
-  {
-    "content": "Transfer | MyQRLWallet",
-    "name": "og:title",
-    "tag": "META",
-  },
-  {
-    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
-    "name": "og:description",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/og-image.png",
-    "name": "og:image",
-    "tag": "META",
-  },
-  {
-    "content": "MyQRLWallet: web wallet for QRL 2.0, the post-quantum blockchain",
-    "name": "og:image:alt",
-    "tag": "META",
-  },
-  {
-    "content": "MyQRLWallet",
-    "name": "og:site_name",
-    "tag": "META",
-  },
-  {
-    "content": "en_US",
-    "name": "og:locale",
-    "tag": "META",
-  },
-  {
-    "content": "summary_large_image",
-    "name": "twitter:card",
-    "tag": "META",
-  },
-  {
-    "content": "@DigitalGuards",
-    "name": "twitter:site",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/",
-    "name": "twitter:url",
-    "tag": "META",
-  },
-  {
-    "content": "Transfer | MyQRLWallet",
     "name": "twitter:title",
     "tag": "META",
   },
@@ -3808,7 +3808,7 @@ exports[`Transfer amount validation:  1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -3860,7 +3860,7 @@ exports[`Transfer amount validation:  1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxEnter a decimal amountTransaction PINEnter the PIN used to encrypt your wallet seedPIN must be between 4 to 6 digitsNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxEnter a decimal amountTransaction PINEnter the PIN used to encrypt your wallet seedPIN must be between 4 to 6 digitsNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -3882,7 +3882,7 @@ exports[`Transfer amount validation: 0 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -3934,7 +3934,7 @@ exports[`Transfer amount validation: 0 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxAmount should be more than 0Transaction PINEnter the PIN used to encrypt your wallet seedPIN must be between 4 to 6 digitsNetwork feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxAmount should be more than 0Transaction PINEnter the PIN used to encrypt your wallet seedPIN must be between 4 to 6 digitsNetwork feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -3956,7 +3956,7 @@ exports[`Transfer amount validation: 0.1234567890123456789 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4008,7 +4008,7 @@ exports[`Transfer amount validation: 0.1234567890123456789 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxEnter an amount with at most 18 decimal placesTransaction PINEnter the PIN used to encrypt your wallet seedPIN must be between 4 to 6 digitsNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxEnter an amount with at most 18 decimal placesTransaction PINEnter the PIN used to encrypt your wallet seedPIN must be between 4 to 6 digitsNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4030,7 +4030,7 @@ exports[`Transfer disconnected provider (token=false) 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4082,7 +4082,7 @@ exports[`Transfer disconnected provider (token=false) 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedWallet not connected. Please try again.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedWallet not connected. Please try again.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4116,7 +4116,7 @@ exports[`Transfer disconnected provider (token=true) 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4168,7 +4168,7 @@ exports[`Transfer disconnected provider (token=true) 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance12%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedWallet not connected. Please try again.CancelSend EX",
+  "text": "SendSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance12%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedWallet not connected. Please try again.CancelSend EX",
 }
 `;
 
@@ -4190,7 +4190,7 @@ exports[`Transfer form: desktop 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4206,7 +4206,7 @@ exports[`Transfer form: desktop 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4228,7 +4228,7 @@ exports[`Transfer form: extension 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4244,7 +4244,7 @@ exports[`Transfer form: extension 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4266,7 +4266,7 @@ exports[`Transfer form: mobile 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4282,7 +4282,7 @@ exports[`Transfer form: mobile 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxEnter an amount manually. Your paired phone calculates the fee.The network fee is estimated and confirmed in the mobile app.CancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxEnter an amount manually. Your paired phone calculates the fee.The network fee is estimated and confirmed in the mobile app.CancelSend Quanta",
 }
 `;
 
@@ -4304,7 +4304,7 @@ exports[`Transfer form: seed 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4356,7 +4356,7 @@ exports[`Transfer form: seed 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4378,7 +4378,7 @@ exports[`Transfer missing asset and recipient validation 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4430,7 +4430,7 @@ exports[`Transfer missing asset and recipient validation 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Receiver address is requiredAmountPercentage of balance0%25%50%75%MaxEnter a decimal amountTransaction PINEnter the PIN used to encrypt your wallet seedPIN must be between 4 to 6 digitsNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Receiver address is requiredAmountPercentage of balance0%25%50%75%MaxEnter a decimal amountTransaction PINEnter the PIN used to encrypt your wallet seedPIN must be between 4 to 6 digitsNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4452,7 +4452,7 @@ exports[`Transfer native scanner pending, success and invalid QR 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4510,7 +4510,7 @@ exports[`Transfer native scanner pending, success and invalid QR 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toScanning for QRL address...Recipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toScanning for QRL address...Recipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4532,7 +4532,7 @@ exports[`Transfer native scanner pending, success and invalid QR 2`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4590,7 +4590,7 @@ exports[`Transfer native scanner pending, success and invalid QR 2`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toScanned: Q22222222...22222222...22222222Recipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toScanned: Q22222222...22222222...22222222Recipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4612,7 +4612,7 @@ exports[`Transfer native scanner pending, success and invalid QR 3`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4670,7 +4670,7 @@ exports[`Transfer native scanner pending, success and invalid QR 3`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contact, or scan QRRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Scanned QR does not contain a valid QRL addressAmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contact, or scan QRRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Scanned QR does not contain a valid QRL addressAmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEnter recipient and amount to estimateSlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4692,7 +4692,7 @@ exports[`Transfer remote non-Error fallback 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4708,7 +4708,7 @@ exports[`Transfer remote non-Error fallback 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transfer failed: Unexpected transfer error.AmountPercentage of balance0%25%50%75%MaxEnter an amount manually. Your paired phone calculates the fee.The network fee is estimated and confirmed in the mobile app.CancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transfer failed: Unexpected transfer error.AmountPercentage of balance0%25%50%75%MaxEnter an amount manually. Your paired phone calculates the fee.The network fee is estimated and confirmed in the mobile app.CancelSend Quanta",
 }
 `;
 
@@ -4730,7 +4730,7 @@ exports[`Transfer seed failure: PIN lockout 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4782,7 +4782,7 @@ exports[`Transfer seed failure: PIN lockout 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedToo many failed attempts. Please wait 1 minute.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedToo many failed attempts. Please wait 1 minute.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4804,7 +4804,7 @@ exports[`Transfer seed failure: credential 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4856,7 +4856,7 @@ exports[`Transfer seed failure: credential 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedThis wallet's device security credential is unavailable. Restore it on the original device or re-import the seed.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedThis wallet's device security credential is unavailable. Restore it on the original device or re-import the seed.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4878,7 +4878,7 @@ exports[`Transfer seed failure: incorrect PIN 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -4930,7 +4930,7 @@ exports[`Transfer seed failure: incorrect PIN 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedIncorrect PIN. 1 attempt remaining.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedIncorrect PIN. 1 attempt remaining.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -4952,7 +4952,7 @@ exports[`Transfer seed failure: missing seed 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5004,7 +5004,7 @@ exports[`Transfer seed failure: missing seed 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNo stored seed found. Please import your account again.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNo stored seed found. Please import your account again.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -5026,7 +5026,7 @@ exports[`Transfer seed failure: non-Error 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5078,7 +5078,7 @@ exports[`Transfer seed failure: non-Error 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedTransaction failed: OfflineNetwork feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedTransaction failed: OfflineNetwork feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -5100,7 +5100,7 @@ exports[`Transfer seed failure: recipient changed 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5152,7 +5152,7 @@ exports[`Transfer seed failure: recipient changed 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Recipient resolution changed. Verify the recipient again before signing.AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Recipient resolution changed. Verify the recipient again before signing.AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -5174,7 +5174,7 @@ exports[`Transfer seed failure: recipient invalid 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5226,7 +5226,7 @@ exports[`Transfer seed failure: recipient invalid 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactQ22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Enter a valid QRL address or a resolved QNS name.AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactQ22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Enter a valid QRL address or a resolved QNS name.AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedNetwork feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -5248,7 +5248,7 @@ exports[`Transfer seed failure: seed mismatch 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5300,7 +5300,7 @@ exports[`Transfer seed failure: seed mismatch 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedSecurity error: seed mismatch detected. Please re-import this account.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedSecurity error: seed mismatch detected. Please re-import this account.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -5322,7 +5322,7 @@ exports[`Transfer seed failure: transaction error 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5374,7 +5374,7 @@ exports[`Transfer seed failure: transaction error 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedTransaction failed: Node detail <verbatim>Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedTransaction failed: Node detail <verbatim>Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -5396,7 +5396,7 @@ exports[`Transfer seed failure: unlock 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5448,7 +5448,7 @@ exports[`Transfer seed failure: unlock 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedFailed to unlock the seed. Please try again.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedFailed to unlock the seed. Please try again.Network feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -5470,7 +5470,7 @@ exports[`Transfer seed failure: wallet changed 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5522,7 +5522,7 @@ exports[`Transfer seed failure: wallet changed 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedTransaction failed: Wallet changed while preparing the transactionNetwork feeEstimating fee...SlowMediumFastCancelSend Quanta",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance1%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedTransaction failed: Wallet changed while preparing the transactionNetwork feeEstimating fee...SlowMediumFastCancelSend Quanta",
 }
 `;
 
@@ -5544,7 +5544,7 @@ exports[`Transfer submitting 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5560,7 +5560,7 @@ exports[`Transfer submitting 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxEnter an amount manually. Your paired phone calculates the fee.The network fee is estimated and confirmed in the mobile app.CancelSending Quanta...",
+  "text": "SendSend Quanta or tokens to another walletAssetQuanta (Native)FromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 123.4567 QuantaCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxEnter an amount manually. Your paired phone calculates the fee.The network fee is estimated and confirmed in the mobile app.CancelSending Quanta...",
 }
 `;
 
@@ -5594,7 +5594,7 @@ exports[`Transfer token failure: desktop 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5610,7 +5610,7 @@ exports[`Transfer token failure: desktop 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transfer failed: Signer detailAmountPercentage of balance12%25%50%75%MaxCancelSend EX",
+  "text": "SendSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transfer failed: Signer detailAmountPercentage of balance12%25%50%75%MaxCancelSend EX",
 }
 `;
 
@@ -5644,7 +5644,7 @@ exports[`Transfer token failure: mobile 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5660,7 +5660,7 @@ exports[`Transfer token failure: mobile 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transfer failed: Signer detailAmountPercentage of balance12%25%50%75%MaxCancelSend EX",
+  "text": "SendSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transfer failed: Signer detailAmountPercentage of balance12%25%50%75%MaxCancelSend EX",
 }
 `;
 
@@ -5694,7 +5694,7 @@ exports[`Transfer token failure: seed 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5746,7 +5746,7 @@ exports[`Transfer token failure: seed 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance12%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedTransfer failed: Signer detailCancelSend EX",
+  "text": "SendSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance12%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedTransfer failed: Signer detailCancelSend EX",
 }
 `;
 
@@ -5780,7 +5780,7 @@ exports[`Transfer token form, contract and copied address 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5832,7 +5832,7 @@ exports[`Transfer token form, contract and copied address 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedCancelSend EX",
+  "text": "SendSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedCancelSend EX",
 }
 `;
 
@@ -5866,7 +5866,7 @@ exports[`Transfer token form, contract and copied address 2`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -5918,7 +5918,7 @@ exports[`Transfer token form, contract and copied address 2`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopiedView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedCancelSend EX",
+  "text": "SendSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopiedView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance0%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedCancelSend EX",
 }
 `;
 
@@ -5952,7 +5952,7 @@ exports[`Transfer token seed mismatch 1`] = `
     [
       [
         "title",
-        "Address book",
+        "Contacts",
       ],
     ],
     [
@@ -6004,13 +6004,13 @@ exports[`Transfer token seed mismatch 1`] = `
       ],
     ],
   ],
-  "text": "TransferSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance12%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedPIN decrypted an invalid seed.CancelSend EX",
+  "text": "SendSend Quanta or tokens to another walletAssetEX- Example tokenToken contractQ33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333CopyFromQ11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111Available: 10.0 EXCopyView on ExplorerSend toEnter a QRL address or QNS name, or pick a contactRecipient address verified.Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222AmountPercentage of balance12%25%50%75%MaxTransaction PINEnter the PIN used to encrypt your wallet seedPIN decrypted an invalid seed.CancelSend EX",
 }
 `;
 
 exports[`Transfer without an account 1`] = `
 {
   "labels": [],
-  "text": "TransferSend Quanta or tokens to another walletYou need to import an account before making transfers.Import Account",
+  "text": "SendSend Quanta or tokens to another walletYou need to import an account before making transfers.Import Account",
 }
 `;

@@ -179,7 +179,7 @@ exports[`PIN confirmation mismatch 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINPINs don't matchCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINPINs don't matchCreate account",
   "title": "",
 }
 `;
@@ -364,7 +364,7 @@ exports[`PIN validation: 123 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINPIN must be at least 4 digitsRe-enter your PINCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINPIN must be at least 4 digitsRe-enter your PINCreate account",
   "title": "",
 }
 `;
@@ -549,7 +549,7 @@ exports[`PIN validation: 1234567 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINPIN must be at most 6 digitsRe-enter your PINCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINPIN must be at most 6 digitsRe-enter your PINCreate account",
   "title": "",
 }
 `;
@@ -734,7 +734,7 @@ exports[`PIN validation: abcd 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINPIN must contain only digitsRe-enter your PINCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINPIN must contain only digitsRe-enter your PINCreate account",
   "title": "",
 }
 `;
@@ -1096,7 +1096,7 @@ exports[`creation and PIN service rejection: Error 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINError: Service detail There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINError: Service detail There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -1334,7 +1334,7 @@ exports[`creation and PIN service rejection: null 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINnull There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINnull There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -1572,7 +1572,7 @@ exports[`creation and PIN service rejection: string 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINraw service detail There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINraw service detail There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -1734,7 +1734,7 @@ exports[`creation and import wallet limits 1`] = `
       "Create QRL Account, New Wallet, Quantum Resistant Account, Post-Quantum Cryptography",
     ],
   ],
-  "text": "Wallet Limit ReachedYou have reached the maximum limit of 10 wallets. Please remove an existing wallet before creating a new one.Current wallets: 10 / 10Manage Wallets",
+  "text": "Wallet Limit ReachedYou have reached the maximum limit of 10 accounts. Please remove an existing account before creating a new one.Current accounts: 10 / 10Manage accounts",
   "title": "Create Account | MyQRLWallet",
 }
 `;
@@ -1752,7 +1752,7 @@ exports[`creation and import wallet limits 2`] = `
       "Import QRL Account, Restore Wallet, Mnemonic Recovery, Encrypted Wallet Import",
     ],
   ],
-  "text": "Wallet Limit ReachedYou have reached the maximum limit of 10 wallets. Please remove an existing wallet before importing a new one.Current wallets: 10 / 10Manage Wallets",
+  "text": "Wallet Limit ReachedYou have reached the maximum limit of 10 accounts. Please remove an existing account before importing a new one.Current accounts: 10 / 10Manage accounts",
   "title": "Import Account | MyQRLWallet",
 }
 `;
@@ -1846,7 +1846,7 @@ exports[`creation encrypting, creating, PIN encrypting and desktop importing 1`]
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINEncrypting...",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINEncrypting...",
   "title": "",
 }
 `;
@@ -2062,7 +2062,7 @@ exports[`creation encrypting, creating, PIN encrypting and desktop importing 4`]
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreating account...",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreating account...",
   "title": "Import Account | MyQRLWallet",
 }
 `;
@@ -2156,7 +2156,7 @@ exports[`creation failure: account 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINError: Failed to create account There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINError: Failed to create account There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -2250,7 +2250,7 @@ exports[`creation failure: mnemonic 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINError: Failed to generate mnemonic There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINError: Failed to generate mnemonic There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -2344,7 +2344,7 @@ exports[`credential/storage failure during creation and PIN setup: Another walle
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Another wallet tab created a device credential, but it could not be loaded. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Another wallet tab created a device credential, but it could not be loaded. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -2529,7 +2529,7 @@ exports[`credential/storage failure during creation and PIN setup: Invalid PIN f
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Invalid PIN format There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Invalid PIN format There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -2714,7 +2714,7 @@ exports[`credential/storage failure during creation and PIN setup: Invalid crypt
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Invalid crypto worker response There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Invalid crypto worker response There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -2899,7 +2899,7 @@ exports[`credential/storage failure during creation and PIN setup: Native secure
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Native secure storage failed. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Native secure storage failed. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -3084,7 +3084,7 @@ exports[`credential/storage failure during creation and PIN setup: Secure browse
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Secure browser storage could not be opened. Wallet creation has been stopped. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Secure browser storage could not be opened. Wallet creation has been stopped. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -3269,7 +3269,7 @@ exports[`credential/storage failure during creation and PIN setup: Secure browse
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Secure browser storage is blocked by another wallet tab. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Secure browser storage is blocked by another wallet tab. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -3454,7 +3454,7 @@ exports[`credential/storage failure during creation and PIN setup: Secure browse
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Secure browser storage is unavailable. Wallet creation has been stopped. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Secure browser storage is unavailable. Wallet creation has been stopped. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -3639,7 +3639,7 @@ exports[`credential/storage failure during creation and PIN setup: The native de
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The native device credential is invalid. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The native device credential is invalid. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -3824,7 +3824,7 @@ exports[`credential/storage failure during creation and PIN setup: The secure br
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The secure browser credential could not be durably stored. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The secure browser credential could not be durably stored. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -4009,7 +4009,7 @@ exports[`credential/storage failure during creation and PIN setup: The secure br
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The secure browser credential could not be read. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The secure browser credential could not be read. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -4194,7 +4194,7 @@ exports[`credential/storage failure during creation and PIN setup: The secure br
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The secure browser credential is corrupt or has an unsupported format. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The secure browser credential is corrupt or has an unsupported format. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -4379,7 +4379,7 @@ exports[`credential/storage failure during creation and PIN setup: The secure br
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The secure browser credential was not durably stored. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The secure browser credential was not durably stored. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -4564,7 +4564,7 @@ exports[`credential/storage failure during creation and PIN setup: The secure br
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The secure browser credential write was interrupted. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: The secure browser credential write was interrupted. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -4749,7 +4749,7 @@ exports[`credential/storage failure during creation and PIN setup: This wallet c
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: This wallet cannot be opened because its device security credential is unavailable. There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: This wallet cannot be opened because its device security credential is unavailable. There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -4934,7 +4934,7 @@ exports[`credential/storage failure during creation and PIN setup: Unknown crypt
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Unknown crypto error There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Unknown crypto error There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -5119,7 +5119,7 @@ exports[`credential/storage failure during creation and PIN setup: Wallet identi
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Wallet identity changed before sensitive storage write There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Wallet identity changed before sensitive storage write There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -5304,7 +5304,7 @@ exports[`credential/storage failure during creation and PIN setup: Wallet identi
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Wallet identity changed during sensitive storage write There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Wallet identity changed during sensitive storage write There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -5489,7 +5489,7 @@ exports[`credential/storage failure during creation and PIN setup: Worker error 
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Worker error There was an error while creating the accountCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCryptoOperationError: Worker error There was an error while creating the accountCreate account",
   "title": "",
 }
 `;
@@ -6605,7 +6605,7 @@ exports[`existing=false creation and PIN entry 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
   "title": "",
 }
 `;
@@ -7621,7 +7621,7 @@ exports[`password confirmation required and mismatch 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordPlease re-enter your passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINPIN must be at least 4 digitsRe-enter your PINPIN must be at least 4 digitsCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordPlease re-enter your passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINPIN must be at least 4 digitsRe-enter your PINPIN must be at least 4 digitsCreate account",
   "title": "",
 }
 `;
@@ -7715,7 +7715,7 @@ exports[`password confirmation required and mismatch 2`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordPasswords don't matchTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINPIN must be at least 4 digitsRe-enter your PINPIN must be at least 4 digitsCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordPasswords don't matchTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINPIN must be at least 4 digitsRe-enter your PINPIN must be at least 4 digitsCreate account",
   "title": "",
 }
 `;
@@ -7871,7 +7871,7 @@ exports[`password validation: PASSWORD1! 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterPassword must contain at least one lowercase letterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterPassword must contain at least one lowercase letterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
   "title": "",
 }
 `;
@@ -7996,7 +7996,7 @@ exports[`password validation: Password! 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterPassword must contain at least one numberRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterPassword must contain at least one numberRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
   "title": "",
 }
 `;
@@ -8121,7 +8121,7 @@ exports[`password validation: Password1 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterPassword must contain at least one special character (!@#$%^&*(),.?":{}|<>)Re-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterPassword must contain at least one special character (!@#$%^&*(),.?":{}|<>)Re-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
   "title": "",
 }
 `;
@@ -8246,7 +8246,7 @@ exports[`password validation: password1! 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterPassword must contain at least one uppercase letterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterPassword must contain at least one uppercase letterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
   "title": "",
 }
 `;
@@ -8371,7 +8371,7 @@ exports[`password validation: short 1`] = `
     ],
   ],
   "meta": [],
-  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterPassword must be at least 8 charactersRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
+  "text": "Wallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterPassword must be at least 8 charactersRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
   "title": "",
 }
 `;
@@ -9131,7 +9131,7 @@ exports[`web creation, add account and PIN setup 1`] = `
       "Create QRL Account, New Wallet, Quantum Resistant Account, Post-Quantum Cryptography",
     ],
   ],
-  "text": "Create new accountWallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Logout" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
+  "text": "Create new accountWallet PasswordThis password will be used to encrypt your wallet backup files. It should be strong and secure.Must include uppercase, lowercase, number, and special characterRe-enter the passwordTransaction PINThis PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press "Log out" when done for extra security.Enter a 4-6 digit PINRe-enter your PINCreate account",
   "title": "Create Account | MyQRLWallet",
 }
 `;

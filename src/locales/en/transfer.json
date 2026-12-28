@@ -1,5 +1,4 @@
 {
-  "title": "Transfer",
   "subtitle": "Send Quanta or tokens to another wallet",
   "noAccount": "You need to import an account before making transfers.",
   "importAccount": "Import Account",
@@ -13,7 +12,6 @@
   "viewExplorer": "View on Explorer",
   "sendTo": "Send to",
   "recipientPlaceholder": "QRL address or QNS name",
-  "addressBook": "Address book",
   "scanQr": "Scan QR code",
   "scanning": "Scanning for QRL address...",
   "scanned": "Scanned: {{address}}",

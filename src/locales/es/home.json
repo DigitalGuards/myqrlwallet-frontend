@@ -6,7 +6,6 @@
   "setupLocal": "Ya estás conectado a la cadena de bloques. Crea una cuenta nueva o importa una existente.",
   "setupWeb": "Ya estás conectado a la cadena de bloques. Crea una cuenta nueva, importa una existente o conecta una billetera que ya uses: tu extensión del navegador o la app móvil MyQRLWallet.",
   "scan": "Escanear código QR",
-  "transfer": "Transferir",
   "history": "Historial",
   "receive": "Recibir",
   "receiveQuanta": "Recibir Quanta",

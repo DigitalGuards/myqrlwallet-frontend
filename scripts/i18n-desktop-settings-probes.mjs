@@ -113,7 +113,11 @@ export async function desktopSettingsScreens({
           await page.evaluate(() => window.__desktopSettingsTest.opens),
           0,
         );
-        assert.equal(await view.getByRole("button").count(), 1);
+        // The side menu holds Lock, so only narrow windows have the row for it.
+        assert.equal(
+          await view.getByRole("button").count(),
+          viewport.width < 768 ? 2 : 1,
+        );
         // The Language and Theme selects.
         assert.equal(await view.getByRole("combobox").count(), 2);
         assert.equal(await view.locator("section").count(), 2);
@@ -125,8 +129,9 @@ export async function desktopSettingsScreens({
           "showTokens",
           "showNfts",
           "export",
-          "connections",
-          "sessions",
+          "data",
+          "about",
+          "version",
         ])
           assert.equal(
             await view.getByText(settings[key], { exact: true }).count(),

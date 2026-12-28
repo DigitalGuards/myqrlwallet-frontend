@@ -1,6 +1,6 @@
 # Theme
 
-Every build offers the Theme row (Settings, Preferences): Dark, Light, System. There is no build flag. A leftover `VITE_ENABLE_LIGHT_THEME` in an environment or `.env` is ignored by every build; the embedded build names it as a retired variable and still rejects every other unknown `VITE_` variable.
+Every build offers the Theme row (Settings, General): Dark, Light, System. There is no build flag. A leftover `VITE_ENABLE_LIGHT_THEME` in an environment or `.env` is ignored by every build; the embedded build names it as a retired variable and still rejects every other unknown `VITE_` variable.
 
 ## Values
 

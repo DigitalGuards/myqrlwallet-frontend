@@ -59,9 +59,9 @@ const MyQRLWallet = observer(() => {
       {isDesktop && <DesktopDAppBridge />}
       {!isDesktop && !isInNativeApp() && <WebDAppIngress />}
       {!isInNativeApp() && <DAppConnectConsentModal />}
-      {/* Desktop surfaces connections via the sidebar dApps item + Settings
-          instead of a strip floating over the wallet; web/mobile keep the
-          banner as their always-visible affordance. */}
+      {/* The desktop app counts connections on the menu's dApps row. The
+          browser and the phone app have this banner, which is always in
+          view. */}
       {!isDesktop && <DAppConnectionBanner />}
       <DAppApprovalModal />
       {/* <Header /> */}
