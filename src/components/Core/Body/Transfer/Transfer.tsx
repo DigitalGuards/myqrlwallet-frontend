@@ -950,7 +950,7 @@ const Transfer = observer(() => {
                     </div>
                     <div className="flex flex-wrap gap-4">
                       <Button
-                        className="flex-1"
+                        className="flex-auto"
                         type="button"
                         variant="outline"
                         onClick={() => {
@@ -964,7 +964,7 @@ const Transfer = observer(() => {
                       </Button>
                       {explorerUrl && (
                         <Button
-                          className="flex-1"
+                          className="flex-auto"
                           type="button"
                           variant="outline"
                           onClick={onViewInExplorer}
