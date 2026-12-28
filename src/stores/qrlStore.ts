@@ -17,11 +17,13 @@ import { historyHash } from "@/utils/transactionHistory";
 import { approvalRejection, readSendReceipt, revertedTransactionMessage, sendErrorMessage } from "@/utils/sendStatus";
 import type { SendDetails, SendReceipt } from "@/utils/sendStatus";
 import { receiptExecutionStatus, QRL_TX_POLLING_CONFIG, SEND_TX_POLLING_CONFIG } from "@/utils/web3/txPolling";
+import { keepSealedFilesOf } from "@/utils/proof/sealedFiles";
 import { normalizeQrlAddress } from "@/utils/web3/address";
 import { englishNetworkName } from "@/i18n/networkName";
 import { formatUnits, parseUnits } from "@/utils/web3/units";
 import {
   assertFeeQuoteWithinPolicy,
+  capSuggestedTip,
   assertSignedFeeWithinApproved,
   FEE_NOT_SHOWN,
   type ApprovedFeeInput,
@@ -92,15 +94,20 @@ const FEE_MULTIPLIERS: Record<FeeLevel, { maxFee: bigint; priorityFee: bigint }>
 // Legacy gasPrice-multiplier math. qrl_gasPrice already includes the base
 // fee, so this overprices the tip; it remains only as the fallback in
 // quoteFees for nodes/proxies that do not serve qrl_maxPriorityFeePerGas.
+// No base fee is known here, so the tip is capped as if it were zero. The
+// maximum fee keeps the full gas price: what the base fee does not use of it
+// is refunded, while the tip is paid in full.
 function applyFeeLevel(baseGasPrice: bigint, level: FeeLevel) {
   const m = FEE_MULTIPLIERS[level];
   return {
     maxFeePerGas: (baseGasPrice * m.maxFee) / BigInt(100),
-    maxPriorityFeePerGas: (baseGasPrice * m.priorityFee) / BigInt(100),
+    maxPriorityFeePerGas:
+      (capSuggestedTip(baseGasPrice, BigInt(0)) * m.priorityFee) / BigInt(100),
   };
 }
 
-// Multipliers on the node's suggested tip (percent).
+// Multipliers on the node's suggested tip (percent). The highest one is
+// MAX_TIP_LEVEL_MULTIPLIER in feePolicy.ts.
 const TIP_MULTIPLIERS: Record<FeeLevel, bigint> = {
   low: BigInt(100),
   medium: BigInt(150),
@@ -153,7 +160,9 @@ export async function quoteFees(
     }
     const baseFeePerGas = BigInt(baseFee);
     const maxPriorityFeePerGas =
-      (BigInt(suggestedTip) * TIP_MULTIPLIERS[level]) / BigInt(100);
+      (capSuggestedTip(BigInt(suggestedTip), baseFeePerGas) *
+        TIP_MULTIPLIERS[level]) /
+      BigInt(100);
     quote = {
       maxFeePerGas: BigInt(2) * baseFeePerGas + maxPriorityFeePerGas,
       maxPriorityFeePerGas,
@@ -183,11 +192,14 @@ export interface ExtensionProvider {
   // Add other methods if needed, e.g., for event handling
 }
 
+export type AccountPendingState = "loading" | "unreachable";
+
 class QrlStore {
   qrlInstance?: Web3QRLInterface;
   qrlConnection: { isConnected: boolean; isLoading: boolean; qrlNetworkName: string; blockchain: BlockchainSelection } = {
     isConnected: false,
-    isLoading: false,
+    // The first connection attempt starts together with the store.
+    isLoading: true,
     qrlNetworkName: "",
     blockchain: "",
   };
@@ -273,6 +285,19 @@ class QrlStore {
         (account) => account.accountAddress.toLowerCase() === currentAddr,
       )?.source ?? this.activeAccount.source
     );
+  }
+
+  // Why there is no active account yet, for pages that would otherwise say that
+  // there is none. The stored accounts are read only after the network has
+  // answered, so an empty `activeAccount` proves nothing before that.
+  // "loading": the connection or the accounts are still being read.
+  // "unreachable": the network did not answer, with or without a stored wallet.
+  // null: there is an account, or the network answered and none is stored.
+  get accountPending(): AccountPendingState | null {
+    if (this.activeAccount.accountAddress) return null;
+    const { isConnected, isLoading } = this.qrlConnection;
+    if (isConnected) return this.accountStateEstablished ? null : "loading";
+    return isLoading ? "loading" : "unreachable";
   }
 
   // Remote-signer provider for the ACTIVE account, or null for seed accounts.
@@ -367,6 +392,7 @@ class QrlStore {
       onActiveAccountChanged: false,
       activeAccountBalance: computed,
       activeAccountSource: computed,
+      accountPending: computed,
       remoteProvider: computed,
       activeAccountBalanceUsd: computed,
       activeNetwork: computed,
@@ -641,10 +667,13 @@ class QrlStore {
       // Log successful initialization
       log("Blockchain initialized successfully");
     } catch (error) {
-      if (IS_V3_PROFILE && initialization === this._initializationRequestId) {
+      if (initialization === this._initializationRequestId) {
         runInAction(() => {
-          this.qrlInstance = undefined;
-          this.qrlConnection = { ...this.qrlConnection, isConnected: false, isLoading: false };
+          if (IS_V3_PROFILE) {
+            this.qrlInstance = undefined;
+            this.qrlConnection = { ...this.qrlConnection, isConnected: false };
+          }
+          this.qrlConnection = { ...this.qrlConnection, isLoading: false };
         });
       }
       logger.error('Failed to initialize blockchain:', error);
@@ -738,15 +767,16 @@ class QrlStore {
   }
 
   async fetchQrlConnection(): Promise<void> {
-    if (IS_V3_PROFILE && !this.qrlInstance) return this.initializeBlockchain();
     const provider = this.qrlInstance;
+    // Without an instance the start itself failed, so start again.
+    if (!provider) return this.initializeBlockchain();
     this.qrlConnection = { ...this.qrlConnection, isLoading: true };
     try {
       if (IS_V3_PROFILE) {
         assertV3BrowserContext();
         const blockchain = this.qrlConnection.blockchain;
         const network = this.activeNetwork;
-        if (!provider || !network || typeof blockchain !== 'string' || !V3_NETWORK_IDS.includes(blockchain)) {
+        if (!network || typeof blockchain !== 'string' || !V3_NETWORK_IDS.includes(blockchain)) {
           throw new Error('The v3 network is unavailable');
         }
         await verifyNetworkIdentity({ request: (args) => provider.requestManager.send(args) }, network);
@@ -842,17 +872,22 @@ class QrlStore {
     // an empty result there may just be a locked/mid-restart signer, so it
     // must never trigger the removal side of the reconcile.
     let authoritative = false;
+    // A damaged wallet file is left out of an authoritative list. The account
+    // comes back with its file, so only a complete list may erase for good.
+    let complete = false;
     try {
       const signer: {
         listWallets(): Promise<{
           wallets?: Awaited<ReturnType<typeof desktopSigner.listWallets>>['wallets'] | null;
           active: string | null;
+          complete?: boolean;
         }>;
       } = desktopSigner;
-      const { wallets, active } = await signer.listWallets();
-      signerAddresses = (wallets ?? []).map((w) => w.address);
-      signerActive = active;
+      const listed = await signer.listWallets();
+      signerAddresses = (listed.wallets ?? []).map((w) => w.address);
+      signerActive = listed.active;
       authoritative = true;
+      complete = listed.complete === true;
     } catch {
       // Older mains may not implement listWallets: fall back to the single
       // active address from getStatus.
@@ -884,6 +919,8 @@ class QrlStore {
       // erase the others.
       const { list, changed } = reconcileSignerWallets(stored, signerAddresses, authoritative);
       if (changed) await StorageUtil.setAccountList(blockchain, list);
+      // The names of sealed files are private and go with their wallet.
+      if (complete) keepSealedFilesOf(signerAddresses);
 
       // Decide the renderer's active account. On desktop it MUST mirror the
       // signer's unlocked/selected account (see decideActiveAccount): a send

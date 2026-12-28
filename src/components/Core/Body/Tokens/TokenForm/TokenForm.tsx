@@ -96,6 +96,7 @@ const TokenForm = observer(() => {
                     void refreshTokens();
                   }}
                   disabled={isRefreshing || refreshSuccess}
+                  aria-label={t("tokens:refresh")}
                 >
                   {refreshSuccess ? (
                     <Check className="h-4 w-4 text-success" />
@@ -113,7 +114,7 @@ const TokenForm = observer(() => {
           </TooltipProvider>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" aria-label={t("tokens:add")}>
                 <Plus className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>

@@ -20,6 +20,7 @@ import ImportAccount from "@/components/Core/Body/ImportAccount/ImportAccount";
 import Legal from "@/components/Core/Body/Legal/Legal";
 import NftDetail from "@/components/Core/Body/Nfts/NftDetail";
 import Privacy from "@/components/Core/Body/Privacy/Privacy";
+import Proof from "@/components/Core/Body/Proof/Proof";
 import QRView from "@/components/Core/Body/QRView/QRView";
 import Security from "@/components/Core/Body/Security/Security";
 import DesktopSettings from "@/components/Core/Body/Settings/DesktopSettings";
@@ -112,6 +113,8 @@ jest.mock("@/utils/crypto/cryptoWorkerClient", () => ({
   deriveHexSeedAsync: jest.fn(),
   terminateCryptoWorker: jest.fn(),
 }));
+// So does the worker that reads a file on the Proof page.
+jest.mock("@/utils/proof/readFile", () => ({ readFile: jest.fn() }));
 jest.mock("@/utils", () => ({
   cn: jest.requireActual<typeof import("@/utils/cn")>("@/utils/cn").cn,
   log: jest.fn(),
@@ -133,6 +136,12 @@ const mockStore = {
       return { accountAddress: mockAccount };
     },
     activeAccountSource: "seed",
+    activeNetwork: {
+      name: "QRL 2.0 Testnet",
+      url: "https://rpc.example",
+      expectedChainId: "0x7e7e",
+      proofContract: `Q${"cd".repeat(64)}`,
+    },
     qrlConnection: {
       blockchain: "TEST_NET",
       isConnected: true,
@@ -318,6 +327,7 @@ const ROWS: readonly PageRow[] = [
     parent: ROUTES.TOOLS,
     platform: "app",
   },
+  { route: ROUTES.PROOF, page: Proof, path: "/proof", parent: ROUTES.TOOLS },
   {
     route: ROUTES.CREATE_TOKEN,
     page: CreateToken,

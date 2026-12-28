@@ -9,12 +9,13 @@ import QrlStore from "../qrlStore";
 import TokenStore from "../tokenStore";
 import StorageUtil from "@/utils/storage/storage";
 import { discoverNFTs } from "@/utils/web3/nftDiscovery";
-import { fetchTokenUri } from "@/utils/web3/nft";
+import { fetchTokenUri, isErc721Owner } from "@/utils/web3/nft";
 import { NftCard } from "@/components/Core/Body/Nfts/NftCard";
 import { malformed } from "@/test-utils/malformed";
 import { deferred } from "@/test-utils/deferred";
 
 jest.mock("@/config", () => ({
+  AVAILABLE_NETWORKS: [],
   QRL_PROVIDER: { TEST_NET: { id: "TEST_NET", url: "https://rpc.invalid" } },
   getNFTDiscoveryApiUrl: () => "https://explorer.invalid/nfts",
 }));
@@ -80,6 +81,12 @@ function makeStore() {
   return { qrlStore, store };
 }
 
+/** The refresh that follows a start never finishes, so a test counts only its own. */
+const holdStartRefresh = () =>
+  jest
+    .spyOn(NftStore.prototype, "refreshNftBalances")
+    .mockReturnValueOnce(deferred<undefined>().promise);
+
 beforeEach(() => {
   configure({ enforceActions: "never" });
   jest.useFakeTimers({ now: 1_000_000 });
@@ -105,9 +112,7 @@ it.each([
   "loads the selected account before adding with metadata %j",
   async (metadata) => {
     const balances = deferred<undefined>();
-    jest
-      .spyOn(NftStore.prototype, "refreshNftBalances")
-      .mockReturnValue(balances.promise);
+    holdStartRefresh().mockReturnValue(balances.promise);
     const refreshMetadata = jest
       .spyOn(NftStore.prototype, "refreshNftMetadata")
       .mockResolvedValue(undefined);
@@ -176,6 +181,7 @@ it("keeps timestamp coercion, retry backoff and string retry increments", async 
     { ...nft("3"), fetchRetryCount: "2" },
   ];
   await StorageUtil.updateNftList("TEST_NET", ACCOUNT_A, rows);
+  holdStartRefresh();
   const { store } = makeStore();
   await store.initialize();
   await store.refreshNftMetadata();
@@ -315,4 +321,21 @@ it("keeps boolean image names omitted from alt attributes and preserves balance 
   expect(() =>
     renderToStaticMarkup(<NftCard nft={{ ...nft("7"), balance: {} }} />),
   ).toThrow(SyntaxError);
+});
+
+it("keeps an ERC-721 the node could not check and drops one that moved away", async () => {
+  const [checked, unchecked] = [nft("1"), nft("2")].map(
+    (entry): NFTInterface => ({ ...entry, standard: "ERC721", balance: undefined }),
+  );
+  await StorageUtil.updateNftList("TEST_NET", ACCOUNT_A, [checked, unchecked]);
+  jest.spyOn(NftStore.prototype, "refreshNftMetadata").mockResolvedValue(undefined);
+  jest.mocked(isErc721Owner).mockImplementation((_contract, _owner, tokenId) =>
+    tokenId === "1" ? Promise.resolve(false) : Promise.reject(new TypeError("Failed to fetch")),
+  );
+  const { store } = makeStore();
+  await store.initialize();
+  await store.refreshNftBalances();
+  const ids = (list: unknown) => arrayValue(list).map((entry) => nftValue(entry).tokenId);
+  expect(ids(store.nftList)).toEqual(["2"]);
+  expect(ids(await StorageUtil.getNftList("TEST_NET", ACCOUNT_A))).toEqual(["2"]);
 });

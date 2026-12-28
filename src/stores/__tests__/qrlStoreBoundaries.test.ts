@@ -9,6 +9,7 @@ import { log } from "@/utils";
 import { logger } from "@/utils/log";
 import { createQrlRpc } from "@/test-utils/web3";
 import { malformed } from "@/test-utils/malformed";
+import { readSealedFiles, rememberSealedFile } from "@/utils/proof/sealedFiles";
 import { SEND_TX_POLLING_CONFIG } from "@/utils/web3/txPolling";
 
 let mockDesktop = false;
@@ -253,6 +254,68 @@ it.each([null, undefined])(
     expect(stored).toHaveLength(3);
   },
 );
+
+describe("the names of sealed files", () => {
+  const files = (account: string) => ({
+    genesisHash: "0xabc",
+    contract: `Q${"4".repeat(128)}`,
+    account,
+  });
+  const removedEarlier = `Q${"3".repeat(128)}`;
+  const left = () =>
+    [ACCOUNT, OTHER, removedEarlier].filter(
+      (account) => readSealedFiles(files(account)).length > 0,
+    );
+  const hydrate = async () => {
+    mockDesktop = true;
+    for (const account of [ACCOUNT, OTHER, removedEarlier])
+      rememberSealedFile(files(account), {
+        fingerprint: "5".repeat(128),
+        name: "Contract.pdf",
+        size: 3,
+        asked: 1,
+        sent: true,
+        seal: null,
+      });
+    getAccountList.mockResolvedValue([
+      { address: ACCOUNT, source: "seed" },
+      { address: OTHER, source: "seed" },
+    ]);
+    await makeStore().hydrateDesktopWalletsFromSigner();
+  };
+  const wallets = [{ address: OTHER, keychainBacked: false }];
+
+  it("go with a wallet that a complete list does not name", async () => {
+    listWallets.mockResolvedValue({ wallets, active: OTHER, complete: true });
+    await hydrate();
+    expect(left()).toEqual([OTHER]);
+    expect(setAccountList).toHaveBeenCalledWith("TEST_NET", [
+      { address: OTHER, source: "seed" },
+    ]);
+    expect(setActiveAccount).toHaveBeenCalledWith("TEST_NET", OTHER);
+  });
+
+  it.each([
+    ["a damaged wallet file", { wallets, active: OTHER, complete: false }],
+    ["a missing folder", { wallets: [], active: null, complete: false }],
+    ["a shell that does not say", { wallets, active: OTHER }],
+  ])("stay with %s", async (_why, list) => {
+    listWallets.mockResolvedValue(list);
+    await hydrate();
+    expect(left()).toEqual([ACCOUNT, OTHER, removedEarlier]);
+  });
+
+  it("stay when only the active wallet is known", async () => {
+    listWallets.mockRejectedValue(new Error("Method unavailable"));
+    getStatus.mockResolvedValue({
+      hasWallet: true,
+      locked: false,
+      address: OTHER,
+    });
+    await hydrate();
+    expect(left()).toEqual([ACCOUNT, OTHER, removedEarlier]);
+  });
+});
 
 it.each([null, undefined])(
   "leaves storage untouched when the fallback status address is %p",

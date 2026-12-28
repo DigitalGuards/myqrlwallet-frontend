@@ -63,6 +63,7 @@ const BASE_ENV: Record<string, string> = {
   VITE_V3_EXPLORER_URL: "https://v3-explorer.example",
   VITE_V3_QNS_REGISTRY: "",
   VITE_V3_FACTORY_ADDRESS: "",
+  VITE_V3_PROOF_ADDRESS: "",
   VITE_V3_NATIVE_NETWORK: "",
   VITE_DEFAULT_NETWORK: "",
   VITE_MAINNET_CHAIN_ID: "",
@@ -72,6 +73,7 @@ const BASE_ENV: Record<string, string> = {
   VITE_MAINNET_EXPLORER_URL: "",
   VITE_MAINNET_QNS_REGISTRY: "",
   VITE_MAINNET_FACTORY_ADDRESS: "",
+  VITE_MAINNET_PROOF_ADDRESS: "",
 };
 
 /** Build the real networks.ts with Vite under `env` and load its exports. */
@@ -204,6 +206,7 @@ describe("dormant mainnet", () => {
       genesisHash: MAINNET_GENESIS,
       qrns: { expectedChainId: "", registry: "" },
       tokenFactory: "",
+      proofContract: "",
     });
     // The testnet entry is unchanged by the mainnet block.
     expect(provider(networks, "TEST_NET_V3")).toMatchObject({

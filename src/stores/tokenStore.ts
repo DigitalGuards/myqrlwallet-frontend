@@ -7,6 +7,7 @@ import { IS_V3_PROFILE, profileStorageKey } from '@/config/runtimeProfile';
 import { deriveHexSeedAsync } from "@/utils/crypto";
 import { isDesktop, desktopSigner } from "@/desktop/bridge";
 import { StorageUtil } from "@/utils/storage";
+import { migrateLegacyTokenLists } from "@/utils/storage/chainScopedMigration";
 import { log } from "@/utils";
 import { logger } from "@/utils/log";
 import { encodeTokenTransfer } from "@/utils/web3/tokenTransfer";
@@ -103,10 +104,10 @@ class TokenStore {
   isRefreshingBalances = false;
   _balanceRequestId = 0;
   _creationRequestId = 0;
-  // Scope the current tokenList was loaded for, or null before the first load.
-  // activeAccount is known before the list is, so a balance refresh compares
-  // both (as nftStore does): a list may only be saved under the account and
-  // network it belongs to.
+  // Scope the current tokenList was loaded for, or null while the next one is
+  // being prepared. activeAccount flips before handleActiveAccountChanged swaps
+  // the list, so a balance refresh compares both (as nftStore does): a list may
+  // only be saved under the account and network it belongs to.
   private tokenListScope: { blockchain: BlockchainSelection; account: string } | null = null;
 
   constructor(private qrlStore: QrlStore) {
@@ -189,6 +190,7 @@ class TokenStore {
     await this.migrateLegacyAutoAddedTokens();
     await this.migrateGlobalTokenListToAccount();
     const { blockchain, account } = this.scope;
+    if (!(await this.migrateUntaggedLists(blockchain, account))) return;
     const persistedList = await StorageUtil.getTokenList(blockchain, account);
     
     // Seed KNOWN_TOKEN_LIST into the persisted list if not already present.
@@ -227,6 +229,39 @@ class TokenStore {
     );
   }
 
+  // Moves lists saved before they carried a chain tag into the current
+  // chain's keys, keeping only entries the current chain still confirms.
+  // Pending while the old key exists; an RPC failure defers it to the next
+  // load and never throws.
+  // Returns false when the active scope changed during the wait, so the
+  // caller stops and leaves the load to the newer account change.
+  private async migrateUntaggedLists(
+    blockchain: BlockchainSelection,
+    account: string,
+  ): Promise<boolean> {
+    if (!blockchain || !account) return true;
+    if (
+      !StorageUtil.hasLegacyScopedList("token", blockchain, account) &&
+      !StorageUtil.hasLegacyScopedList("hiddenToken", blockchain, account)
+    )
+      return true;
+    // The check takes seconds. The previous list must not show, or be saved,
+    // under this account in the meantime, so show what this account already
+    // has. A null scope holds balance refreshes back until the load is done.
+    const saved = tokenListValue(await StorageUtil.getTokenList(blockchain, account));
+    runInAction(() => {
+      this.tokenList = saved;
+      this.tokenListScope = null;
+    });
+    const rpcUrl = QRL_PROVIDER[blockchainKey(blockchain)].url;
+    await migrateLegacyTokenLists(blockchain, account, rpcUrl);
+    const now = this.scope;
+    return (
+      now.blockchain === blockchain &&
+      now.account.toLowerCase() === account.toLowerCase()
+    );
+  }
+
   // One-shot migration: pre-gate (before PR #142), the wallet auto-merged
   // every token the explorer attributed to the active account into
   // tokenList, and persisted that to localStorage. After the gate, those
@@ -257,7 +292,12 @@ class TokenStore {
     if (!blockchain || !account) return;
 
     const legacyTokens = StorageUtil.getLegacyGlobalTokenList();
-    if (Number(propertyValue(legacyTokens, "length")) > 0) {
+    if (Number(propertyValue(legacyTokens, "length")) > 0 && StorageUtil.hasChainTag(blockchain)) {
+      // A tagged network cannot tell which chain the global list came from.
+      // Park it in the account's untagged legacy key: the chain check that
+      // runs next keeps only what the current chain still confirms.
+      StorageUtil.mergeIntoLegacyTokenList(blockchain, account, tokenListValue(legacyTokens));
+    } else if (Number(propertyValue(legacyTokens, "length")) > 0) {
       const existing = await StorageUtil.getTokenList(blockchain, account);
       const seen = new Set(tokenListValue(existing).map((t) => t.address.toLowerCase()));
       const merged = [
@@ -301,6 +341,7 @@ class TokenStore {
     // clearing needed: the old account's list stays under its own key
     // for when the user switches back.
     const blockchain = this.qrlStore.qrlConnection.blockchain;
+    if (!(await this.migrateUntaggedLists(blockchain, newActiveAccount))) return;
     const persisted = await StorageUtil.getTokenList(blockchain, newActiveAccount);
     const hidden = await StorageUtil.getHiddenTokens(blockchain, newActiveAccount);
 
@@ -817,8 +858,7 @@ class TokenStore {
       const provider = this.qrlStore.qrlInstance;
       const startAccount = this.qrlStore.activeAccount.accountAddress;
       if (!startAccount) return;
-      // The list of this account is not loaded yet: nothing to refresh, and
-      // saving what is here would overwrite the tokens it has.
+      // Still the previous account's list: the switch refreshes when it is done.
       if (!this.tokenListSettled()) return;
 
       // Freeze the list at entry and iterate the snapshot, not the

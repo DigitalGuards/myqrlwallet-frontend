@@ -26,6 +26,7 @@ export const ROUTES = {
   TRANSACTION_HISTORY: "/tx-history",
   DAPP_SESSIONS: "/dapp-sessions",
   ADDRESS_BOOK: "/address-book",
+  PROOF: "/proof",
   NFT_DETAIL: "/nft/:contractAddress/:tokenId",
   TELEGRAM: "/telegram",
 } as const;

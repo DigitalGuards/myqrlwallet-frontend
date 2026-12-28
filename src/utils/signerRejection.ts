@@ -16,3 +16,15 @@ export function isUserRejection(error: unknown): boolean {
     message.trim(),
   );
 }
+
+/**
+ * Electron puts "Error invoking remote method '<channel>': Error: " in front of
+ * an error thrown in the desktop main process, once per hop.
+ */
+export function withoutDesktopIpcPrefix(message: string): string {
+  const wrapper =
+    /^(?:Error:\s*)?Error invoking remote method (?:'[^']+'|"[^"]+"):\s*(?:Error:\s*)?/;
+  let text = message;
+  while (wrapper.test(text)) text = text.replace(wrapper, "");
+  return text;
+}

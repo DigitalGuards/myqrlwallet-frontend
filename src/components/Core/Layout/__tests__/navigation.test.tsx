@@ -51,7 +51,7 @@ jest.mock("@/router/router", () => ({
 jest.mock("@/stores/store", () => ({
   useStore: () => ({
     dappConnectStore: { sessionCount: mockSessions },
-    qrlStore: { activeAccount: { accountAddress: "" } },
+    qrlStore: { activeAccount: { accountAddress: "" }, activeNetwork: undefined },
   }),
 }));
 jest.mock("mobx-react-lite", () => ({

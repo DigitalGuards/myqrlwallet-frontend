@@ -1,3 +1,4 @@
+import proof from "./proof.json";
 import nfts from "./nfts.json";
 import creation from "./creation.json";
 import notices from "./notices.json";
@@ -14,6 +15,7 @@ import tokens from "./tokens.json";
 import history from "./history.json";
 
 export default {
+  proof,
   nfts,
   creation,
   notices,

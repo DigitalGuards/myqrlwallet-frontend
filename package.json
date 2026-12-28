@@ -2,7 +2,7 @@
   "name": "qrl-wallet-web",
   "description": "A web application for creating accounts, signing transactions and sending transactions over the QRL blockchain.",
   "private": true,
-  "version": "3.4.0",
+  "version": "3.5.0",
   "type": "module",
   "engines": {
     "node": ">=22.22.0"
@@ -11,7 +11,8 @@
     "ws": "8.23.4",
     "@tailwindcss/typography": {
       "postcss-selector-parser": "7.1.6"
-    }
+    },
+    "@theqrl/mldsa87": "2.2.1"
   },
   "scripts": {
     "dev": "vite --config config/vite.config.ts --host=127.0.0.1",
@@ -57,8 +58,8 @@
     "@tailwindcss/postcss": "^4.1.18",
     "@tailwindcss/typography": "^0.5.19",
     "@tanstack/react-table": "^8.21.2",
-    "@theqrl/wallet.js": "^6.3.0",
-    "@theqrl/web3": "6.0.0",
+    "@theqrl/wallet.js": "^6.4.0",
+    "@theqrl/web3": "6.1.0",
     "axios": "^1.20.0",
     "bignumber.js": "^9.3.1",
     "buffer": "^6.0.3",

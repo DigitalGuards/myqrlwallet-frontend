@@ -1,6 +1,7 @@
 import { integerArgument, stringValue, toBigInt, toTemplateString } from "@/utils/guards";
 import type { default as Web3Type } from "@theqrl/web3";
 import { getQrlWeb3 } from "./web3Lazy";
+import { contractFailed } from "./contractChecks";
 import { contractMethods } from "./contractFactory";
 import { erc165ABI, ERC165_INTERFACE_IDS } from "@/abi/ERC165ABI";
 import { erc721ABI } from "@/abi/ERC721ABI";
@@ -281,7 +282,13 @@ export async function fetchOwned721Ids(
   return ids;
 }
 
-/** Confirm `owner` still holds an ERC-721 tokenId. */
+/**
+ * Confirm `owner` still holds an ERC-721 tokenId. False when another account
+ * holds it or the contract refuses the id (burned, never minted). Throws
+ * without such an answer, because the gallery removes a saved NFT on "false".
+ * Empty return data is no answer: a node that is still syncing gives it for
+ * every contract.
+ */
 export async function isErc721Owner(
   contractAddress: unknown,
   ownerAddress: string,
@@ -294,7 +301,8 @@ export async function isErc721Owner(
     const methods = contractMethods(web3, erc721ABI, contractAddress);
     const actual = await methods.ownerOf(integerArgument(tokenId)).call();
     return actual.toLowerCase() === web3.utils.toChecksumAddress(ownerAddress).toLowerCase();
-  } catch {
+  } catch (error) {
+    if (!contractFailed(error)) throw error;
     return false;
   }
 }

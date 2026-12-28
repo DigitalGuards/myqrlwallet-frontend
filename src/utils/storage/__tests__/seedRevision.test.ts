@@ -1,4 +1,5 @@
 jest.mock("@/config", () => ({
+  AVAILABLE_NETWORKS: [],
   QRL_PROVIDER: {
     TEST_NET: { id: "TEST_NET" },
     MAIN_NET: { id: "MAIN_NET" },

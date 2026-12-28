@@ -10,12 +10,14 @@ import {
 import { logger } from "@/utils/log";
 import { handleLogout } from "@/utils/logout";
 import { logoutRemoves, type LogoutRemoves } from "@/utils/logoutRemoves";
+import { hasSealedFiles } from "@/utils/proof/sealedFiles";
 import { LogoutQuestion } from "../LogoutQuestion";
 
 let mockDesktop = false;
 jest.mock("react-router", () => ({ useNavigate: () => jest.fn() }));
 jest.mock("@/utils/logout", () => ({ handleLogout: jest.fn() }));
 jest.mock("@/utils/logoutRemoves", () => ({ logoutRemoves: jest.fn() }));
+jest.mock("@/utils/proof/sealedFiles", () => ({ hasSealedFiles: jest.fn() }));
 jest.mock("@/desktop/bridge", () => ({
   get isDesktop() {
     return mockDesktop;
@@ -121,6 +123,33 @@ it("can be tried again after a logout that failed", async () => {
     await Promise.resolve();
   });
   expect(handleLogout).toHaveBeenCalledTimes(2);
+});
+
+describe("with files sealed from this browser", () => {
+  const LIST = /list of sealed files is removed .* stay on the blockchain\./;
+  beforeEach(() => {
+    jest.mocked(hasSealedFiles).mockReturnValue(true);
+  });
+
+  it("says after the wallet that their list goes as well", async () => {
+    await press("wallet");
+    const text = screen.getByRole("dialog").textContent;
+    expect(text).toMatch(/removes your wallet from this browser/);
+    expect(text).toMatch(LIST);
+  });
+
+  it("asks also when the browser holds nothing else", async () => {
+    await press("nothing");
+    const text = screen.getByRole("dialog").textContent;
+    expect(text).toMatch(LIST);
+    expect(text).not.toMatch(/your wallet/);
+    expect(handleLogout).not.toHaveBeenCalled();
+  });
+});
+
+it("says nothing of sealed files where there are none", async () => {
+  await press("wallet");
+  expect(screen.getByRole("dialog").textContent).not.toMatch(/sealed/);
 });
 
 it("asks nothing when this browser holds nothing", async () => {
