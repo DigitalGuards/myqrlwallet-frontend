@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { describe, expect, it } from "@jest/globals";
 import { proofPageLeftovers, withoutProofPage } from "@/config/embeddedOmissions";
+import { ROUTES } from "@/router/routes";
 import { isRecord } from "@/utils/guards";
 
 const source = join(__dirname, "..", "..");
@@ -21,12 +22,14 @@ function texts(json: string | null): Record<string, unknown> {
 }
 
 describe("the Proof page in the app-shipped document", () => {
-  it("is an empty component that imports nothing", () => {
+  it("is a way to Home that imports nothing of the page", () => {
     const { id, code } = read("components", "Core", "Body", "Proof", "Proof.tsx");
-    expect(code).toContain("import");
+    const imports = (text: string | null) =>
+      [...(text ?? "").matchAll(/from "([^"]+)"/g)].map((match) => match[1]);
+    expect(imports(code)).toContain("./proofDesk");
     const left = withoutProofPage(id, code);
-    expect(left).toContain("export default");
-    expect(left).not.toContain("import");
+    expect(imports(left)).toEqual(["react", "react-router"]);
+    expect(left).toContain(`{ to: "${ROUTES.HOME}", replace: true }`);
   });
 
   it.each(locales)("leaves no text of its own in the catalogs (%s)", (language) => {
