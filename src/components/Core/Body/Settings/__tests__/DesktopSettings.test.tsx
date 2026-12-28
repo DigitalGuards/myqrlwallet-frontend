@@ -91,7 +91,7 @@ it.each(languages)(
       "export",
       "logoutHint",
       "version",
-      "sessions",
+      "about",
     ] as const) {
       expect(screen.queryByText(t(key), { exact: true })).toBeNull();
     }

@@ -75,8 +75,6 @@
   "passwordHint": "Mindestens 8 Zeichen mit Groß- und Kleinbuchstaben, einer Zahl und einem Sonderzeichen",
   "passwordMatch": "Die Passwörter müssen übereinstimmen",
   "exporting": "Wird exportiert...",
-  "sessions": "dApp-Verbindungen",
-  "sessionsHint": "Mit dieser Wallet über den Ende-zu-Ende-verschlüsselten QRL Connect Relay gekoppelte dApps.",
   "disconnectAll": "Alle trennen",
   "connectDapp": "dApp verbinden",
   "pasteHint": "Einen Verbindungscode aus dem Kopplungsdialog einer dApp einfügen.",

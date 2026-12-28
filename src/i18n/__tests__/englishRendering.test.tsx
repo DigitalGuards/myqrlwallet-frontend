@@ -467,7 +467,7 @@ it.each([
 
 it("preserves origin/dev English: ExportWalletFile with its active account", async () => {
   await show(<ExportWalletFile />);
-  fireEvent.click(screen.getByRole("button", { name: /Export Wallet File/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Export wallet file/ }));
   englishSnapshot();
 });
 

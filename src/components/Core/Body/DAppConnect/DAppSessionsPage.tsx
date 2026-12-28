@@ -18,10 +18,10 @@ const DAppSessionsPage = observer(() => {
   const { dappConnectStore } = useStore();
   return (
     <PageShell
-      title={t("dapps:sessionsTitle")}
+      title={t("common:dapps")}
       subtitle={t("dapps:sessionsSubtitle")}
       width="wide"
-      seoTitle={t("dapps:sessionsSeo")}
+      seoTitle={t("common:dapps")}
       back={<RouteBack route={ROUTES.DAPP_SESSIONS} />}
       action={
         dappConnectStore.activeSessions.length > 0 && (
@@ -38,7 +38,7 @@ const DAppSessionsPage = observer(() => {
       }
     >
       <Card>
-        <DAppSessionsList showHeading={false} />
+        <DAppSessionsList />
       </Card>
     </PageShell>
   );

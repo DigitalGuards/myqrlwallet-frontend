@@ -379,6 +379,13 @@ try {
       .getByRole("button", { name: catalogs.common.close, exact: true })
       .click();
     await page
+      .getByRole("button", { name: catalogs.common.tools, exact: true })
+      .click();
+    await page
+      .getByRole("heading", { name: catalogs.common.tools, exact: true })
+      .waitFor();
+    await snapshot("tools");
+    await page
       .getByRole("button", { name: catalogs.common.settings, exact: true })
       .last()
       .click();
@@ -404,16 +411,6 @@ try {
       .locator("#export-wallet-panel")
       .evaluate((element) => element.scrollIntoView({ block: "start" }));
     await snapshot("settings-export");
-    await page
-      .getByRole("button", {
-        name: catalogs.settings.connectDapp,
-        exact: true,
-      })
-      .click();
-    await page
-      .getByPlaceholder(catalogs.settings.pasteCode)
-      .scrollIntoViewIfNeeded();
-    await snapshot("settings-connect");
     await slice2Screens({
       page,
       origin,

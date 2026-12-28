@@ -12,12 +12,7 @@ import { Plug, Unplug } from "lucide-react";
 import { useStore } from "@/stores/store";
 import { Button } from "@/components/UI/Button";
 import { Input } from "@/components/UI/Input";
-import {
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/UI/Card";
+import { CardContent } from "@/components/UI/Card";
 import { SessionStatus } from "@/services/dappConnect/types";
 import { DAppConnectService } from "@/services/dappConnect/DAppConnectService";
 import { isDesktop } from "@/desktop/bridge";
@@ -162,7 +157,7 @@ const PasteConnect = observer(() => {
 });
 
 const DAppSessionsList = observer(
-  ({ showHeading = true }: { showHeading?: boolean }) => {
+  () => {
     const { t } = useTranslation(["settings", "common"]);
     const { dappConnectStore } = useStore();
     const { activeSessions } = dappConnectStore;
@@ -177,29 +172,6 @@ const DAppSessionsList = observer(
           }
         }
       `}</style>
-        {showHeading && (
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <CardTitle className="text-xl font-bold">
-                  {t("settings:sessions")}
-                </CardTitle>
-                <CardDescription>{t("settings:sessionsHint")}</CardDescription>
-              </div>
-              {activeSessions.length > 0 && (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => {
-                    dappConnectStore.disconnectAll();
-                  }}
-                >
-                  {t("settings:disconnectAll")}
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-        )}
         <CardContent className="space-y-4 pt-6">
           {(isDesktop || !isInNativeApp()) && <PasteConnect />}
 

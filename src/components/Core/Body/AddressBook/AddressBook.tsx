@@ -113,9 +113,9 @@ export default function AddressBook() {
 
   return (
     <PageShell
-      title={t("contacts:title")}
+      title={t("common:contacts")}
       subtitle={t("contacts:subtitle")}
-      seoTitle={t("contacts:title")}
+      seoTitle={t("common:contacts")}
       back={<RouteBack route={ROUTES.ADDRESS_BOOK} />}
       action={
         <Button

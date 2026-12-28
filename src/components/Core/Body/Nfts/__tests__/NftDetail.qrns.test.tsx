@@ -136,7 +136,7 @@ describe("NftDetail QRNS recipient flow", () => {
           target: { value: amount },
         });
       }
-      fireEvent.click(view.getByRole("button", { name: "Transfer" }));
+      fireEvent.click(view.getByRole("button", { name: "Send" }));
 
       await waitFor(() => { expect(transferNft).toHaveBeenCalledTimes(1); });
       expect(captureSubmission).toHaveBeenCalledWith("alice.qrl");
@@ -195,7 +195,7 @@ it("counts wrong NFT transfer PINs and locks after five failures", async () => {
       target: { value: `99999${attempt}` },
     });
     await act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
       return Promise.resolve();
     });
     const failures = Math.min(attempt, 5);
@@ -227,7 +227,7 @@ it("shows invalid stored balance errors before attempting an NFT transfer", asyn
   jest.mocked(useNetworkQrnsRecipient).mockReturnValue(resolvedRecipient());
   render(<NftDetail />);
   fireEvent.change(screen.getByLabelText("Recipient address or QNS name"), { target: { value: "alice.qrl" } });
-  fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
   expect((await screen.findByRole("alert")).textContent).toContain("BigInt");
   expect(transferNft).not.toHaveBeenCalled();
   expect(nft.balance).toBe("invalid");
@@ -252,7 +252,7 @@ it.each([
   render(<NftDetail />);
   fireEvent.change(screen.getByLabelText("Recipient address or QNS name"), { target: { value: "alice.qrl" } });
   fireEvent.change(screen.getByLabelText("Amount"), { target: { value: amount } });
-  fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
   expect((await screen.findByRole("alert")).textContent).toContain(message);
   expect(transferNft).not.toHaveBeenCalled();
 });
@@ -300,7 +300,7 @@ it("holds Back while an NFT transfer is in flight", async () => {
   fireEvent.change(screen.getByLabelText("Recipient address or QNS name"), {
     target: { value: "alice.qrl" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await waitFor(() => {
     expect(transferNft).toHaveBeenCalledTimes(1);
   });

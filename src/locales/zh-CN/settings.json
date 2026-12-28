@@ -75,8 +75,6 @@
   "passwordHint": "至少 8 个字符，包含大写字母、小写字母、数字和特殊字符",
   "passwordMatch": "两次输入的密码必须一致",
   "exporting": "正在导出...",
-  "sessions": "dApp 连接",
-  "sessionsHint": "通过端到端加密的 QRL Connect 中继与此钱包配对的 dApp。",
   "disconnectAll": "全部断开",
   "connectDapp": "连接 dApp",
   "pasteHint": "粘贴 dApp 配对窗口中的连接码。",

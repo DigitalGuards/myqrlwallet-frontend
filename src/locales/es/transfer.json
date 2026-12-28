@@ -1,5 +1,4 @@
 {
-  "title": "Transferir",
   "subtitle": "Envía Quanta o tokens a otra billetera",
   "noAccount": "Debes importar una cuenta antes de realizar transferencias.",
   "importAccount": "Importar cuenta",
@@ -13,7 +12,6 @@
   "viewExplorer": "Ver en el explorador",
   "sendTo": "Enviar a",
   "recipientPlaceholder": "Dirección QRL o nombre QNS",
-  "addressBook": "Libreta de direcciones",
   "scanQr": "Escanear código QR",
   "scanning": "Escaneando dirección QRL...",
   "scanned": "Escaneado: {{address}}",

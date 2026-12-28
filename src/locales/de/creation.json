@@ -1,7 +1,5 @@
 {
-  "title": "Neuen QRC20-Token erstellen",
   "subtitle": "Eigenen QRC20-Token im QRL-Netzwerk bereitstellen",
-  "seoTitle": "QRC20-Token erstellen",
   "nameRequired": "Token-Name ist erforderlich",
   "symbolRequired": "Token-Symbol ist erforderlich",
   "decimalsRequired": "Dezimalstellen sind erforderlich",

@@ -67,17 +67,21 @@ export const SettingsRow = ({
     );
 
     if (onClick) {
+        // The hairline belongs to the row around the button, so it stays straight
+        // where the button's corners are round.
         return (
-            <button
-                type="button"
-                onClick={onClick}
-                disabled={disabled}
-                aria-expanded={ariaExpanded}
-                aria-controls={ariaControls}
-                className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-sm px-2 py-3 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-            >
-                {content}
-            </button>
+            <div>
+                <button
+                    type="button"
+                    onClick={onClick}
+                    disabled={disabled}
+                    aria-expanded={ariaExpanded}
+                    aria-controls={ariaControls}
+                    className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-sm px-2 py-3 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    {content}
+                </button>
+            </div>
         );
     }
 

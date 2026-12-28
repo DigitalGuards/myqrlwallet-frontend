@@ -1,8 +1,6 @@
 {
-  "seoTitle": "Kontoliste",
   "seoDescription": "QRL-Konten sicher verwalten. Guthaben anzeigen, Adressen kopieren und quantenresistente Konten nutzen.",
   "seoKeywords": "QRL-Konten, Wallet-Verwaltung, Kontostand, quantenresistente Konten, QRL-Adresse",
-  "title": "Konten",
   "start": "Los geht's",
   "limit": "Wallet-Limit erreicht ({{count}}/{{max}})",
   "removeToAdd": "Zum Hinzufügen einer neuen Wallet eine vorhandene entfernen",
@@ -12,8 +10,6 @@
   "yours": "Ihre Konten",
   "viewExplorer": "Im Explorer ansehen",
   "scanExplorer": "Zum Öffnen im Explorer scannen",
-  "showHistory": "Transaktionen anzeigen",
-  "transfer": "Überweisung",
   "disconnectMobile": "Mobile App trennen",
   "switch": "Zu diesem Konto wechseln",
   "extension": "Erweiterung",

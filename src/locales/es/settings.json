@@ -75,8 +75,6 @@
   "passwordHint": "Al menos 8 caracteres con mayúsculas, minúsculas, un número y un carácter especial",
   "passwordMatch": "Las contraseñas deben coincidir",
   "exporting": "Exportando...",
-  "sessions": "Conexiones con dApps",
-  "sessionsHint": "dApps enlazadas con esta billetera a través del relay QRL Connect con cifrado de extremo a extremo.",
   "disconnectAll": "Desconectar todas",
   "connectDapp": "Conectar una dApp",
   "pasteHint": "Pega un código de conexión del diálogo de enlace de una dApp.",

@@ -1,7 +1,5 @@
 {
-  "title": "Create New QRC20 Token",
   "subtitle": "Deploy your own QRC20 token on the QRL network",
-  "seoTitle": "Create QRC20 Token",
   "nameRequired": "Token name is required",
   "symbolRequired": "Token symbol is required",
   "decimalsRequired": "Decimals is required",
