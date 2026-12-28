@@ -128,7 +128,7 @@
     --success-foreground: 152 80% 8%;
 
     --muted: 222 30% 13%;
-    --muted-foreground: 215 15% 66%;
+    --muted-foreground: 215 16% 74%;
 
     --accent: 222 30% 14%;
     --accent-foreground: 210 30% 96%;
@@ -198,7 +198,7 @@
     --success-foreground: 0 0% 100%;
 
     --muted: 220 18% 92%;
-    --muted-foreground: 220 14% 34%;
+    --muted-foreground: 220 16% 28%;
 
     --accent: 220 28% 93%;
     --accent-foreground: 222 47% 10%;
@@ -596,7 +596,7 @@
   color: hsl(222 47% 10%);
 }
 :root[data-theme="light"] .surface-ember .qr-hover-card * {
-  color: hsl(220 14% 34%);
+  color: hsl(220 16% 28%);
 }
 
 :root[data-theme="light"] body {
