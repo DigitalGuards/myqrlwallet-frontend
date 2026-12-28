@@ -55,7 +55,7 @@ export const OtherAccounts = observer(() => {
               {source === 'extension' && <ExtensionBadge />}
               {source === 'mobile' && <MobileBadge />}
             </div>
-            <div className="flex gap-4 items-center shrink-0">
+            <div className="flex gap-2 items-center shrink-0">
               <CopyAddressButton accountAddress={accountAddress} />
               {getExplorerAddressUrl(accountAddress, blockchain) && (
                 <span>

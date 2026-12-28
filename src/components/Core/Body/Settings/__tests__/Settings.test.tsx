@@ -445,6 +445,16 @@ describe("Log out on a phone", () => {
     });
     expect(categoryNames()).toEqual(["General", "Security", "Data", "About"]);
     expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
+    // Nothing gets removed there: both places say so.
+    expect(logoutRow()?.textContent).toBe(
+      "Log outDisconnects your wallet from this browser. Asks first.",
+    );
+    expect(
+      screen.getByText(
+        "Minutes without use. Disconnects your wallet from this browser.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Removes this wallet/)).toBeNull();
   });
 
   it("is absent when there is nothing to log out of", async () => {

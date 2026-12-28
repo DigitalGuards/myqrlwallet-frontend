@@ -46,7 +46,7 @@ import { APP_VERSION } from "@/config/version";
 import { isDesktop } from "@/desktop/bridge";
 import { LogoutQuestion } from "@/components/Core/Layout/LogoutQuestion";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { logoutRemoves } from "@/utils/logoutRemoves";
+import { logoutRemoves, type LogoutRemoves } from "@/utils/logoutRemoves";
 import { cn } from "@/utils/cn";
 import { logger } from "@/utils/log";
 import { SettingsRow, SettingsSection } from "./SettingsList";
@@ -105,7 +105,7 @@ const Settings = observer(() => {
     ? location.state["settingsCategory"]
     : undefined;
   const [hasEncryptedSeeds, setHasEncryptedSeeds] = useState(false);
-  const [canLogOut, setCanLogOut] = useState(false);
+  const [removes, setRemoves] = useState<LogoutRemoves>("nothing");
   const [storageChecked, setStorageChecked] = useState(false);
   const [showPinForm, setShowPinForm] = useState(false);
   const [isChangingPin, setIsChangingPin] = useState(false);
@@ -139,7 +139,7 @@ const Settings = observer(() => {
     };
     const checkLogout = async () => {
       if (isDesktop || isInNativeApp()) return;
-      setCanLogOut((await logoutRemoves()) !== "nothing");
+      setRemoves(await logoutRemoves());
     };
     void Promise.all([
       checkSeeds().catch((error: unknown) => {
@@ -375,7 +375,10 @@ const Settings = observer(() => {
   );
 
   // On a phone the bar has no room for it. Wider screens have it in the menu.
-  const logoutHere = isPhone && canLogOut;
+  const logoutHere = isPhone && removes !== "nothing";
+  // The keys of a connected account live in another wallet: a logout only cuts
+  // the link to them.
+  const onlyConnected = removes === "connected";
 
   const changePin = (
     <>
@@ -666,7 +669,11 @@ const Settings = observer(() => {
                         {t("settings:autoLock")}
                       </FormLabel>
                       <FormDescription className="mt-0.5 text-xs">
-                        {t("settings:autoLockHint")}
+                        {t(
+                          onlyConnected
+                            ? "settings:autoLockHintConnected"
+                            : "settings:autoLockHint",
+                        )}
                       </FormDescription>
                     </div>
                     <FormControl>
@@ -728,7 +735,11 @@ const Settings = observer(() => {
                     {(onLogout) => (
                       <SettingsRow
                         title={t("common:logout")}
-                        subtitle={t("settings:logoutHint")}
+                        subtitle={t(
+                          onlyConnected
+                            ? "settings:logoutHintConnected"
+                            : "settings:logoutHint",
+                        )}
                         right={openMark}
                         onClick={onLogout}
                       />
