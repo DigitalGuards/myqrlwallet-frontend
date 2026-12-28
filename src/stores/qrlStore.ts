@@ -191,6 +191,8 @@ export interface ExtensionProvider {
   // Add other methods if needed, e.g., for event handling
 }
 
+export type AccountPendingState = "loading" | "unreachable";
+
 class QrlStore {
   qrlInstance?: Web3QRLInterface;
   qrlConnection: { isConnected: boolean; isLoading: boolean; qrlNetworkName: string; blockchain: BlockchainSelection } = {
@@ -281,6 +283,19 @@ class QrlStore {
         (account) => account.accountAddress.toLowerCase() === currentAddr,
       )?.source ?? this.activeAccount.source
     );
+  }
+
+  // Why there is no active account yet, for pages that would otherwise say that
+  // there is none. The stored accounts are read only after the network has
+  // answered, so an empty `activeAccount` proves nothing before that.
+  // "loading": the connection or the accounts are still being read.
+  // "unreachable": the network did not answer; the stored wallet is untouched.
+  // null: there is an account, or it is certain that there is none.
+  get accountPending(): AccountPendingState | null {
+    if (this.activeAccount.accountAddress) return null;
+    const { isConnected, isLoading } = this.qrlConnection;
+    if (isConnected) return this.accountStateEstablished ? null : "loading";
+    return isLoading ? "loading" : "unreachable";
   }
 
   // Remote-signer provider for the ACTIVE account, or null for seed accounts.
@@ -375,6 +390,7 @@ class QrlStore {
       onActiveAccountChanged: false,
       activeAccountBalance: computed,
       activeAccountSource: computed,
+      accountPending: computed,
       remoteProvider: computed,
       activeAccountBalanceUsd: computed,
       activeNetwork: computed,

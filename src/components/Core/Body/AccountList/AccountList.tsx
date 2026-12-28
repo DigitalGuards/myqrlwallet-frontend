@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { PageShell } from "@/components/Core/Layout/PageShell";
 import { ActiveAccount } from "./ActiveAccount/ActiveAccount";
 import { OtherAccounts } from "./OtherAccounts/OtherAccounts";
+import { AccountPending } from "../AccountPending/AccountPending";
 import { SEO } from "../../../SEO/SEO";
 import { useStore } from "@/stores/store";
 import { observer } from "mobx-react-lite";
@@ -19,13 +20,13 @@ const AccountCreateImport = withSuspense(
 const AccountList = observer(() => {
   const { t } = useTranslation(["accounts", "home", "common"]);
   const { qrlStore } = useStore();
-  const { activeAccount, qrlConnection } = qrlStore;
+  const { activeAccount, accountPending, qrlConnection } = qrlStore;
   const { isWalletLimitReached, walletCount, maxWallets } = useWalletLimit(
     qrlConnection.blockchain,
   );
 
-  // Check if there is an active account
-  const noActiveAccount = !activeAccount.accountAddress;
+  // Greet a new user only when it is certain that no account is stored.
+  const noActiveAccount = !activeAccount.accountAddress && !accountPending;
 
   return (
     <>
@@ -39,7 +40,9 @@ const AccountList = observer(() => {
         subtitle={noActiveAccount ? t(accountSetupDescription()) : undefined}
       >
         <div className="flex flex-col gap-4 md:gap-8">
-          {noActiveAccount ? (
+          {accountPending ? (
+            <AccountPending state={accountPending} />
+          ) : noActiveAccount ? (
             <AccountCreateImport showHeading={false} />
           ) : (
             <>

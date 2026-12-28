@@ -56,6 +56,7 @@ import { useForm } from "react-hook-form";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { GasFeeNotice } from "./GasFeeNotice/GasFeeNotice";
+import { AccountPending } from "../AccountPending/AccountPending";
 import { AddressBookPicker } from "../AddressBook/AddressBookPicker";
 import { SendStatus } from "./SendStatus";
 import { isRecord } from "@/utils/guards";
@@ -414,6 +415,9 @@ const Transfer = observer(() => {
           seoTitle={t("common:send")}
           back={<RouteBack route={ROUTES.TRANSFER} />}
         >
+          {qrlStore.accountPending ? (
+            <AccountPending state={qrlStore.accountPending} />
+          ) : (
             <Card className="w-full">
               <CardContent className="pt-6">
                 <div className="flex flex-col items-center justify-center p-8 text-center">
@@ -430,6 +434,7 @@ const Transfer = observer(() => {
                 </div>
               </CardContent>
             </Card>
+          )}
           </PageShell>
       </>
     );
