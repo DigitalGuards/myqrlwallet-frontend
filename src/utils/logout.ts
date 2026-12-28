@@ -17,6 +17,7 @@ import { dappConnectService } from "@/services/dappConnect/DAppConnectService";
 import { walletMutations } from "./nativeWalletMutation";
 import { reloadDocument } from "./embeddedShell";
 import { transactionHistoryStore } from "@/stores/transactionHistoryStore";
+import { clearSealedFiles } from "./proof/sealedFiles";
 
 /**
  * Return to the home route and drop the wallet state still held in memory.
@@ -150,7 +151,10 @@ export const handleLogout = async (navigate: (path: string) => void) => {
           StorageUtil.clearAccountList(blockchain);
         }
       }
-      if (!nativeApp) transactionHistoryStore.clear();
+      if (!nativeApp) {
+        transactionHistoryStore.clear();
+        clearSealedFiles();
+      }
     };
 
     await walletMutations.clear(clearWalletStorage, async () => {

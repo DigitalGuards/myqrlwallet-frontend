@@ -137,7 +137,7 @@ export async function slice5Matrix(
           );
         assert.doesNotMatch(
           [copy, ...labels].join("\n"),
-          /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts):[A-Za-z][\w.-]*|{{/,
+          /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts|proof):[A-Za-z][\w.-]*|{{/,
         );
         const problems = await page.evaluate(() => {
           const findings = [];

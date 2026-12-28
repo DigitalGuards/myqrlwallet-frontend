@@ -82,16 +82,19 @@ it.each([
 it("enables each explicitly configured v3 deployment on its pinned chain", () => {
   const registry = `Q${"1".repeat(128)}`;
   const factory = `Q${"2".repeat(128)}`;
+  const proof = `Q${"3".repeat(128)}`;
   const result = v3Deployment({
     ...ENV,
     VITE_V3_QNS_REGISTRY: registry,
     VITE_V3_FACTORY_ADDRESS: factory,
+    VITE_V3_PROOF_ADDRESS: proof,
   });
   expect(result.network.qrns).toEqual({
     expectedChainId: "0x301825",
     registry,
   });
   expect(result.tokenFactory).toBe(factory);
+  expect(result.network.proofContract).toBe(proof);
 });
 
 it("keeps historical deployments isolated from the v3 profile", () => {
@@ -105,7 +108,7 @@ it("keeps historical deployments isolated from the v3 profile", () => {
   expect(result.tokenFactory).toBe("");
 });
 
-describe.each(["VITE_V3_QNS_REGISTRY", "VITE_V3_FACTORY_ADDRESS"])(
+describe.each(["VITE_V3_QNS_REGISTRY", "VITE_V3_FACTORY_ADDRESS", "VITE_V3_PROOF_ADDRESS"])(
   "%s",
   (key) => {
     it.each([
@@ -249,6 +252,7 @@ describe("dormant mainnet block", () => {
         genesisHash: MAINNET_HASH.toLowerCase(),
         qrns: { expectedChainId: "", registry: "" },
         tokenFactory: "",
+        proofContract: "",
       },
       serverUrl: ENV.VITE_V3_SERVER_URL,
       tokenFactory: "",
@@ -274,9 +278,17 @@ describe("dormant mainnet block", () => {
         // Testnet deployments never leak into the mainnet entry.
         VITE_V3_QNS_REGISTRY: `Q${"1".repeat(128)}`,
         VITE_V3_FACTORY_ADDRESS: `Q${"2".repeat(128)}`,
+        VITE_V3_PROOF_ADDRESS: `Q${"3".repeat(128)}`,
       },
       testnet(),
     );
+    expect(mainnet?.network.proofContract).toBe("");
+    expect(
+      v3MainnetDeployment(
+        { ...ENV, ...PINS, VITE_MAINNET_PROOF_ADDRESS: factory },
+        testnet(),
+      )?.network.proofContract,
+    ).toBe(factory);
     expect(mainnet?.network).toMatchObject({
       url: "https://rpc.example/mainnet",
       explorer: "https://mainnet-explorer.example",

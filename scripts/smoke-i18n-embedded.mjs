@@ -108,7 +108,7 @@ try {
         const text = await page.locator("body").innerText();
         assert.doesNotMatch(
           text,
-          /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts):[A-Za-z][\w.-]*|{{/,
+          /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts|proof):[A-Za-z][\w.-]*|{{/,
         );
         await page.screenshot({
           path: join(output, `${language}-${name}-360.png`),
@@ -169,7 +169,7 @@ try {
             );
           assert.doesNotMatch(
             [text, ...labels].join("\n"),
-            /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts):[A-Za-z][\w.-]*|{{/,
+            /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts|proof):[A-Za-z][\w.-]*|{{/,
           );
           assert.equal(
             await page.evaluate(
@@ -256,7 +256,7 @@ try {
           );
         assert.doesNotMatch(
           [await page.locator("body").innerText(), ...labels].join("\n"),
-          /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts):[A-Za-z][\w.-]*|{{/,
+          /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts|proof):[A-Za-z][\w.-]*|{{/,
         );
         assert.equal(
           await page.evaluate(

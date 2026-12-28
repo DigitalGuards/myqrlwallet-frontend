@@ -25,7 +25,7 @@ import { isInNativeApp } from "@/utils/nativeApp";
 import { navigateTo } from "@/utils/navigation";
 import MyQRLWalletLogo from "../Header/MyQRLWalletLogo/MyQRLWalletLogo";
 import { LogoutQuestion } from "./LogoutQuestion";
-import { litEntry, TOOLS } from "./menuItems";
+import { litEntry, TOOLS, toolsOn } from "./menuItems";
 
 const PLACES = [
   { icon: House, labelKey: "common:home", path: ROUTES.HOME },
@@ -128,7 +128,7 @@ export const AppSidebar = observer(function AppSidebar() {
             >
               {t("common:tools")}
             </p>
-            {TOOLS.map(row)}
+            {toolsOn(qrlStore.activeNetwork).map(row)}
           </div>
         </nav>
       </SidebarContent>

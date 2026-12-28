@@ -11,6 +11,11 @@ export interface NetworkConfig {
    * v3 networks carry one. The legacy networks use the build-wide factory.
    */
   tokenFactory?: string;
+  /**
+   * MyQRLProof contract on this network; empty keeps the Proof page off.
+   * Only the v3 networks carry one.
+   */
+  proofContract?: string;
 }
 
 /** The v3 testnet: the network every existing v3 install is on. */
@@ -148,6 +153,7 @@ export function v3Deployment(env: Record<string, unknown>) {
     throw new Error("VITE_V3_GENESIS_HASH must be a 64-byte hash");
   const registry = optionalContract(env, "VITE_V3_QNS_REGISTRY");
   const tokenFactory = optionalContract(env, "VITE_V3_FACTORY_ADDRESS");
+  const proofContract = optionalContract(env, "VITE_V3_PROOF_ADDRESS");
   const explorerUrl = requiredUrl(env, "VITE_V3_EXPLORER_URL");
   const serverUrl = requiredUrl(env, "VITE_V3_SERVER_URL");
   const network: NetworkConfig = {
@@ -159,6 +165,7 @@ export function v3Deployment(env: Record<string, unknown>) {
     genesisHash: genesisHash.toLowerCase(),
     qrns: { expectedChainId: registry ? expectedChainId : "", registry },
     tokenFactory,
+    proofContract,
   };
   return { network, serverUrl, tokenFactory };
 }
@@ -204,6 +211,7 @@ function pinnedMainnetDeployment(
     throw new Error("VITE_MAINNET_RPC_URL must differ from VITE_V3_RPC_URL");
   const registry = optionalContract(env, "VITE_MAINNET_QNS_REGISTRY");
   const tokenFactory = optionalContract(env, "VITE_MAINNET_FACTORY_ADDRESS");
+  const proofContract = optionalContract(env, "VITE_MAINNET_PROOF_ADDRESS");
   const serverUrl = optionalUrl(
     env,
     "VITE_MAINNET_SERVER_URL",
@@ -219,6 +227,7 @@ function pinnedMainnetDeployment(
     genesisHash: genesisHash.toLowerCase(),
     qrns: { expectedChainId: registry ? expectedChainId : "", registry },
     tokenFactory,
+    proofContract,
   };
   return { network, serverUrl, tokenFactory };
 }

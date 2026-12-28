@@ -21,6 +21,7 @@ export const namespaces = [
   "transfer",
   "accounts",
   "contacts",
+  "proof",
 ] as const;
 export const i18n = createInstance();
 

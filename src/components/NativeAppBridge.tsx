@@ -51,6 +51,7 @@ import { ROUTES } from "@/router/router";
 import StorageUtil from "@/utils/storage/storage";
 import { clearAddressBook, mergeContacts } from "@/utils/addressBook";
 import { transactionHistoryStore } from "@/stores/transactionHistoryStore";
+import { clearSealedFiles } from "@/utils/proof/sealedFiles";
 import { QRL_PROVIDER, AVAILABLE_NETWORKS, isAvailableNetwork } from "@/config";
 import { store } from "@/stores/store";
 import {
@@ -840,6 +841,7 @@ const NativeAppBridge: React.FC = () => {
               StorageUtil.clearAllNftData();
               clearAddressBook();
               transactionHistoryStore.clear();
+              clearSealedFiles();
               // The wallet's copy of the shell theme goes with the wipe; the
               // shell states it again afterwards.
               clearShellThemeCache();

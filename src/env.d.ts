@@ -33,6 +33,7 @@ declare global {
     readonly VITE_V3_EXPLORER_URL?: string
     readonly VITE_V3_FACTORY_ADDRESS?: string
     readonly VITE_V3_GENESIS_HASH?: string
+    readonly VITE_V3_PROOF_ADDRESS?: string
     readonly VITE_V3_QNS_REGISTRY?: string
     readonly VITE_V3_RPC_URL?: string
     readonly VITE_V3_SERVER_URL?: string
@@ -45,6 +46,7 @@ declare global {
     readonly VITE_MAINNET_EXPLORER_URL?: string
     readonly VITE_MAINNET_QNS_REGISTRY?: string
     readonly VITE_MAINNET_FACTORY_ADDRESS?: string
+    readonly VITE_MAINNET_PROOF_ADDRESS?: string
     readonly DEV: boolean
     readonly PROD: boolean
     readonly MODE: string

@@ -19,6 +19,7 @@ const v3Env = {
   VITE_V3_GENESIS_HASH: import.meta.env.VITE_V3_GENESIS_HASH,
   VITE_V3_QNS_REGISTRY: import.meta.env.VITE_V3_QNS_REGISTRY,
   VITE_V3_FACTORY_ADDRESS: import.meta.env.VITE_V3_FACTORY_ADDRESS,
+  VITE_V3_PROOF_ADDRESS: import.meta.env.VITE_V3_PROOF_ADDRESS,
   VITE_V3_EXPLORER_URL: import.meta.env.VITE_V3_EXPLORER_URL,
   VITE_V3_RPC_URL: import.meta.env.VITE_V3_RPC_URL,
   VITE_V3_SERVER_URL: import.meta.env.VITE_V3_SERVER_URL,
@@ -35,6 +36,7 @@ const v3Env = {
         VITE_MAINNET_EXPLORER_URL: import.meta.env.VITE_MAINNET_EXPLORER_URL,
         VITE_MAINNET_QNS_REGISTRY: import.meta.env.VITE_MAINNET_QNS_REGISTRY,
         VITE_MAINNET_FACTORY_ADDRESS: import.meta.env.VITE_MAINNET_FACTORY_ADDRESS,
+        VITE_MAINNET_PROOF_ADDRESS: import.meta.env.VITE_MAINNET_PROOF_ADDRESS,
       }),
 };
 
@@ -79,6 +81,7 @@ function noNetwork(id: string): NetworkConfig {
     genesisHash: "",
     qrns: { expectedChainId: "", registry: "" },
     tokenFactory: "",
+    proofContract: "",
   };
 }
 
@@ -95,6 +98,7 @@ export const QRL_PROVIDER: Record<
     genesisHash: "",
     qrns: { expectedChainId: "", registry: "" },
     tokenFactory: "",
+    proofContract: "",
   },
   // Dormant until both mainnet pins are configured: no endpoint, no identity,
   // and absent from AVAILABLE_NETWORKS, so nothing can select or sign for it.
@@ -109,6 +113,7 @@ export const QRL_PROVIDER: Record<
     genesisHash: "",
     qrns: { expectedChainId: "", registry: "" },
     tokenFactory: "",
+    proofContract: "",
   }),
   TEST_NET: {
     id: "TEST_NET",
