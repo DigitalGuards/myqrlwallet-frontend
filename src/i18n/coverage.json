@@ -35,5 +35,6 @@
   "src/components/Core/Body/Nfts/NftDetail.tsx",
   "src/router/router.tsx",
   "src/components/UI/Input.tsx",
-  "src/components/Core/Body/DAppConnect/"
+  "src/components/Core/Body/DAppConnect/",
+  "src/components/Core/Body/Proof/"
 ]

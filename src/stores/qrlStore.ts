@@ -17,6 +17,7 @@ import { historyHash } from "@/utils/transactionHistory";
 import { approvalRejection, readSendReceipt, revertedTransactionMessage, sendErrorMessage } from "@/utils/sendStatus";
 import type { SendDetails, SendReceipt } from "@/utils/sendStatus";
 import { receiptExecutionStatus, QRL_TX_POLLING_CONFIG, SEND_TX_POLLING_CONFIG } from "@/utils/web3/txPolling";
+import { keepSealedFilesOf } from "@/utils/proof/sealedFiles";
 import { normalizeQrlAddress } from "@/utils/web3/address";
 import { englishNetworkName } from "@/i18n/networkName";
 import { formatUnits, parseUnits } from "@/utils/web3/units";
@@ -871,17 +872,22 @@ class QrlStore {
     // an empty result there may just be a locked/mid-restart signer, so it
     // must never trigger the removal side of the reconcile.
     let authoritative = false;
+    // A damaged wallet file is left out of an authoritative list. The account
+    // comes back with its file, so only a complete list may erase for good.
+    let complete = false;
     try {
       const signer: {
         listWallets(): Promise<{
           wallets?: Awaited<ReturnType<typeof desktopSigner.listWallets>>['wallets'] | null;
           active: string | null;
+          complete?: boolean;
         }>;
       } = desktopSigner;
-      const { wallets, active } = await signer.listWallets();
-      signerAddresses = (wallets ?? []).map((w) => w.address);
-      signerActive = active;
+      const listed = await signer.listWallets();
+      signerAddresses = (listed.wallets ?? []).map((w) => w.address);
+      signerActive = listed.active;
       authoritative = true;
+      complete = listed.complete === true;
     } catch {
       // Older mains may not implement listWallets: fall back to the single
       // active address from getStatus.
@@ -913,6 +919,8 @@ class QrlStore {
       // erase the others.
       const { list, changed } = reconcileSignerWallets(stored, signerAddresses, authoritative);
       if (changed) await StorageUtil.setAccountList(blockchain, list);
+      // The names of sealed files are private and go with their wallet.
+      if (complete) keepSealedFilesOf(signerAddresses);
 
       // Decide the renderer's active account. On desktop it MUST mirror the
       // signer's unlocked/selected account (see decideActiveAccount): a send

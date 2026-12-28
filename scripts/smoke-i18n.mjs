@@ -92,6 +92,7 @@ try {
           "notices",
           "creation",
           "nfts",
+          "proof",
         ].map(async (ns) => [
           ns,
           JSON.parse(
@@ -208,7 +209,7 @@ try {
       );
       assert.doesNotMatch(
         await page.locator("body").innerText(),
-        /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts):[A-Za-z][\w.-]*/,
+        /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts|proof):[A-Za-z][\w.-]*/,
         `${language}/${name}: raw catalog key`,
       );
       const labels = await page
@@ -222,7 +223,7 @@ try {
         );
       assert.doesNotMatch(
         labels.join("\n"),
-        /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts):[A-Za-z][\w.-]*|{{/,
+        /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts|proof):[A-Za-z][\w.-]*|{{/,
         `${language}/${name}: unresolved label`,
       );
       await delay(150);

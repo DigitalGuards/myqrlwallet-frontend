@@ -15,6 +15,8 @@ import { ROUTES, type RoutePath } from "@/router/routes";
 
 const mockNavigate = jest.fn((_path: string): void => undefined);
 let mockDesktop = false;
+/** The MyQRLProof contract of the active network. */
+let mockProof = "";
 jest.mock("react-router", () => ({
   useNavigate: () => mockNavigate,
   useLocation: () => ({ pathname: "/" }),
@@ -38,7 +40,10 @@ jest.mock("@/utils/nativeApp", () => ({ isInNativeApp: () => false }));
 jest.mock("@/stores/store", () => ({
   useStore: () => ({
     dappConnectStore: { sessionCount: 0 },
-    qrlStore: { activeAccount: { accountAddress: "" } },
+    qrlStore: {
+      activeAccount: { accountAddress: "" },
+      activeNetwork: { proofContract: mockProof },
+    },
   }),
 }));
 jest.mock("mobx-react-lite", () => ({
@@ -62,6 +67,7 @@ jest.mock("@/components/UI/sidebar", () => {
 beforeEach(() => {
   mockNavigate.mockClear();
   mockDesktop = false;
+  mockProof = "";
 });
 afterEach(cleanup);
 
@@ -113,5 +119,22 @@ it.each([false, true])(
         target,
         PHONE_BAR.some((path) => path === target) ? "no Back" : true,
       ]);
+  },
+);
+
+it.each([false, true])(
+  "lists Proof among the tools where the network has the contract (desktop: %s)",
+  (desktop) => {
+    mockDesktop = desktop;
+    mockProof = `Q${"b".repeat(128)}`;
+    expect(menuTargets(<AppSidebar />)).toEqual(
+      SIDE_MENU.flatMap((path) =>
+        path === ROUTES.CREATE_TOKEN ? [ROUTES.PROOF, path] : [path],
+      ),
+    );
+    expect(pageBack(ROUTES.PROOF)).toMatchObject({
+      fallback: ROUTES.TOOLS,
+      phoneOnly: true,
+    });
   },
 );

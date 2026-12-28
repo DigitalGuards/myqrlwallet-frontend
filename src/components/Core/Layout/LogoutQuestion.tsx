@@ -13,7 +13,8 @@ import {
 import { isDesktop } from "@/desktop/bridge";
 import { logger } from "@/utils/log";
 import { handleLogout } from "@/utils/logout";
-import { logoutRemoves } from "@/utils/logoutRemoves";
+import { logoutRemoves, type LogoutRemoves } from "@/utils/logoutRemoves";
+import { hasSealedFiles } from "@/utils/proof/sealedFiles";
 
 /** The sentence about what goes, by what this browser holds. */
 const TEXT = {
@@ -36,7 +37,8 @@ export function LogoutQuestion({
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   // Stays as it is while the dialog fades out.
-  const [removes, setRemoves] = useState<keyof typeof TEXT>("wallet");
+  const [removes, setRemoves] = useState<LogoutRemoves>("wallet");
+  const [sealedFiles, setSealedFiles] = useState(false);
 
   const logOut = () => {
     void handleLogout((path) => {
@@ -61,11 +63,13 @@ export function LogoutQuestion({
       return;
     }
     void logoutRemoves().then((answer) => {
-      if (answer === "nothing") {
+      const sealed = hasSealedFiles();
+      if (answer === "nothing" && !sealed) {
         logOut();
         return;
       }
       setRemoves(answer);
+      setSealedFiles(sealed);
       setOpen(true);
     });
   };
@@ -80,7 +84,16 @@ export function LogoutQuestion({
             <DialogTitle className="px-6 leading-snug sm:pl-0">
               {t("logoutQuestion")}
             </DialogTitle>
-            <DialogDescription>{t(TEXT[removes])}</DialogDescription>
+            <DialogDescription className="space-y-2">
+              {removes !== "nothing" && (
+                <span className="block">{t(TEXT[removes])}</span>
+              )}
+              {sealedFiles && (
+                <span className="block">
+                  {t("common:logoutRemovesSealedFiles")}
+                </span>
+              )}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button

@@ -1,18 +1,21 @@
 import { ChevronRight } from "lucide-react";
+import { observer } from "mobx-react-lite";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { TOOLS } from "@/components/Core/Layout/menuItems";
+import { toolsOn } from "@/components/Core/Layout/menuItems";
 import { PageShell } from "@/components/Core/Layout/PageShell";
+import { useStore } from "@/stores/store";
 import { navigateTo } from "@/utils/navigation";
 
 /** The phone's way to the pages the side menu lists under Tools. */
-export default function Tools() {
+const Tools = observer(function Tools() {
   const { t } = useTranslation(["common"]);
   const navigate = useNavigate();
+  const { qrlStore } = useStore();
   return (
     <PageShell title={t("common:tools")} seoTitle={t("common:tools")}>
       <ul className="divide-y divide-border border-y border-border">
-        {TOOLS.map((tool) => (
+        {toolsOn(qrlStore.activeNetwork).map((tool) => (
           <li key={tool.path}>
             <button
               type="button"
@@ -44,4 +47,6 @@ export default function Tools() {
       </ul>
     </PageShell>
   );
-}
+});
+
+export default Tools;

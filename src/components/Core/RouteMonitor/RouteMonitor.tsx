@@ -7,6 +7,7 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 import { logger } from "@/utils/log";
+import { scrollToTop } from "@/utils/scrollToTop";
 
 const RouteMonitor = observer(() => {
   const { qrlStore } = useStore();
@@ -46,14 +47,10 @@ const RouteMonitor = observer(() => {
     });
   }, [isConnected, navigate]);
 
-  // A new page opens at its top, with its Back in view. `#root` is the
-  // scroll container (src/index.css), so the window alone never moves; it
-  // is scrolled too in case that layout is missing. A change of the query
+  // A new page opens at its top, with its Back in view. A change of the query
   // or the fragment alone keeps the position.
   useEffect(() => {
-    const root = document.getElementById("root");
-    if (root) root.scrollTop = 0;
-    window.scrollTo(0, 0);
+    scrollToTop();
     void StorageUtil.setActivePage(pathname).catch((error: unknown) => {
       logger.error("Failed to save active page:", error);
     });

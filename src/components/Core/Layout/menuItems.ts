@@ -1,6 +1,8 @@
-import { BookUser, Coins, Plug } from "lucide-react";
+import { BookUser, Coins, Plug, Stamp } from "lucide-react";
+import type { NetworkConfig } from "@/config/deploymentProfile";
 import { backParent, type BackContext } from "@/router/pageBack";
 import { ROUTES, type RoutePath } from "@/router/routes";
+import { proofContractOn } from "@/utils/proof/proofPage";
 
 /**
  * Pages used now and then. The Tools page lists them on a phone, the side
@@ -20,12 +22,26 @@ export const TOOLS = [
     path: ROUTES.DAPP_SESSIONS,
   },
   {
+    icon: Stamp,
+    labelKey: "common:proof",
+    hintKey: "common:proofHint",
+    path: ROUTES.PROOF,
+  },
+  {
     icon: Coins,
     labelKey: "common:createToken",
     hintKey: "common:createTokenHint",
     path: ROUTES.CREATE_TOKEN,
   },
 ] as const;
+
+/** The tools a menu offers: Proof needs its contract on the network. */
+export function toolsOn(
+  network: NetworkConfig | undefined,
+): readonly (typeof TOOLS)[number][] {
+  const hasProof = proofContractOn(network) !== "";
+  return TOOLS.filter(({ path }) => path !== ROUTES.PROOF || hasProof);
+}
 
 /** Reached from the footer of every page, so no menu entry owns them. */
 const FOOTER_PAGES: ReadonlySet<RoutePath> = new Set<RoutePath>([

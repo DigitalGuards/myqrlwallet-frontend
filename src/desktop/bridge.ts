@@ -191,10 +191,13 @@ export interface QrlWalletBridge {
    * argless): delete its seed + clear its keychain entry. Requires re-import. */
   removeWallet(args?: { address?: string }): Promise<WalletStatus>;
   getStatus(): Promise<WalletStatus>;
-  /** Every wallet on this device + the active one. */
+  /** Every wallet on this device + the active one. `complete` is true when no
+   * wallet can be missing: a damaged wallet file is left out of the list.
+   * Shells before the Proof page do not say. */
   listWallets(): Promise<{
     wallets: DesktopWalletInfo[];
     active: string | null;
+    complete?: boolean;
   }>;
   /** Switch the active wallet. When the session belongs to a different account
    * the desktop locks and raises its native unlock window. */
@@ -453,6 +456,7 @@ export const desktopSigner = {
   async listWallets(): Promise<{
     wallets: DesktopWalletInfo[];
     active: string | null;
+    complete?: boolean;
   }> {
     return qrlWallet().listWallets();
   },
