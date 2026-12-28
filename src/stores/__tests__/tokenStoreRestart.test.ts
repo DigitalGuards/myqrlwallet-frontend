@@ -75,6 +75,16 @@ it("a balance refresh before the first load keeps the saved list", async () => {
   expect(localStorage.getItem(listKey)).toContain(T1);
 });
 
+it("a start asks for fresh balances as soon as the saved list has loaded", async () => {
+  jest.mocked(fetchBalance).mockResolvedValue(BigInt(2500) * BigInt(10) ** BigInt(18));
+  const tokens = new TokenStore(makeStore());
+  await tokens.refreshTokenBalances();
+  expect(fetchBalance).not.toHaveBeenCalled();
+  await tokens.initialize();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(tokens.tokenList.map((t) => t.amount)).toEqual(["2500"]);
+});
+
 describe("a list saved more than six hours ago", () => {
   const OTHER = `Q${"2".repeat(128)}`;
   const T2 = `Q${"b".repeat(40)}`;

@@ -81,6 +81,12 @@ function makeStore() {
   return { qrlStore, store };
 }
 
+/** The refresh that follows a start never finishes, so a test counts only its own. */
+const holdStartRefresh = () =>
+  jest
+    .spyOn(NftStore.prototype, "refreshNftBalances")
+    .mockReturnValueOnce(deferred<undefined>().promise);
+
 beforeEach(() => {
   configure({ enforceActions: "never" });
   jest.useFakeTimers({ now: 1_000_000 });
@@ -106,9 +112,7 @@ it.each([
   "loads the selected account before adding with metadata %j",
   async (metadata) => {
     const balances = deferred<undefined>();
-    jest
-      .spyOn(NftStore.prototype, "refreshNftBalances")
-      .mockReturnValue(balances.promise);
+    holdStartRefresh().mockReturnValue(balances.promise);
     const refreshMetadata = jest
       .spyOn(NftStore.prototype, "refreshNftMetadata")
       .mockResolvedValue(undefined);
@@ -177,6 +181,7 @@ it("keeps timestamp coercion, retry backoff and string retry increments", async 
     { ...nft("3"), fetchRetryCount: "2" },
   ];
   await StorageUtil.updateNftList("TEST_NET", ACCOUNT_A, rows);
+  holdStartRefresh();
   const { store } = makeStore();
   await store.initialize();
   await store.refreshNftMetadata();

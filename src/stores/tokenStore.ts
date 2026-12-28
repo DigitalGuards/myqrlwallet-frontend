@@ -213,6 +213,10 @@ class TokenStore {
     // Also persist the merged list so KNOWN_TOKEN_LIST entries land in storage
     await StorageUtil.updateTokenList(blockchain, account, initialList);
     await this.loadHiddenTokens();
+
+    // Home asks for balances the moment the account is known, which on a start
+    // is before this list has loaded, so that request finds nothing to do.
+    void this.refreshTokenBalances();
   }
 
   /** True when tokenList was loaded for the account and network in use now. */
