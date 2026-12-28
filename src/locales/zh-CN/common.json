@@ -22,7 +22,7 @@
   "copyDonationAddress": "复制 QRL 1.0 捐赠地址",
   "donationAddressCopied": "QRL 1.0 捐赠地址已复制",
   "dapps": "dApps",
-  "dappsHint": "已连接到您的钱包的网站",
+  "dappsHint": "已连接到您钱包的网站",
   "createToken": "创建代币",
   "createTokenHint": "在 QRL 网络上创建您自己的代币",
   "connectedDapps_one": "已连接 {{count}} 个 dApp",

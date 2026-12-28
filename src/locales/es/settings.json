@@ -51,7 +51,7 @@
   "saveError": "Se produjo un error al guardar tus ajustes.",
   "autoLock": "Cerrar sesión después de",
   "autoLockHint": "Minutos sin uso. Elimina esta billetera de este navegador.",
-  "logoutHint": "Elimina esta billetera de este navegador. Primero te pregunta.",
+  "logoutHint": "Elimina esta billetera de este navegador. Antes pide confirmación.",
   "showTokens": "Mostrar tokens en Inicio",
   "showNfts": "Mostrar NFT en Inicio",
   "export": "Exportar archivo de billetera",
