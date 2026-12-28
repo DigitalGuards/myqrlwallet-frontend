@@ -163,6 +163,8 @@ jest.mock("@/services/dappConnect/DAppConnectService", () => ({
   DAppConnectService: {},
 }));
 let mockHistoryRows: HistoryRow[] = [];
+// jsdom has no matchMedia.
+jest.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 jest.mock("@/hooks/useTransactionHistory", () => ({
   useTransactionHistory: () => ({
     transactions: mockHistoryRows,

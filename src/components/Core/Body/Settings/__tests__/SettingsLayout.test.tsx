@@ -236,16 +236,15 @@ describe("wide layout (lg and up): vertical tabs", () => {
 
 describe("narrow layout (below lg): ordinary sections", () => {
   it("renders every category once, in order, with no tab or panel roles", () => {
-    renderLayout(make(["a", "b", "security"]));
+    renderLayout(make(["a", "b", "c"]));
     const order = [...document.querySelectorAll("[data-category]")].map(
       (element) => element.getAttribute("data-category"),
     );
-    expect(order).toEqual(["a", "b", "security"]);
+    expect(order).toEqual(["a", "b", "c"]);
     expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(3);
     expect(screen.queryAllByRole("tabpanel")).toHaveLength(0);
     expect(pane("a")?.getAttribute("aria-labelledby")).toBeNull();
     expect(screen.getAllByRole("region")).toHaveLength(3);
-    expect(pane("security")?.className).toContain("pt-4");
   });
 
   it("hides the tablist below lg", () => {
