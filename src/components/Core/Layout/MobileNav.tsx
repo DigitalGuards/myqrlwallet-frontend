@@ -27,7 +27,7 @@ const MobileNav = observer(function MobileNav() {
   });
 
   return (
-    <nav className="md:hidden fixed bottom-0 border-t border-t-foreground/10 bg-background/85 backdrop-blur-lg w-full z-10 h-14 flex items-center justify-around px-4">
+    <nav className="md:hidden fixed bottom-0 border-t border-t-foreground/10 bg-background w-full z-10 h-14 flex items-center justify-around px-4">
       {ENTRIES.map((entry) => {
         const active = entry.path === lit;
         return (
