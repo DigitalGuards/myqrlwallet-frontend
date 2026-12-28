@@ -44,6 +44,8 @@ export type WebToNativeMessageType =
   | 'CONTACTS_UPDATED'      // Web address book changed, native should back it up
   // Navigation messages
   | 'OPEN_NATIVE_SETTINGS'  // Request native app to open its settings screen
+  | 'OPEN_NATIVE_DAPPS'     // Request native app to open its connected dApps screen, sent only
+                            // when the app advertised dappsScreen
   // DApp Connect messages
   | 'DAPP_SHOW_WEBVIEW'     // Request native to show/focus WebView (for approval modal)
   | 'DAPP_CONNECTED'        // Notify native that a dApp connected
@@ -824,6 +826,15 @@ export const confirmWebDocumentReady = (challengeId: string): boolean => {
 export const openNativeSettings = (): boolean => {
   return sendToNative('OPEN_NATIVE_SETTINGS');
 };
+
+/**
+ * Open the app's own list of connected dApps. An app that does not advertise
+ * the screen would ignore the message, so there this answers false and the
+ * caller shows the wallet's page.
+ */
+export const openNativeDApps = (): boolean =>
+  readNativeCapabilities()?.['dappsScreen'] === true &&
+  sendToNative('OPEN_NATIVE_DAPPS');
 
 // ============================================================
 // QR Result Handler (for component-level QR scan handling)
