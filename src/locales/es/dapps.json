@@ -53,8 +53,6 @@
   "maxFee": "Comisión de red máxima",
   "chainId": "ID de cadena",
   "data": "Datos",
-  "sessionsTitle": "Conexiones dApp",
-  "sessionsSeo": "Conexiones dApp",
   "sessionsSubtitle": "dApps vinculadas a esta billetera mediante el relé QRL Connect con cifrado de extremo a extremo.",
   "chainMismatch": "El ID de cadena del dominio firmado ({{domain}}) difiere de la cadena conectada ({{connected}}). Firma solo si esperas esta cadena.",
   "bytes_one": "{{count}} byte",

@@ -45,7 +45,7 @@ export type RouteAction = "PUSH" | "REPLACE" | "POP";
 /** The router's navigate. `replace` swaps the current history entry. */
 export type RouteNavigate = (
   path: string,
-  options?: { replace: true; state?: unknown },
+  options?: { replace: true },
 ) => void;
 
 /**
@@ -287,7 +287,6 @@ export function resolveRouteBack(
   currentPath: string,
   fallback?: string,
   history?: HistoryStep,
-  fallbackState?: unknown,
 ): boolean {
   // A step back is still on its way: this press has nothing to add.
   if (pendingHistoryBack !== null) return true;
@@ -312,12 +311,7 @@ export function resolveRouteBack(
   // The trail starts over at the parent: whatever was below this page is
   // not behind it in the browser.
   routeStack.length = 0;
-  navigate(
-    fallback,
-    fallbackState === undefined
-      ? { replace: true }
-      : { replace: true, state: fallbackState },
-  );
+  navigate(fallback, { replace: true });
   return true;
 }
 

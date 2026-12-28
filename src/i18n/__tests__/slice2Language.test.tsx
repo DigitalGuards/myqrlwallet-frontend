@@ -38,7 +38,10 @@ jest.mock("@/config", () => ({
 jest.mock("@/utils", () =>
   jest.requireActual<typeof import("@/utils/cn")>("@/utils/cn"),
 );
-jest.mock("react-router", () => ({ useNavigate: () => jest.fn() }));
+jest.mock("react-router", () => ({
+  useNavigate: () => jest.fn(),
+  useLocation: () => ({ pathname: "/address-book", search: "" }),
+}));
 jest.mock("@/router/router", () => ({
   ROUTES: { ADDRESS_BOOK: "/address-book", TRANSFER: "/transfer" },
 }));

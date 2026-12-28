@@ -1,5 +1,4 @@
 {
-  "title": "Überweisung",
   "subtitle": "Quanta oder Token an eine andere Wallet senden",
   "noAccount": "Vor einer Überweisung muss ein Konto importiert werden.",
   "importAccount": "Konto importieren",
@@ -13,7 +12,6 @@
   "viewExplorer": "Im Explorer ansehen",
   "sendTo": "Senden an",
   "recipientPlaceholder": "QRL-Adresse oder QNS-Name",
-  "addressBook": "Adressbuch",
   "scanQr": "QR-Code scannen",
   "scanning": "QRL-Adresse wird gescannt...",
   "scanned": "Gescannt: {{address}}",

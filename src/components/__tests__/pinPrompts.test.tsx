@@ -59,10 +59,13 @@ jest.mock("@/components/Core/Layout/PageShell", () => ({
 jest.mock("../Core/Body/Settings/NetworkSettings/NetworkSettings", () => ({
   NetworkSettings: () => null,
 }));
-jest.mock("../Core/Body/DAppConnect/DAppSessionsList", () => ({
-  __esModule: true,
-  default: () => null,
+jest.mock("@/components/Core/Layout/LogoutQuestion", () => ({
+  LogoutQuestion: () => null,
 }));
+jest.mock("@/utils/logoutRemoves", () => ({
+  logoutRemoves: () => Promise.resolve("wallet"),
+}));
+jest.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 jest.mock("@/config", () => ({ QRL_PROVIDER: { TEST_NET: {} } }));
 jest.mock("@/config/runtimeProfile", () => ({
   IS_V3_PROFILE: false,
@@ -184,7 +187,7 @@ async function prompt(kind: string): Promise<HTMLElement> {
   }
   if (kind === "ExportWalletFile") {
     render(<ExportWalletFile />);
-    fireEvent.click(screen.getByRole("button", { name: /Export Wallet File/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Export wallet file/ }));
     fill(screen.getByLabelText("File Password"), "Password1!");
     fill(screen.getByLabelText("Confirm File Password"), "Password1!");
     return screen.getByLabelText("Enter your PIN");

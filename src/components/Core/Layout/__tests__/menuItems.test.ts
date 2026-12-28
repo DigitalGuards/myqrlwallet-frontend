@@ -1,0 +1,56 @@
+import { ROUTES, type RoutePath } from "@/router/routes";
+import { litEntry } from "../menuItems";
+
+jest.mock("@/desktop/bridge", () => ({ isDesktop: false }));
+jest.mock("@/utils/nativeApp", () => ({ isInNativeApp: () => false }));
+
+const PHONE: readonly RoutePath[] = [
+  ROUTES.HOME,
+  ROUTES.ACCOUNT_LIST,
+  ROUTES.TOOLS,
+  ROUTES.SETTINGS,
+];
+const SIDE_MENU: readonly RoutePath[] = [
+  ROUTES.HOME,
+  ROUTES.ACCOUNT_LIST,
+  ROUTES.TRANSFER,
+  ROUTES.ADDRESS_BOOK,
+  ROUTES.DAPP_SESSIONS,
+  ROUTES.CREATE_TOKEN,
+  ROUTES.SETTINGS,
+];
+
+it.each<[string, RoutePath | null, RoutePath | null]>([
+  // The page, what the phone's bar lights, what the side menu lights.
+  ["/", ROUTES.HOME, ROUTES.HOME],
+  ["/transfer", ROUTES.HOME, ROUTES.TRANSFER],
+  ["/qr-view", ROUTES.HOME, ROUTES.HOME],
+  ["/tx-history", ROUTES.HOME, ROUTES.HOME],
+  ["/nft/Qab/7", ROUTES.HOME, ROUTES.HOME],
+  ["/account-list", ROUTES.ACCOUNT_LIST, ROUTES.ACCOUNT_LIST],
+  ["/add-account", ROUTES.ACCOUNT_LIST, ROUTES.ACCOUNT_LIST],
+  ["/tools", ROUTES.TOOLS, null],
+  ["/address-book", ROUTES.TOOLS, ROUTES.ADDRESS_BOOK],
+  ["/dapp-sessions", ROUTES.TOOLS, ROUTES.DAPP_SESSIONS],
+  ["/create-token", ROUTES.TOOLS, ROUTES.CREATE_TOKEN],
+  ["/token-status", ROUTES.HOME, ROUTES.HOME],
+  ["/settings", ROUTES.SETTINGS, ROUTES.SETTINGS],
+  // Reached from every footer.
+  ["/terms", null, null],
+  ["/legal", null, null],
+  ["/disclaimer", null, null],
+  ["/nowhere", null, null],
+])("lights the entry %s belongs to", (pathname, phone, sideMenu) => {
+  expect(litEntry(pathname, PHONE)).toBe(phone);
+  expect(litEntry(pathname, SIDE_MENU)).toBe(sideMenu);
+});
+
+it("lights Accounts for a further account and Home for the first one", () => {
+  for (const pathname of ["/create-account", "/import-account"])
+    for (const shown of [PHONE, SIDE_MENU]) {
+      expect(litEntry(pathname, shown, { hasWallet: true })).toBe(
+        ROUTES.ACCOUNT_LIST,
+      );
+      expect(litEntry(pathname, shown, { hasWallet: false })).toBe(ROUTES.HOME);
+    }
+});

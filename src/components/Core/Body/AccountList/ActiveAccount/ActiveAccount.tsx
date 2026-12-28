@@ -27,7 +27,7 @@ import { CopyAddressButton } from "../CopyAddressButton/CopyAddressButton";
 import { disconnectMobile } from "@/utils/mobileConnect/mobileConnection";
 
 export const ActiveAccount = observer(() => {
-  const { t } = useTranslation(["accounts", "common"]);
+  const { t } = useTranslation(["accounts", "home", "common"]);
   const { qrlStore } = useStore();
   const {
     activeAccount: { accountAddress },
@@ -125,7 +125,7 @@ export const ActiveAccount = observer(() => {
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">
-                    <Label>{t("accounts:showHistory")}</Label>
+                    <Label>{t("home:history")}</Label>
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
@@ -147,7 +147,7 @@ export const ActiveAccount = observer(() => {
                     </Link>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">
-                    <Label>{t("accounts:transfer")}</Label>
+                    <Label>{t("common:send")}</Label>
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>

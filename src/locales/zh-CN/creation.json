@@ -1,7 +1,5 @@
 {
-  "title": "创建新的 QRC20 代币",
   "subtitle": "在 QRL 网络上部署你自己的 QRC20 代币",
-  "seoTitle": "创建 QRC20 代币",
   "nameRequired": "请输入代币名称",
   "symbolRequired": "请输入代币符号",
   "decimalsRequired": "请输入小数位数",

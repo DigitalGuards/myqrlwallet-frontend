@@ -3,13 +3,14 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import MobileNav from "../MobileNav";
 import { AppSidebar } from "../app-sidebar";
-import { backParent, type BackPlatform } from "@/router/pageBack";
+import { pageBack } from "@/router/pageBack";
 import { ROUTES, type RoutePath } from "@/router/routes";
 
 /**
- * Menu destinations show no Back: the menu is their navigation. This opens
- * every item of the real sidebar and mobile navigation and checks the Back
- * table agrees, so a new menu item cannot quietly gain a Back.
+ * This opens every entry of the real side menu and the real phone bar and
+ * checks the Back table agrees: a page the phone's bar links to has no Back,
+ * and a page only the side menu lists shows it on a phone only. A new menu
+ * entry cannot quietly break either.
  */
 
 const mockNavigate = jest.fn((_path: string): void => undefined);
@@ -24,48 +25,37 @@ jest.mock("@/router/router", () => ({
   ).ROUTES,
 }));
 jest.mock("@/utils/logout", () => ({ handleLogout: jest.fn() }));
-jest.mock("@/utils/logoutRemoves", () => ({ logoutRemoves: jest.fn() }));
+jest.mock("@/utils/logoutRemoves", () => ({
+  logoutRemoves: () => new Promise(() => undefined),
+}));
 jest.mock("@/desktop/bridge", () => ({
   get isDesktop() {
     return mockDesktop;
   },
-  desktopSigner: { lock: jest.fn() },
+  desktopSigner: { lock: () => Promise.resolve() },
 }));
 jest.mock("@/utils/nativeApp", () => ({ isInNativeApp: () => false }));
 jest.mock("@/stores/store", () => ({
-  useStore: () => ({ dappConnectStore: { sessionCount: 0 } }),
+  useStore: () => ({
+    dappConnectStore: { sessionCount: 0 },
+    qrlStore: { activeAccount: { accountAddress: "" } },
+  }),
 }));
 jest.mock("mobx-react-lite", () => ({
   observer: (component: unknown) => component,
 }));
 jest.mock("../../Header/MyQRLWalletLogo/MyQRLWalletLogo", () => ({
   __esModule: true,
-  default: () => <span>Home</span>,
+  default: () => null,
 }));
 jest.mock("@/components/UI/sidebar", () => {
-  const Container = ({
-    children,
-    onClick,
-  }: {
-    children: ReactNode;
-    onClick?: () => void;
-  }) => <div onClick={onClick}>{children}</div>;
-  const Button = ({
-    children,
-    onClick,
-  }: {
-    children: ReactNode;
-    onClick?: () => void;
-  }) => <button onClick={onClick}>{children}</button>;
+  const Container = ({ children }: { children: ReactNode }) => (
+    <div>{children}</div>
+  );
   return {
     Sidebar: Container,
     SidebarContent: Container,
     SidebarFooter: Container,
-    SidebarGroup: Container,
-    SidebarGroupContent: Container,
-    SidebarMenu: Container,
-    SidebarMenuItem: Container,
-    SidebarMenuButton: Button,
   };
 });
 
@@ -78,61 +68,50 @@ afterEach(cleanup);
 const routePaths = new Set<string>(Object.values(ROUTES));
 const isRoute = (path: string): path is RoutePath => routePaths.has(path);
 
-/** Opens every menu item and returns where each one went. */
-function menuTargets(menu: ReactNode): string[] {
+/** Opens every entry and returns where each one went, in its order. */
+function menuTargets(menu: ReactNode): RoutePath[] {
   render(<>{menu}</>);
-  for (const button of screen.getAllByRole("button")) {
-    // Log out and Lock end the session; they are not destinations.
-    if (/^(Log out|Lock)$/.test(button.textContent.trim())) continue;
-    fireEvent.click(button);
-  }
-  const logo = screen.queryByText("Home");
-  if (logo) fireEvent.click(logo);
-  return [...new Set(mockNavigate.mock.calls.map(([path]) => path))];
+  // Log out and Lock end the session: they open no page.
+  for (const button of screen.getAllByRole("button")) fireEvent.click(button);
+  return mockNavigate.mock.calls.map(([path]) => {
+    if (!isRoute(path)) throw new Error(`${path} is not a route`);
+    return path;
+  });
 }
 
-it.each<[string, () => ReactNode, BackPlatform, readonly string[]]>([
-  [
-    "mobile navigation",
-    () => <MobileNav />,
-    "web",
-    [ROUTES.TRANSFER, ROUTES.ACCOUNT_LIST, ROUTES.ADDRESS_BOOK, ROUTES.SETTINGS],
-  ],
-  [
-    "web sidebar",
-    () => <AppSidebar />,
-    "web",
-    [
-      ROUTES.HOME,
-      ROUTES.ACCOUNT_LIST,
-      ROUTES.TRANSFER,
-      ROUTES.ADDRESS_BOOK,
-      ROUTES.SETTINGS,
-    ],
-  ],
-  [
-    "desktop sidebar",
-    () => <AppSidebar />,
-    "desktop",
-    [
-      ROUTES.HOME,
-      ROUTES.ACCOUNT_LIST,
-      ROUTES.TRANSFER,
-      ROUTES.ADDRESS_BOOK,
-      ROUTES.SETTINGS,
-      ROUTES.DAPP_SESSIONS,
-    ],
-  ],
-])("the %s links only to pages with no Back", (_name, menu, platform, expected) => {
-  mockDesktop = platform === "desktop";
-  const targets = menuTargets(menu());
-  expect([...targets].sort()).toEqual([...expected].sort());
-  for (const target of targets) {
-    if (!isRoute(target)) throw new Error(`${target} is not a route`);
-    for (const hasWallet of [false, true])
-      expect([target, backParent(target, { platform, hasWallet })]).toEqual([
-        target,
-        null,
-      ]);
-  }
+const PHONE_BAR = [
+  ROUTES.HOME,
+  ROUTES.ACCOUNT_LIST,
+  ROUTES.TOOLS,
+  ROUTES.SETTINGS,
+];
+const SIDE_MENU = [
+  ROUTES.HOME,
+  ROUTES.ACCOUNT_LIST,
+  ROUTES.TRANSFER,
+  ROUTES.ADDRESS_BOOK,
+  ROUTES.DAPP_SESSIONS,
+  ROUTES.CREATE_TOKEN,
+  ROUTES.SETTINGS,
+];
+
+it("links the phone's bar to pages without Back only", () => {
+  const targets = menuTargets(<MobileNav />);
+  expect(targets).toEqual(PHONE_BAR);
+  for (const target of targets)
+    expect([target, pageBack(target)]).toEqual([target, undefined]);
 });
+
+it.each([false, true])(
+  "shows no Back beside the side menu that lists the page (desktop: %s)",
+  (desktop) => {
+    mockDesktop = desktop;
+    const targets = menuTargets(<AppSidebar />);
+    expect(targets).toEqual(SIDE_MENU);
+    for (const target of targets)
+      expect([target, pageBack(target)?.phoneOnly ?? "no Back"]).toEqual([
+        target,
+        PHONE_BAR.some((path) => path === target) ? "no Back" : true,
+      ]);
+  },
+);

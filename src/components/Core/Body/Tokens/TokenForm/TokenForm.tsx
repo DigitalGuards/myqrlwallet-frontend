@@ -136,7 +136,7 @@ const TokenForm = observer(() => {
                 }}
               >
                 <Coins className="mr-2 h-4 w-4" />
-                {t("tokens:create")}
+                {t("common:createToken")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -228,7 +228,7 @@ function TokensEmptyState({
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onCreateNew}>
                 <Coins className="mr-2 h-4 w-4" />
-                {t("tokens:create")}
+                {t("common:createToken")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

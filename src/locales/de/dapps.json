@@ -53,8 +53,6 @@
   "maxFee": "Max. Netzwerkgebühr",
   "chainId": "Chain-ID",
   "data": "Daten",
-  "sessionsTitle": "dApp-Verbindungen",
-  "sessionsSeo": "dApp-Verbindungen",
   "sessionsSubtitle": "dApps, die über das Ende-zu-Ende-verschlüsselte QRL Connect-Relay mit dieser Wallet gekoppelt sind.",
   "chainMismatch": "Die Chain-ID der signierten Domain ({{domain}}) weicht von der verbundenen Chain ({{connected}}) ab. Nur signieren, wenn Sie diese Chain erwarten.",
   "bytes_one": "{{count}} Byte",

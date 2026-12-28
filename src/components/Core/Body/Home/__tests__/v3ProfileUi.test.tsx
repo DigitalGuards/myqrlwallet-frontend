@@ -289,9 +289,9 @@ it("links the default-profile label to Settings, since a second network is confi
     name: "Network: QRL Testnet. Change network in Settings.",
   });
   expect(link.getAttribute("href")).toBe("/settings");
-  // Settings opens on its Network category.
+  // Settings opens on the group that holds the network.
   expect(link.getAttribute("data-link-state")).toBe(
-    JSON.stringify({ settingsCategory: "network" }),
+    JSON.stringify({ settingsCategory: "general" }),
   );
 });
 
@@ -316,24 +316,22 @@ it("appends a plain CONNECTING suffix while loading", () => {
   expect(screen.getByText("TESTNET · CONNECTING")).toBeTruthy();
 });
 
-it("renders only the v3 display name in network settings", () => {
+it("names the one v3 network in network settings, with nothing to choose", () => {
   selectV3Profile();
-  render(<NetworkSettings />);
-  const option = screen.getByRole("button", { name: V3_DISPLAY_NAME });
-  expect(screen.getAllByRole("button")).toHaveLength(1);
-  fireEvent.click(option);
-  expect(mockStore.qrlStore.selectBlockchain).toHaveBeenCalledWith(
-    "TEST_NET_V3",
-  );
+  const { container } = render(<NetworkSettings />);
+  expect(container.textContent).toBe(`Network${V3_DISPLAY_NAME}`);
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 it("preserves default settings labels, ordering, and network selection", () => {
   render(<NetworkSettings />);
+  const network = screen.getByRole("combobox", { name: "Network" });
   expect(
-    screen.getAllByRole("button").map((button) => button.textContent),
+    screen.getAllByRole("option").map((option) => option.textContent),
   ).toEqual(["Mainnet", "Testnet"]);
-  fireEvent.click(screen.getByRole("button", { name: "Mainnet" }));
-  fireEvent.click(screen.getByRole("button", { name: "Testnet" }));
+  fireEvent.change(network, { target: { value: "MAIN_NET" } });
+  fireEvent.change(network, { target: { value: "TEST_NET" } });
   expect(mockStore.qrlStore.selectBlockchain.mock.calls).toEqual([
     ["MAIN_NET"],
     ["TEST_NET"],
@@ -341,13 +339,12 @@ it("preserves default settings labels, ordering, and network selection", () => {
 });
 
 it("keeps network settings disabled while the connection is loading", () => {
-  selectV3Profile();
   mockStore.qrlStore.qrlConnection.isLoading = true;
   render(<NetworkSettings />);
-  const option = screen.getByRole("button", { name: V3_DISPLAY_NAME });
-  expect(option).toHaveProperty("disabled", true);
-  fireEvent.click(option);
-  expect(mockStore.qrlStore.selectBlockchain).not.toHaveBeenCalled();
+  expect(screen.getByRole("combobox", { name: "Network" })).toHaveProperty(
+    "disabled",
+    true,
+  );
 });
 
 it("enables v3 create/import, extension and mobile pairing", async () => {
@@ -467,8 +464,8 @@ it.each([
           <ConnectionBadge />
         </>,
       );
-      expect(screen.getByRole("button", { name: mainnet })).toBeTruthy();
-      expect(screen.getByRole("button", { name: testnet })).toBeTruthy();
+      expect(screen.getByRole("option", { name: mainnet })).toBeTruthy();
+      expect(screen.getByRole("option", { name: testnet })).toBeTruthy();
       expect(screen.getByRole("link").textContent).toBe(testnet.toUpperCase());
       mockStore.qrlStore.qrlConnection.blockchain = "MAIN_NET";
       view.rerender(

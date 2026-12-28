@@ -102,7 +102,7 @@ it("reports rejected create-token navigation", async () => {
   const error = new Error("Navigation unavailable");
   mockNavigate.mockRejectedValueOnce(error);
   render(<TokenForm />);
-  const [create] = screen.getAllByRole("button", { name: "Create New Token" });
+  const [create] = screen.getAllByRole("button", { name: "Create a token" });
   if (!create) throw new Error("Missing create action");
   fireEvent.click(create);
   await waitFor(() => {
