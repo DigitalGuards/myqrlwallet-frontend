@@ -13,6 +13,7 @@ import { useStore } from "@/stores/store";
 import { cn } from "@/utils/cn";
 import type { Seal } from "@/utils/proof/calls";
 import type { Answer } from "@/utils/proof/lookup";
+import { isInNativeApp } from "@/utils/nativeApp";
 import { certificateUrl } from "@/utils/proof/proofPage";
 import { Certificate, type Draft } from "./Certificate";
 import { FilePicker } from "./FilePicker";
@@ -32,7 +33,9 @@ const Actions = ({ children }: { children: ReactNode }) => (
 
 const isPhoto = ({ name }: DeskFile) =>
   /\.(?:jpe?g|png|heic|heif|webp|mov|mp4)$/i.test(name);
-const byTouch = () => window.matchMedia("(pointer: coarse)").matches;
+/** The browser of a phone. The phone app takes the exact file, and saves none. */
+const inPhoneBrowser = () =>
+  !isInNativeApp() && window.matchMedia("(pointer: coarse)").matches;
 
 const ownsAddress = (store: QrlStore, address: string): boolean => {
   const same = (other: string) => other.toLowerCase() === address.toLowerCase();
@@ -96,7 +99,7 @@ const NoSeal = observer(function NoSeal({
 }) {
   const { t, i18n } = useTranslation("proof");
   const { language } = i18n;
-  const photo = isPhoto(file) && byTouch();
+  const photo = isPhoto(file) && inPhoneBrowser();
   return (
     <>
       {answer?.kind === "none" && (
@@ -170,7 +173,9 @@ const IsSealed = observer(function IsSealed({
             {t("sealToo")}
           </Button>
         )}
-        {desk.fresh && file.blob && byTouch() && <KeepFile blob={file.blob} />}
+        {desk.fresh && file.blob && inPhoneBrowser() && (
+          <KeepFile blob={file.blob} />
+        )}
         {url && (
           <Button
             asChild
