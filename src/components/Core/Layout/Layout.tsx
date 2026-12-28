@@ -16,7 +16,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 />
                 {/* The side menu carries the mark. A phone has no side menu, so it
                     gets its own slim top bar. */}
-                <header className="sticky top-0 z-20 flex items-center justify-center border-b border-b-foreground/10 bg-background/85 py-3 backdrop-blur-lg md:hidden">
+                <header className="sticky top-0 z-20 flex items-center justify-center border-b border-b-foreground/10 bg-background py-3 md:hidden">
                     <MyQRLWalletLogo size="sm" />
                 </header>
                 <div className="flex h-full">

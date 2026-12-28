@@ -72,7 +72,7 @@ export const ActiveAccount = observer(() => {
               {activeAccountSource === 'mobile' && <MobileBadge />}
             </div>
           </div>
-          <div className="flex gap-4 items-center shrink-0">
+          <div className="flex gap-2 items-center shrink-0">
             <CopyAddressButton accountAddress={accountAddress} />
             {explorerUrl && (
               <span className="group relative">
