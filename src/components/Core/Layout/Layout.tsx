@@ -8,8 +8,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     return (
         <SidebarProvider>
             <div className="flex min-h-svh flex-col w-full">
+                {/* Only an iPhone shows this picture, right behind the words of a
+                    page: its touch scrolling lifts it above the page color. So it
+                    stays a hint. */}
                 <img
-                    className="pointer-events-none fixed left-0 top-0 -z-10 h-96 w-96 -translate-x-8 sm:scale-150 overflow-hidden opacity-10"
+                    className="pointer-events-none fixed left-0 top-0 -z-10 h-96 w-96 -translate-x-8 sm:scale-150 overflow-hidden opacity-4"
                     src="/tree.svg"
                     alt=""
                     aria-hidden="true"
