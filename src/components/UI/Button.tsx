@@ -2,7 +2,8 @@ import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 
-import { cn } from "../../utils";
+// Imported directly, as in Dialog: the `@/utils` barrel reaches the whole wallet.
+import { cn } from "@/utils/cn";
 
 const buttonVariants = cva(
   "cursor-pointer inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-[background-color,border-color,color,box-shadow,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",

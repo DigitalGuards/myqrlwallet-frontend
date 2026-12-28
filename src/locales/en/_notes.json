@@ -1,6 +1,10 @@
 {
-  "common:lock": "Action that locks wallet access. Keep separate from Logout, which ends the current wallet session.",
-  "common:logout": "Action that ends the wallet session. Preserve the distinction from Lock.",
+  "common:lock": "Action that locks wallet access. Keep separate from Log out, which ends the current wallet session.",
+  "common:logout": "Action that ends the wallet session. In a browser it also removes the wallet from that browser. Preserve the distinction from Lock.",
+  "common:logoutQuestion": "Title of the question shown before a logout in the browser. The confirming button uses common:logout.",
+  "common:logoutRemovesWallet": "Warning in that question when one account has its keys in this browser. Keep the consequence and both ways back: recovery phrase or wallet file.",
+  "common:logoutRemovesAccounts": "The same warning when several accounts have their keys in this browser. Every account has its own recovery phrase and its own wallet file.",
+  "common:logoutRemovesConnected": "The same question when the accounts are only connected from a browser extension or the phone app. The keys are elsewhere, so nothing is lost.",
   "common:wallets": "Navigation to the account inventory. An account has one address; a wallet can hold several accounts.",
   "common:mainnet": "Production network label. Translate together with testnet using GLOSSARY.md.",
   "common:testnet": "Testing network label. Translate together with mainnet using GLOSSARY.md.",

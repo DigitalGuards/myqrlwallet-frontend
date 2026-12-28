@@ -25,12 +25,12 @@ import {
 import { useNavigate, useLocation } from "react-router";
 import { ROUTES } from "@/router/router";
 import MyQRLWalletLogo from "../Header/MyQRLWalletLogo/MyQRLWalletLogo";
-import { handleLogout } from "@/utils/logout";
 import { isInNativeApp } from "@/utils/nativeApp";
 import { isDesktop, desktopSigner } from "@/desktop/bridge";
 import { navigateTo } from "@/utils/navigation";
 import { cn } from "@/utils/cn";
 import { logger } from "@/utils/log";
+import { LogoutQuestion } from "./LogoutQuestion";
 
 // Menu items.
 const sidebarItems = [
@@ -61,15 +61,6 @@ export const AppSidebar = observer(function AppSidebar() {
   const navigate = useNavigate();
   const location = useLocation();
   const { dappConnectStore } = useStore();
-  const onLogoutClick = () => {
-    void handleLogout((path) => {
-      void Promise.resolve(navigate(path)).catch((error: unknown) => {
-        logger.error("Failed to navigate after logout:", error);
-      });
-    }).catch((error: unknown) => {
-      logger.error("Error during logout:", error);
-    });
-  };
   // Desktop: there is no "logout" (the seed lives in the signer, not here).
   // The footer button locks the signer session instead; main then shows the
   // native unlock window. Removing the wallet entirely is a separate,
@@ -180,22 +171,26 @@ export const AppSidebar = observer(function AppSidebar() {
         <SidebarFooter>
           <SidebarMenu>
             <SidebarMenuItem className="py-2">
-              <SidebarMenuButton
-                asChild
-                className="py-2 h-auto"
-                onClick={isDesktop ? onLockClick : onLogoutClick}
-                tooltip={{
-                  side: "right",
-                  children: isDesktop ? t("lockWallet") : t("logoutWallet"),
-                }}
-              >
-                <div className="flex flex-col justify-evenly items-center cursor-pointer [&>svg]:!size-8 text-muted-foreground hover:text-foreground">
-                  {isDesktop ? <Lock /> : <LogOut />}
-                  <span className="block text-xs font-medium">
-                    {isDesktop ? t("lock") : t("logout")}
-                  </span>
-                </div>
-              </SidebarMenuButton>
+              <LogoutQuestion>
+                {(onLogout) => (
+                  <SidebarMenuButton
+                    asChild
+                    className="py-2 h-auto"
+                    onClick={isDesktop ? onLockClick : onLogout}
+                    tooltip={{
+                      side: "right",
+                      children: isDesktop ? t("lockWallet") : t("logoutWallet"),
+                    }}
+                  >
+                    <div className="flex flex-col justify-evenly items-center cursor-pointer [&>svg]:!size-8 text-muted-foreground hover:text-foreground">
+                      {isDesktop ? <Lock /> : <LogOut />}
+                      <span className="block text-xs font-medium">
+                        {isDesktop ? t("lock") : t("logout")}
+                      </span>
+                    </div>
+                  </SidebarMenuButton>
+                )}
+              </LogoutQuestion>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarFooter>
