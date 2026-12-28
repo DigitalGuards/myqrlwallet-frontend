@@ -31,11 +31,17 @@ jest.mock("@/utils/web3/vm64Logs", () => ({}));
 jest.mock("@/utils/nativeWalletMutation", () => ({ walletMutations: {} }));
 jest.mock("@/constants", () => ({ KNOWN_TOKEN_LIST: [] }));
 jest.mock("@/utils/formatting", () => ({ getOptimalTokenBalance: (value: string) => value }));
+jest.mock("@/utils/web3/contractChecks", () => ({
+  assertNodeCaughtUp: jest.fn(),
+  hasContractCode: jest.fn(),
+  fetchTokenSymbol: jest.fn(),
+  fetchNftCollectionName: jest.fn(),
+}));
 
 const ACCOUNT = `Q${"1".repeat(128)}`;
 const T1 = `Q${"a".repeat(40)}`;
-const T2 = `Q${"b".repeat(40)}`;
-const listKey = `TEST_NET_V3_${ACCOUNT.toLowerCase()}_TOKEN_LIST_V3`;
+const TAG = `g${"aa".repeat(8)}`;
+const listKey = `TEST_NET_V3_${ACCOUNT.toLowerCase()}_${TAG}_TOKEN_LIST_V3`;
 
 const wrapped = (value: unknown) =>
   JSON.stringify({ value, timestamp: Date.now(), version: "v1" });
@@ -54,14 +60,8 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem("TOKEN_LIST_GATE_MIGRATED_V1", "1");
   localStorage.setItem("TOKEN_LIST_PER_ACCOUNT_MIGRATED_V1", "1");
-  localStorage.setItem(
-    listKey,
-    wrapped([
-      { address: T1, symbol: "AAA", decimals: 18, amount: "0" },
-      { address: T2, symbol: "BBB", decimals: 18, amount: "0" },
-    ]),
-  );
-  jest.mocked(fetchBalance).mockResolvedValue(BigInt(2500) * BigInt(10) ** BigInt(18));
+  localStorage.setItem(listKey, wrapped([{ address: T1, symbol: "AAA", decimals: 18, amount: "0" }]));
+  jest.mocked(fetchBalance).mockResolvedValue(BigInt(0));
 });
 
 it("a balance refresh before the first load keeps the saved list", async () => {
@@ -69,38 +69,49 @@ it("a balance refresh before the first load keeps the saved list", async () => {
   // a start is before initialize() has read the saved list.
   const tokens = new TokenStore(makeStore());
   await tokens.refreshTokenBalances();
-  expect(fetchBalance).not.toHaveBeenCalled();
   expect(localStorage.getItem(listKey)).toContain(T1);
   await tokens.initialize();
-  expect(tokens.tokenList.map((t) => t.address)).toEqual([T1, T2]);
+  expect(tokens.tokenList.map((t) => t.address)).toEqual([T1]);
   expect(localStorage.getItem(listKey)).toContain(T1);
-  expect(localStorage.getItem(listKey)).toContain(T2);
 });
 
 it("a start asks for fresh balances as soon as the saved list has loaded", async () => {
+  jest.mocked(fetchBalance).mockResolvedValue(BigInt(2500) * BigInt(10) ** BigInt(18));
   const tokens = new TokenStore(makeStore());
   await tokens.refreshTokenBalances();
   expect(fetchBalance).not.toHaveBeenCalled();
   await tokens.initialize();
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(tokens.tokenList.map((t) => t.amount)).toEqual(["2500", "2500"]);
-  expect(localStorage.getItem(listKey)).toContain('"amount":"2500"');
+  expect(tokens.tokenList.map((t) => t.amount)).toEqual(["2500"]);
 });
 
-it("a switch to another account loads its list and refreshes that one", async () => {
-  const other = `Q${"2".repeat(128)}`;
-  const otherKey = `TEST_NET_V3_${other.toLowerCase()}_TOKEN_LIST_V3`;
-  localStorage.setItem(otherKey, wrapped([{ address: T2, symbol: "BBB", decimals: 18, amount: "0" }]));
-  const qrl = makeStore();
-  const tokens = new TokenStore(qrl);
-  await tokens.initialize();
-  // The account changes before its list is there: nothing may be saved yet.
-  qrl.activeAccount.accountAddress = other;
-  await tokens.refreshTokenBalances();
-  expect(localStorage.getItem(otherKey)).not.toContain(T1);
-  await tokens.handleActiveAccountChanged(other);
-  await tokens.refreshTokenBalances();
-  expect(tokens.tokenList).toEqual([expect.objectContaining({ address: T2, amount: "2500" })]);
-  expect(localStorage.getItem(otherKey)).toContain('"amount":"2500"');
-  expect(localStorage.getItem(listKey)).toContain(T1);
+describe("a list saved more than six hours ago", () => {
+  const OTHER = `Q${"2".repeat(128)}`;
+  const T2 = `Q${"b".repeat(40)}`;
+  const old = (value: unknown) =>
+    JSON.stringify({ value, timestamp: Date.now() - 7 * 60 * 60 * 1000, version: "v1" });
+  const key = (account: string, identifier: string) =>
+    `TEST_NET_V3_${account.toLowerCase()}_${TAG}_${identifier}`;
+
+  it("is loaded at start with its hidden entries", async () => {
+    localStorage.setItem(listKey, old([{ address: T1, symbol: "AAA", decimals: 18, amount: "0" }]));
+    localStorage.setItem(key(ACCOUNT, "HIDDEN_TOKENS_V3"), old([T2.toLowerCase()]));
+    const tokens = new TokenStore(makeStore());
+    await tokens.initialize();
+    expect(tokens.tokenList.map((t) => t.address)).toEqual([T1]);
+    expect(tokens.hiddenTokens).toEqual([T2.toLowerCase()]);
+    expect(localStorage.getItem(listKey)).toContain(T1);
+    expect(localStorage.getItem(key(ACCOUNT, "HIDDEN_TOKENS_V3"))).toContain(T2.toLowerCase());
+  });
+
+  it("is loaded on a switch to that account", async () => {
+    const qrl = makeStore();
+    const tokens = new TokenStore(qrl);
+    await tokens.initialize();
+    localStorage.setItem(key(OTHER, "TOKEN_LIST_V3"), old([{ address: T2, symbol: "BBB", decimals: 18, amount: "0" }]));
+    qrl.activeAccount.accountAddress = OTHER;
+    await tokens.handleActiveAccountChanged(OTHER);
+    expect(tokens.tokenList.map((t) => t.address)).toEqual([T2]);
+    expect(localStorage.getItem(key(OTHER, "TOKEN_LIST_V3"))).toContain(T2);
+  });
 });

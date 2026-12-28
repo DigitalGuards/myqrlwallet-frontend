@@ -22,6 +22,8 @@ const productTerms = new Set([
   "QRL",
   "QRL 2.0",
   "MyQRLWallet",
+  "MyQRLProof",
+  "SHA-512",
   "Testnet",
   "UNK",
   "Google Play",

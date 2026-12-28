@@ -6,10 +6,12 @@ import {
   FeeNotApprovedError,
   FeeQuoteIncreasedError,
   FeeQuoteOutOfPolicyError,
+  MAX_TIP_LEVEL_MULTIPLIER,
   MIN_TIP_ALLOWANCE,
   assertFeeQuoteWithinPolicy,
   assertQuoteNotAboveApproved,
   assertSignedFeeWithinApproved,
+  capSuggestedTip,
   feeQuoteViolation,
 } from "@/utils/web3/feePolicy";
 
@@ -67,9 +69,60 @@ describe("the live devnet is not refused", () => {
     },
   );
 
-  it("refuses a suggestion a hundred times today's, which is an attack", () => {
+  it("refuses a hundred times today's suggestion when nothing capped it", () => {
     const quote = walletQuote(LIVE_SUGGESTED_TIP * BigInt(100), LIVE_BASE_FEE, "medium");
     expect(feeQuoteViolation(quote)).toMatch(/the allowance at a base fee/);
+  });
+});
+
+describe("capSuggestedTip", () => {
+  const G = (n: number) => BigInt(n) * GPLANCK;
+
+  it("lowers the suggestion that refused every send on 22 Dec 2026", () => {
+    // One sender with a fixed 100 Gplanck tip on nearly empty blocks.
+    expect(capSuggestedTip(G(100), LIVE_BASE_FEE)).toBe(G(25));
+    expect(feeQuoteViolation(walletQuote(G(100), LIVE_BASE_FEE, "low"))).not.toBeNull();
+    const prices = (["low", "medium", "high"] as const).map((level) => {
+      const quote = walletQuote(capSuggestedTip(G(100), LIVE_BASE_FEE), LIVE_BASE_FEE, level);
+      expect(feeQuoteViolation(quote)).toBeNull();
+      return quote.maxPriorityFeePerGas;
+    });
+    expect(prices).toEqual([G(25), BigInt(37_500_000_000), G(50)]);
+  });
+
+  it.each([BigInt(0), BigInt(1), LIVE_SUGGESTED_TIP, G(10), G(25)])(
+    "leaves a suggestion of %s alone",
+    (tip) => {
+      expect(capSuggestedTip(tip, LIVE_BASE_FEE)).toBe(tip);
+    },
+  );
+
+  it("follows the base fee on a busy chain and stops at the absolute ceiling", () => {
+    // 20 x 10 Gplanck allows a tip of 200, so half of that is the cap.
+    expect(capSuggestedTip(G(90), G(10))).toBe(G(90));
+    expect(capSuggestedTip(G(150), G(10))).toBe(G(100));
+    expect(capSuggestedTip(G(9_000), G(400))).toBe(
+      ABSOLUTE_MAX_PRIORITY_FEE_PER_GAS / MAX_TIP_LEVEL_MULTIPLIER,
+    );
+  });
+
+  it("never raises a suggestion, and no level of a capped one is refused for its tip", () => {
+    const suggestions = [BigInt(0), BigInt(1), G(1), G(25), G(26), G(60), G(1_001), BigInt(10) ** BigInt(30)];
+    const baseFees = [BigInt(0), LIVE_BASE_FEE, G(1), G(3), G(50), G(51), G(4_000)];
+    for (const tip of suggestions) {
+      for (const base of baseFees) {
+        const capped = capSuggestedTip(tip, base);
+        expect(capped <= tip).toBe(true);
+        for (const level of ["low", "medium", "high"] as const) {
+          expect(feeQuoteViolation(walletQuote(capped, base, level))).toBeNull();
+        }
+      }
+    }
+  });
+
+  it("does not hide a negative suggestion from the policy", () => {
+    const capped = capSuggestedTip(BigInt(-1), LIVE_BASE_FEE);
+    expect(feeQuoteViolation(walletQuote(capped, LIVE_BASE_FEE, "low"))).toBe("a fee is negative");
   });
 });
 

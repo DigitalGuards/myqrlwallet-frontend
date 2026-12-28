@@ -274,6 +274,18 @@ exports[`preserves origin/dev English: Home 1`] = `
     [
       [
         "aria-label",
+        "Refresh balances of imported tokens",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Add Token",
+      ],
+    ],
+    [
+      [
+        "aria-label",
         "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
       ],
     ],
@@ -635,6 +647,18 @@ exports[`preserves origin/dev English: Settings 1`] = `
 exports[`preserves origin/dev English: TokenForm 1`] = `
 {
   "labels": [
+    [
+      [
+        "aria-label",
+        "Refresh balances of imported tokens",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Add Token",
+      ],
+    ],
     [
       [
         "aria-label",

@@ -4,6 +4,7 @@ import QrlStore, { quoteFees } from "../qrlStore";
 import type { FeeLevel, FeeMarketProvider } from "../qrlStore";
 import { blockWithBaseFee, createQrlRpc } from "@/test-utils/web3";
 import { malformed } from "@/test-utils/malformed";
+import { FeeQuoteOutOfPolicyError, MAX_TIP_LEVEL_MULTIPLIER } from "@/utils/web3/feePolicy";
 
 let mockDesktop = false;
 const mockBuildTransaction = jest.fn();
@@ -155,6 +156,48 @@ describe("quoteFees", () => {
       maxPriorityFeePerGas: 1250000000n,
       expectedFeePerGas: 1500000000n,
     });
+  });
+
+  it.each<[FeeLevel, bigint]>([
+    ["low", 25n * gwei],
+    ["medium", 37_500_000_000n],
+    ["high", 50n * gwei],
+  ])("lowers a suggestion far above the network for %s", async (level, tip) => {
+    // 22 Dec 2026: one sender's 100 Gplanck tips on a 7 planck base fee.
+    const provider = market(100n * gwei, 7n);
+    expect(await quoteFees(provider.rpc, level)).toEqual({
+      maxPriorityFeePerGas: tip,
+      maxFeePerGas: 14n + tip,
+      baseFeePerGas: 7n,
+      expectedFeePerGas: 7n + tip,
+    });
+    expect(provider.getGasPrice).not.toHaveBeenCalled();
+  });
+
+  it("prices the highest level at the multiplier the cap is built on", async () => {
+    const quote = await quoteFees(market(gwei, 7n).rpc, "high");
+    expect(quote.maxPriorityFeePerGas).toBe(MAX_TIP_LEVEL_MULTIPLIER * gwei);
+  });
+
+  it.each<[FeeLevel, bigint, bigint]>([
+    ["low", 100n * gwei, 25n * gwei],
+    ["medium", 150n * gwei, 31_250_000_000n],
+    ["high", 200n * gwei, 37_500_000_000n],
+  ])("caps the tip of the gasPrice fallback for %s", async (level, maxFee, tip) => {
+    const provider = market(0n, 7n);
+    provider.getMaxPriorityFeePerGas.mockRejectedValue(new Error("Method not allowed"));
+    provider.getGasPrice.mockResolvedValue(100n * gwei);
+    expect(await quoteFees(provider.rpc, level)).toEqual({
+      maxFeePerGas: maxFee,
+      maxPriorityFeePerGas: tip,
+      expectedFeePerGas: maxFee,
+    });
+  });
+
+  it("still refuses a base fee beyond the absolute ceiling", async () => {
+    await expect(
+      quoteFees(market(gwei, 6_000n * gwei).rpc, "low"),
+    ).rejects.toThrow(FeeQuoteOutOfPolicyError);
   });
 
   it("falls back when the latest block carries no base fee", async () => {

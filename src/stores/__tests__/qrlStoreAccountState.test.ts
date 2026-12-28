@@ -94,3 +94,91 @@ describe("first account validation signal", () => {
     expect(store.accountStateEstablished).toBe(false);
   });
 });
+
+describe("accountPending", () => {
+  function connection(
+    store: QrlStore,
+    state: { isConnected: boolean; isLoading: boolean },
+  ): void {
+    store.qrlConnection = {
+      ...store.qrlConnection,
+      blockchain: BLOCKCHAIN,
+      ...state,
+    };
+  }
+
+  // Fails without the code: a page that rendered before the first attempt
+  // started would have reported a failed connection.
+  it("is loading from the first moment on", () => {
+    const store = new QrlStore();
+    expect(store.qrlConnection.isLoading).toBe(true);
+    expect(store.accountPending).toBe("loading");
+  });
+
+  // Fails without the code: Retry looked for an answer from an instance that
+  // did not exist, so it could never succeed.
+  it("is unreachable when the start failed, and Retry starts again", async () => {
+    jest.restoreAllMocks();
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    jest
+      .spyOn(StorageUtil, "getBlockChain")
+      .mockRejectedValue(new Error("storage unavailable"));
+    const store = new QrlStore();
+    await store.initializeBlockchain();
+    expect(store.accountPending).toBe("unreachable");
+    const start = jest
+      .spyOn(store, "initializeBlockchain")
+      .mockResolvedValue(undefined);
+    await store.fetchQrlConnection();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  // Fails without the code: an empty `activeAccount` was all a page could see
+  // while the stored account was still being read.
+  it("is loading until the stored account was read", async () => {
+    await StorageUtil.setAccountList(BLOCKCHAIN, [{ address: ACCOUNT, source: "seed" }]);
+    await StorageUtil.setActiveAccount(BLOCKCHAIN, ACCOUNT);
+    const store = new QrlStore();
+    connection(store, { isConnected: false, isLoading: true });
+    expect(store.accountPending).toBe("loading");
+    // Connected, but the balances are still on their way.
+    connection(store, { isConnected: true, isLoading: false });
+    expect(store.accountPending).toBe("loading");
+    await store.validateActiveAccount();
+    expect(store.activeAccount.accountAddress).toBe(ACCOUNT);
+    expect(store.accountPending).toBeNull();
+  });
+
+  it("never replaces an account that is on screen", async () => {
+    await StorageUtil.setAccountList(BLOCKCHAIN, [{ address: ACCOUNT, source: "seed" }]);
+    await StorageUtil.setActiveAccount(BLOCKCHAIN, ACCOUNT);
+    const store = new QrlStore();
+    connection(store, { isConnected: true, isLoading: false });
+    await store.validateActiveAccount();
+    for (const isConnected of [true, false]) {
+      for (const isLoading of [true, false]) {
+        connection(store, { isConnected, isLoading });
+        expect(store.accountPending).toBeNull();
+      }
+    }
+  });
+
+  it("is unreachable when the network did not answer, and loading on Retry", () => {
+    const store = new QrlStore();
+    connection(store, { isConnected: false, isLoading: false });
+    expect(store.accountPending).toBe("unreachable");
+    connection(store, { isConnected: false, isLoading: true });
+    expect(store.accountPending).toBe("loading");
+  });
+
+  it("is over once the network answered and no account is stored", async () => {
+    const store = new QrlStore();
+    connection(store, { isConnected: true, isLoading: false });
+    await store.validateActiveAccount();
+    expect(store.activeAccount.accountAddress).toBe("");
+    expect(store.accountPending).toBeNull();
+    // Checking the connection again leaves the setup buttons on screen.
+    connection(store, { isConnected: true, isLoading: true });
+    expect(store.accountPending).toBeNull();
+  });
+});

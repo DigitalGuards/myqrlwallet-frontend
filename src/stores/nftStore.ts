@@ -21,6 +21,7 @@ import { getQrlWeb3 } from "@/utils/web3";
 import { IS_V3_PROFILE } from '@/config/runtimeProfile';
 import { QRL_PROVIDER } from "@/config";
 import { StorageUtil } from "@/utils/storage";
+import { migrateLegacyNftLists } from "@/utils/storage/chainScopedMigration";
 import { deriveHexSeedAsync } from "@/utils/crypto";
 import { isDesktop, desktopSigner } from "@/desktop/bridge";
 import {
@@ -137,7 +138,15 @@ class NftStore {
     // silenced by referencing it in the constructor body.
     private tokenStore: TokenStore,
   ) {
-    makeAutoObservable(this, {
+    makeAutoObservable<
+      this,
+      "balancesRefresh" | "metadataRefresh" | "discoveryRun"
+    >(this, {
+      // The runs in flight stay plain. MobX would store a copy, and a run that
+      // compares itself with that copy never clears its own entry.
+      balancesRefresh: false,
+      metadataRefresh: false,
+      discoveryRun: false,
       nftList: observable.struct,
       hiddenNfts: observable,
       discoveredNfts: observable.struct,
@@ -242,14 +251,54 @@ class NftStore {
     );
   }
 
+  // Moves lists saved before they carried a chain tag into the current
+  // chain's keys, keeping only entries the current chain still confirms.
+  // Pending while the old key exists; an RPC failure defers it to the next
+  // load and never throws.
+  // Returns false when the active scope changed during the wait, so the
+  // caller stops and leaves the load to the newer account change.
+  private async migrateUntaggedLists(
+    blockchain: BlockchainSelection,
+    account: string,
+  ): Promise<boolean> {
+    if (!blockchain || !account) return true;
+    if (
+      !StorageUtil.hasLegacyScopedList("nft", blockchain, account) &&
+      !StorageUtil.hasLegacyScopedList("hiddenNft", blockchain, account)
+    )
+      return true;
+    const rpcUrl = QRL_PROVIDER[blockchainKey(blockchain)].url;
+    await migrateLegacyNftLists(blockchain, account, rpcUrl);
+    const now = this.scope;
+    return (
+      now.blockchain === blockchain &&
+      now.account.toLowerCase() === account.toLowerCase()
+    );
+  }
+
   async initialize() {
     const { blockchain, account } = this.scope;
+    if (!(await this.migrateUntaggedLists(blockchain, account))) return;
     const persisted = await StorageUtil.getNftList(blockchain, account);
     runInAction(() => {
       this.nftList = persisted;
       this.nftListScope = { blockchain, account };
     });
     await this.loadHiddenNfts();
+    this.refreshInBackground("post-start");
+  }
+
+  /**
+   * A gallery that is already on screen asked for its refresh before this list
+   * had loaded, and its mount effect fires only once. Never awaited: neither a
+   * start nor an account switch may wait for per-NFT RPC.
+   */
+  private refreshInBackground(when: string): void {
+    void this.refreshNftBalances()
+      .then(() => this.refreshNftMetadata())
+      .catch((err: unknown) => {
+        logger.error(`${when} NFT refresh failed:`, err);
+      });
   }
 
   async handleActiveAccountChanged(newActiveAccount?: string) {
@@ -261,6 +310,7 @@ class NftStore {
     // needed; the old account's list stays under its own key for when
     // the user switches back.
     const blockchain = this.qrlStore.qrlConnection.blockchain;
+    if (!(await this.migrateUntaggedLists(blockchain, newActiveAccount))) return;
     const persisted = await StorageUtil.getNftList(blockchain, newActiveAccount);
     const hidden = await StorageUtil.getHiddenNfts(blockchain, newActiveAccount);
     runInAction(() => {
@@ -271,16 +321,9 @@ class NftStore {
       // after the switch can't leak the prior account's results.
       this.discoveredNfts = [];
     });
-    // Kick a refresh for the freshly loaded scope so an already-mounted
-    // gallery is current after the switch (its mount effect only fires
-    // once). Fire-and-forget: the account switch must not block on
-    // per-NFT RPC. A run still draining for the previous scope is
-    // chained behind, and its own write is dropped by the scope guard.
-    void this.refreshNftBalances()
-      .then(() => this.refreshNftMetadata())
-      .catch((err: unknown) => {
-        logger.error("post-switch NFT refresh failed:", err);
-      });
+    // A run still draining for the previous scope is chained behind, and its
+    // own write is dropped by the scope guard.
+    this.refreshInBackground("post-switch");
   }
 
   async setNftList(list: unknown) {

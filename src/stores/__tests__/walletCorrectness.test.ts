@@ -30,6 +30,7 @@ jest.mock("@/desktop/walletHydration", () => ({}));
 jest.mock("@/utils/storage", () => ({ StorageUtil: {
   getAccountList: jest.fn(), setBalanceCache: jest.fn(), getBalanceCache: jest.fn(), updateTokenList: jest.fn(),
   clearLegacyGlobalTokenData: jest.fn(),
+  hasLegacyScopedList: jest.fn(() => false),
   getTokenList: jest.fn(() => Promise.resolve([])),
   getHiddenTokens: jest.fn(() => Promise.resolve([])),
 } }));

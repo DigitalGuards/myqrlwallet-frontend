@@ -140,10 +140,41 @@ describe('optional browser capabilities', () => {
         },
       });
     };
+    Object.assign(events, { screen: { width: 393, height: 852 } });
     declare('android');
-    expect(native.isIOSDevice()).toBe(false);
+    expect(native.isIPhone()).toBe(false);
     declare('ios');
-    expect(native.isIOSDevice()).toBe(true);
+    expect(native.isIPhone()).toBe(true);
+    // The app sends the same iPhone user agent on an iPad, in both rotations.
+    Object.assign(events, { screen: { width: 744, height: 1133 } });
+    expect(native.isIPhone()).toBe(false);
+    Object.assign(events, { screen: { width: 1133, height: 744 } });
+    expect(native.isIPhone()).toBe(false);
+  });
+
+  it('opens the dApps screen of the app only when the app says it has one', async () => {
+    const native = await import('../nativeApp');
+    const declare = (capabilities: Record<string, unknown>): void => {
+      Object.assign(events, {
+        ReactNativeWebView: {
+          postMessage,
+          injectedObjectJson: () => JSON.stringify({ qrlWalletCapabilities: capabilities }),
+        },
+      });
+    };
+    expect(native.openNativeDApps()).toBe(false);
+    for (const capabilities of [{}, { dappsScreen: false }, { dappsScreen: 'true' }]) {
+      declare(capabilities);
+      expect(native.openNativeDApps()).toBe(false);
+    }
+    expect(postMessage).not.toHaveBeenCalled();
+    declare({ dappsScreen: true });
+    expect(native.openNativeDApps()).toBe(true);
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(postMessage.mock.calls[0]?.[0] ?? '')).toEqual({
+      type: 'OPEN_NATIVE_DAPPS',
+      payload: { documentId: native.getCurrentNativeDocumentId() },
+    });
   });
 
   it('reports an unavailable clipboard and returns false', async () => {

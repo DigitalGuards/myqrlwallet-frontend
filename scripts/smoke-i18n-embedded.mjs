@@ -84,13 +84,10 @@ try {
       results.push(smokeResult(language, "settings-language"));
       const press = (name) =>
         page.getByRole("button", { name, exact: true }).last().click();
-      const accounts = JSON.parse(
-        await readFile(`src/locales/${language}/accounts.json`, "utf8"),
-      );
-      // Each page carries the word of its menu entry. Accounts greets instead
-      // while the wallet is empty.
+      // Each page carries the word of its menu entry. Nothing answers the
+      // network calls here, so Accounts keeps its title and shows Retry.
       for (const [name, title, open] of [
-        ["accounts", accounts.start, () => press(common.accounts)],
+        ["accounts", common.accounts, () => press(common.accounts)],
         ["tools", common.tools, () => press(common.tools)],
         [
           "contacts",
@@ -111,7 +108,7 @@ try {
         const text = await page.locator("body").innerText();
         assert.doesNotMatch(
           text,
-          /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts):[A-Za-z][\w.-]*|{{/,
+          /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts|proof):[A-Za-z][\w.-]*|{{/,
         );
         await page.screenshot({
           path: join(output, `${language}-${name}-360.png`),
@@ -172,7 +169,7 @@ try {
             );
           assert.doesNotMatch(
             [text, ...labels].join("\n"),
-            /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts):[A-Za-z][\w.-]*|{{/,
+            /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts|proof):[A-Za-z][\w.-]*|{{/,
           );
           assert.equal(
             await page.evaluate(
@@ -259,7 +256,7 @@ try {
           );
         assert.doesNotMatch(
           [await page.locator("body").innerText(), ...labels].join("\n"),
-          /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts):[A-Za-z][\w.-]*|{{/,
+          /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|creation|nfts|proof):[A-Za-z][\w.-]*|{{/,
         );
         assert.equal(
           await page.evaluate(

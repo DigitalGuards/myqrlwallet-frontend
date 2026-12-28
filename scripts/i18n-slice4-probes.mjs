@@ -6,7 +6,7 @@ import { i18nLanguages } from "./i18n-smoke-options.mjs";
 import { smokeResult } from "./i18n-smoke-report.mjs";
 
 const rawKey =
-  /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices):[A-Za-z][\w.-]*|{{/;
+  /(?:common|home|settings|tokens|history|transfer|accounts|contacts|onboarding|dapps|telegram|notices|proof):[A-Za-z][\w.-]*|{{/;
 
 /** Display-only session fixtures. No pairing handshake. */
 export async function slice4Screens({

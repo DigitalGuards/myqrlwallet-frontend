@@ -7,7 +7,10 @@ let mockNative = false;
 
 jest.mock("@/router/router", () => ({ ROUTES: { HOME: "/" } }));
 jest.mock("@/config", () => ({ QRL_PROVIDER: { TEST_NET_V3: {} } }));
-jest.mock("@/config/runtimeProfile", () => ({ IS_V3_PROFILE: true }));
+jest.mock("@/config/runtimeProfile", () => ({
+  IS_V3_PROFILE: true,
+  profileStorageKey: (key: string) => key,
+}));
 jest.mock("@/utils/embeddedShell", () => ({ reloadDocument: () => true }));
 jest.mock("@/utils/nativeApp", () => ({
   isInNativeApp: () => mockNative,
@@ -103,6 +106,8 @@ it("wipes all pending history with the web account list and preserves unrelated 
     from: details.to,
   });
   localStorage.setItem("qrl:transaction-history:v1:broken", "{");
+  // The Proof page keeps the names of sealed files, which are private.
+  localStorage.setItem("qrl:sealed-files:v1:0xab:qcd:qef", "[]");
   localStorage.setItem("preferences", "keep");
   const navigate = jest.fn();
   await handleLogout(navigate);

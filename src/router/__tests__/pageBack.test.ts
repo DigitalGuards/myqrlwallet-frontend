@@ -38,6 +38,7 @@ const SIDE_MENU_ONLY: readonly RoutePath[] = [
   ROUTES.TRANSFER,
   ROUTES.ADDRESS_BOOK,
   ROUTES.DAPP_SESSIONS,
+  ROUTES.PROOF,
   ROUTES.CREATE_TOKEN,
 ];
 
@@ -54,6 +55,7 @@ function expectedParent(route: RoutePath, hasWallet: boolean): string | null {
       return ROUTES.ACCOUNT_LIST;
     case ROUTES.ADDRESS_BOOK:
     case ROUTES.DAPP_SESSIONS:
+    case ROUTES.PROOF:
     case ROUTES.CREATE_TOKEN:
       return ROUTES.TOOLS;
     case ROUTES.TRANSFER:
@@ -115,6 +117,7 @@ describe("which pages show Back", () => {
         ROUTES.TRANSACTION_HISTORY,
         ROUTES.NFT_DETAIL,
         ROUTES.DAPP_SESSIONS,
+        ROUTES.PROOF,
         ROUTES.TERMS,
         ROUTES.PRIVACY,
         ROUTES.LEGAL,

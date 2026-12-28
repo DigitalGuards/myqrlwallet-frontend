@@ -39,3 +39,20 @@ it.each([
   expect(isUserRejection(error)).toBe(false);
   expect(approvalRejection(error)).toBeNull();
 });
+
+it("reads Cancel in the desktop approval window behind Electron's IPC prefix", () => {
+  const cancel = new Error(
+    "Error invoking remote method 'wallet:requestSignature': Error: user rejected signature",
+  );
+  expect(approvalRejection(cancel)).toBe(
+    "The transaction was declined or the approval request was closed in your signer.",
+  );
+});
+
+it.each([
+  "Error invoking remote method 'wallet:requestSignature': Error: signing account mismatch: request targets a different account than the unlocked session",
+  "Error invoking remote method 'wallet:buildTransaction': Error: rpc qrl_estimateGas: insufficient funds for transfer",
+  "Error invoking remote method 'wallet:requestSignature': Error: user rejected signature verification failed",
+])("keeps other desktop failures technical: %s", (message) => {
+  expect(approvalRejection(new Error(message))).toBeNull();
+});

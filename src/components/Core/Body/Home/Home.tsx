@@ -5,9 +5,10 @@ import { PageShell } from "@/components/Core/Layout/PageShell";
 import { accountSetupDescription } from "./AccountCreateImport/accountSetupDescription";
 import { withSuspense } from "@/utils/react";
 import { useStore } from "../../../../stores/store";
-import { Loader, Send, History, QrCode, ScanLine } from "lucide-react";
+import { Send, History, QrCode, ScanLine } from "lucide-react";
 import { observer } from "mobx-react-lite";
 import { lazy, useEffect, useRef, useState } from "react";
+import { AccountPending } from "../AccountPending/AccountPending";
 import ConnectionFailed from "./ConnectionFailed/ConnectionFailed";
 import { SEO } from "../../../SEO/SEO";
 import { Card, CardContent, CardFooter } from "@/components/UI/Card";
@@ -35,7 +36,7 @@ const NftGallery = withSuspense(lazy(() => import("../Nfts/NftGallery")));
 const Home = observer(() => {
   const { t } = useTranslation(["home", "common"]);
   const { qrlStore, tokenStore } = useStore();
-  const { qrlConnection, activeAccount } = qrlStore;
+  const { qrlConnection, activeAccount, accountPending } = qrlStore;
   const { isLoading, isConnected, blockchain } = qrlConnection;
   const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const [txHistoryOpen, setTxHistoryOpen] = useState(false);
@@ -124,12 +125,12 @@ const Home = observer(() => {
         title={
           activeAccount.accountAddress
             ? t("home:activeAccount")
-            : isConnected
+            : isConnected && !accountPending
               ? t("home:start")
               : t("common:home")
         }
         subtitle={
-          isConnected && !activeAccount.accountAddress
+          isConnected && !accountPending && !activeAccount.accountAddress
             ? t(accountSetupDescription())
             : undefined
         }
@@ -148,8 +149,8 @@ const Home = observer(() => {
           </div>
         }
       >
-        {isLoading ? (
-          <Loader className="animate-spin text-foreground" size={32} />
+        {isLoading || accountPending === "loading" ? (
+          <AccountPending state="loading" />
         ) : (
           <>
             <div className="flex w-full flex-col gap-4 md:gap-8">

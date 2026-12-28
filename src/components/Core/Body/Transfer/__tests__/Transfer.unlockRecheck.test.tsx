@@ -82,7 +82,7 @@ jest.mock("@/utils/nativeApp", () => ({
   copyToClipboard: jest.fn(() => Promise.resolve(true)),
   openExternalUrl: jest.fn(),
   isInNativeApp: () => false,
-  isIOSDevice: () => false,
+  isIPhone: () => false,
   requestQRScan: jest.fn(),
   subscribeToNativeMessages: () => jest.fn(),
   triggerHaptic: jest.fn(),

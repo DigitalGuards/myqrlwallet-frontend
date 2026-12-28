@@ -5,12 +5,14 @@ import {
   fetchErc1155Balance,
   fetchNftMetadata,
   fetchOwned721Ids,
+  isErc721Owner,
   isTransientRpcError,
 } from "../nft";
 
 const mockSupports = jest.fn<Promise<unknown>, []>();
 const mockBalance = jest.fn<Promise<unknown>, []>();
 const mockTokenId = jest.fn<Promise<unknown>, []>();
+const mockOwnerOf = jest.fn<Promise<unknown>, []>();
 
 jest.mock("@/config", () => ({ SERVER_URL: "https://wallet.example/api" }));
 jest.mock("../web3Lazy", () => ({
@@ -34,6 +36,7 @@ jest.mock("../web3Lazy", () => ({
               supportsInterface: () => ({ call: mockSupports }),
               balanceOf: () => ({ call: mockBalance }),
               tokenOfOwnerByIndex: () => ({ call: mockTokenId }),
+              ownerOf: () => ({ call: mockOwnerOf }),
             };
           },
         };
@@ -202,5 +205,39 @@ describe("NFT metadata boundary", () => {
     expect(
       isTransientRpcError(Object.assign(new Date(0), { status: 503 })),
     ).toBe(true);
+  });
+});
+
+describe("isErc721Owner", () => {
+  const owned = () => isErc721Owner(CONTRACT, OWNER, "1", RPC);
+  beforeEach(() => {
+    mockOwnerOf.mockReset();
+  });
+
+  it("answers from the owner the contract names", async () => {
+    mockOwnerOf.mockResolvedValue(OWNER);
+    expect(await owned()).toBe(true);
+    mockOwnerOf.mockResolvedValue(CONTRACT);
+    expect(await owned()).toBe(false);
+  });
+
+  it("takes a revert as not owned: the token was burned or never minted", async () => {
+    mockOwnerOf.mockRejectedValue({
+      code: 310,
+      message: "Error happened",
+      cause: { code: 3, message: "execution reverted: ERC721: invalid token ID" },
+    });
+    expect(await owned()).toBe(false);
+  });
+
+  // The shapes @theqrl/web3 throws, measured against a stub node.
+  it.each([
+    ["a node still syncing", { code: 101, message: "Returned error", cause: { code: -32000, message: "header not found" } }],
+    ["empty return data", { code: 205, message: "Parameter decoding error: Returned values aren't valid" }],
+    ["HTTP 429", { code: 508, message: "HTTP STATUS ERROR", statusCode: 429 }],
+    ["an unreachable node", { code: 501, message: "CONNECTION ERROR" }],
+  ])("throws on %s, so the saved entry stays", async (_name, error) => {
+    mockOwnerOf.mockRejectedValue(error);
+    await expect(owned()).rejects.toBe(error);
   });
 });

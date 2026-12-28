@@ -1,8 +1,10 @@
 import { ROUTES, type RoutePath } from "@/router/routes";
-import { litEntry } from "../menuItems";
+import type { NetworkConfig } from "@/config/deploymentProfile";
+import { litEntry, toolsOn } from "../menuItems";
 
 jest.mock("@/desktop/bridge", () => ({ isDesktop: false }));
-jest.mock("@/utils/nativeApp", () => ({ isInNativeApp: () => false }));
+let mockInApp = false;
+jest.mock("@/utils/nativeApp", () => ({ isInNativeApp: () => mockInApp }));
 
 const PHONE: readonly RoutePath[] = [
   ROUTES.HOME,
@@ -16,6 +18,7 @@ const SIDE_MENU: readonly RoutePath[] = [
   ROUTES.TRANSFER,
   ROUTES.ADDRESS_BOOK,
   ROUTES.DAPP_SESSIONS,
+  ROUTES.PROOF,
   ROUTES.CREATE_TOKEN,
   ROUTES.SETTINGS,
 ];
@@ -32,6 +35,7 @@ it.each<[string, RoutePath | null, RoutePath | null]>([
   ["/tools", ROUTES.TOOLS, null],
   ["/address-book", ROUTES.TOOLS, ROUTES.ADDRESS_BOOK],
   ["/dapp-sessions", ROUTES.TOOLS, ROUTES.DAPP_SESSIONS],
+  ["/proof", ROUTES.TOOLS, ROUTES.PROOF],
   ["/create-token", ROUTES.TOOLS, ROUTES.CREATE_TOKEN],
   ["/token-status", ROUTES.HOME, ROUTES.HOME],
   ["/settings", ROUTES.SETTINGS, ROUTES.SETTINGS],
@@ -53,4 +57,33 @@ it("lights Accounts for a further account and Home for the first one", () => {
       );
       expect(litEntry(pathname, shown, { hasWallet: false })).toBe(ROUTES.HOME);
     }
+});
+
+it("offers Proof only where the network has the contract, and not in the phone app", () => {
+  const network: NetworkConfig = {
+    id: "TEST_NET_V3",
+    name: "Testnet",
+    url: "https://rpc.example",
+    explorer: "",
+    qrns: { expectedChainId: "", registry: "" },
+    proofContract: `Q${"b".repeat(128)}`,
+  };
+  const offered = (on: NetworkConfig | undefined) =>
+    toolsOn(on).map(({ path }) => path);
+  const others = [
+    ROUTES.ADDRESS_BOOK,
+    ROUTES.DAPP_SESSIONS,
+    ROUTES.CREATE_TOKEN,
+  ];
+  expect(offered(network)).toEqual([
+    ROUTES.ADDRESS_BOOK,
+    ROUTES.DAPP_SESSIONS,
+    ROUTES.PROOF,
+    ROUTES.CREATE_TOKEN,
+  ]);
+  expect(offered({ ...network, proofContract: "" })).toEqual(others);
+  expect(offered(undefined)).toEqual(others);
+  mockInApp = true;
+  expect(offered(network)).toEqual(others);
+  mockInApp = false;
 });

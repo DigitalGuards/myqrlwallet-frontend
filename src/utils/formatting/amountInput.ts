@@ -15,12 +15,13 @@ export function normalizeAmount(text: string): string {
 
 /**
  * Whether a typed comma means a decimal mark on this device: the language
- * writes numbers that way, or it is an iPhone or iPad. Their decimal keypad
- * has one separator key, set by the region and not by the language, so a comma
- * on it is always the decimal mark.
+ * writes numbers that way, or it is an iPhone. Its decimal keypad has one
+ * separator key, set by the region and not by the language, so a comma on it
+ * is always the decimal mark. An iPad has both keys, so there the language
+ * decides: "1,000" typed in English stays a thousand and is refused.
  */
-export function typesDecimalComma(locale: string, iosDevice: boolean): boolean {
-  if (iosDevice) return true;
+export function typesDecimalComma(locale: string, iPhone: boolean): boolean {
+  if (iPhone) return true;
   try {
     return new Intl.NumberFormat(locale)
       .formatToParts(1.5)

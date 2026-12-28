@@ -22,6 +22,7 @@
 /** One provisioned desktop wallet (public data only). */
 import { assertV3BrowserContext } from "@/config/runtimeProfile";
 import { logWarning } from "@/utils/log";
+import { withoutDesktopIpcPrefix } from "@/utils/signerRejection";
 import {
   INTERNAL_ERROR_CODE,
   USER_REJECTED_CODE,
@@ -190,10 +191,13 @@ export interface QrlWalletBridge {
    * argless): delete its seed + clear its keychain entry. Requires re-import. */
   removeWallet(args?: { address?: string }): Promise<WalletStatus>;
   getStatus(): Promise<WalletStatus>;
-  /** Every wallet on this device + the active one. */
+  /** Every wallet on this device + the active one. `complete` is true when no
+   * wallet can be missing: a damaged wallet file is left out of the list.
+   * Shells before the Proof page do not say. */
   listWallets(): Promise<{
     wallets: DesktopWalletInfo[];
     active: string | null;
+    complete?: boolean;
   }>;
   /** Switch the active wallet. When the session belongs to a different account
    * the desktop locks and raises its native unlock window. */
@@ -276,12 +280,9 @@ export function desktopSigningError(error: unknown): {
   code: number;
   message: string;
 } {
-  let message = error instanceof Error ? error.message
-    : typeof error === "string" ? error : "";
-  const wrapper =
-    /^(?:Error:\s*)?Error invoking remote method (?:'[^']+'|"[^"]+"):\s*(?:Error:\s*)?/;
-  while (wrapper.test(message)) message = message.replace(wrapper, "");
-  message = message.trim();
+  const message = withoutDesktopIpcPrefix(
+    error instanceof Error ? error.message : typeof error === "string" ? error : "",
+  ).trim();
   if (
     /^user (?:rejected (?:signature|the request)|cancelled signature|canceled signature)\.?$/i.test(message)
   ) {
@@ -455,6 +456,7 @@ export const desktopSigner = {
   async listWallets(): Promise<{
     wallets: DesktopWalletInfo[];
     active: string | null;
+    complete?: boolean;
   }> {
     return qrlWallet().listWallets();
   },

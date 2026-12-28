@@ -35,6 +35,7 @@ const Transfer = lazy(() => import("../components/Core/Body/Transfer/Transfer.ts
 const DAppSessionsPage = lazy(() => import("../components/Core/Body/DAppConnect/DAppSessionsPage.tsx"));
 const NftDetail = lazy(() => import("../components/Core/Body/Nfts/NftDetail.tsx"));
 const AddressBook = lazy(() => import("../components/Core/Body/AddressBook/AddressBook.tsx"));
+const Proof = lazy(() => import("../components/Core/Body/Proof/Proof.tsx"));
 const TelegramControlCenter = lazy(
   () => import("../components/Telegram/TelegramControlCenter.tsx"),
 );
@@ -109,6 +110,14 @@ const router = createAppRouter([
         element: (
           <Suspense fallback={<Loading />}>
             <AccountList />
+          </Suspense>
+        ),
+      },
+      {
+        path: ROUTES.PROOF,
+        element: (
+          <Suspense fallback={<Loading />}>
+            <Proof />
           </Suspense>
         ),
       },

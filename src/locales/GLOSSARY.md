@@ -62,3 +62,13 @@ Supply is the number of issued tokens; decimals specify fractional precision. Mi
 For dApp review, a signed domain is the signature's application/domain context. Keep its field names and full nested paths, chain IDs and values verbatim. A domain without a chain ID produces a signature without chain binding. A mismatching domain chain requires the user to expect that chain. A failed network read blocks approval until a successful retry. A signed challenge can authenticate as the user; preserve both the trust restriction and that consequence.
 
 Raw signed bytes are the exact message bytes. An empty message has zero bytes; whitespace-only or invisible text still has bytes to review as hexadecimal. Preserve this distinction and the SHAKE256 digest's 64-byte size. The visibility hint requires every detail to appear on screen before authorization or connection. It makes no claim that the user has understood the content. German uses Betrag for transaction amount and Erlauben for the approval action; Genehmigung remains the approval noun. These labels retain their full monetary and authorization meaning at narrow widths. Russian uses Снова for Retry, preserving the retry action while keeping the adjacent network warning readable at 200% zoom.
+
+| English             | Deutsch       | Español         | Русский       | 简体中文 |
+| ------------------- | ------------- | --------------- | ------------- | -------- |
+| proof (menu item)   | Nachweis      | sello           | штамп         | 存证     |
+| notary (descriptor) | Zeitstempel   | sello de tiempo | штамп времени | 存证     |
+| to seal             | versiegeln    | sellar          | запечатать    | 存证     |
+| seal                | Siegel        | sello           | печать        | 存证     |
+| fingerprint         | Fingerabdruck | huella          | отпечаток     | 指纹     |
+
+MyQRLProof is a product name and stays unchanged. A seal puts the fingerprint (SHA-512 hash) of a file on the blockchain with the address and the date of the person who seals it. It proves that the file existed at that time. It says nothing about who made the file, and it replaces no notary. Other languages than English describe the service with the neutral word for a timestamp, because the title of a notary is protected by law in several countries. The word for the real profession appears only where the page says that it does not replace one. "Could not check" must never read like "not sealed". All times on this page are in UTC and say so.
