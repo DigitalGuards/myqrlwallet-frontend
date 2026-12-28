@@ -1,16 +1,10 @@
 import type { NetworkConfig } from "@/config/deploymentProfile";
-import { isEmbeddedRuntime } from "@/utils/embeddedRuntime";
-import { isInNativeApp } from "@/utils/nativeApp";
 
 /**
  * The MyQRLProof contract the Proof page uses on a network, or "" where the
  * wallet has no Proof page. The menu, the route and the page all ask here.
- *
- * The phone app has no page yet: its file picker and its approval have to be
- * tried there first.
  */
 export function proofContractOn(network: NetworkConfig | undefined): string {
-  if (isInNativeApp() || isEmbeddedRuntime()) return "";
   return network?.proofContract ?? "";
 }
 

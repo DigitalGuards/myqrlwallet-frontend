@@ -50,7 +50,6 @@ import {
   stripGlobalReloadCalls,
   inlineWorkerSpecifier,
 } from '../src/config/embeddedBuild'
-import { proofPageLeftovers, withoutProofPage } from '../src/config/embeddedOmissions'
 import { v3Deployment } from '../src/config/deploymentProfile'
 import {
   EMBEDDED_PROFILE_ENV,
@@ -61,7 +60,6 @@ import { EMBEDDED_FLAG_SCRIPT } from '../src/utils/embeddedRuntime'
 
 const projectRoot = path.resolve(__dirname, '..')
 const publicDir = path.join(projectRoot, 'public')
-const localesDir = path.join(projectRoot, 'src/locales')
 
 const EMBED_VIDEO = process.env.EMBED_VIDEO === '1'
 const EMBEDDED_OUT_DIR = 'dist-embedded'
@@ -205,17 +203,6 @@ const stripDependencyReloads = (): Plugin => {
     },
   }
 }
-
-/** The phone app has no Proof page, so its document carries none. */
-const omitProofPage = (): Plugin => ({
-  name: 'embedded-omit-proof-page',
-  // Before the JSON plugin: a catalog arrives here as the text of its file.
-  enforce: 'pre',
-  transform(code, id) {
-    const next = withoutProofPage(id, code)
-    return next === null ? null : { code: next, map: null }
-  },
-})
 
 /**
  * `publicDir` is disabled for this build, so anything referenced by a literal
@@ -498,15 +485,6 @@ const assertSelfContained = (
     )
   }
 
-  const proofCatalogs = fs
-    .readdirSync(localesDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => fs.readFileSync(path.join(localesDir, entry.name, 'proof.json'), 'utf8'))
-  const leftovers = proofPageLeftovers(html, proofCatalogs)
-  if (leftovers.length > 0) {
-    violations.push(`the document still carries the Proof page (${leftovers.slice(0, 3).join(' | ')})`)
-  }
-
   // findEmbeddedHtmlViolations checks the policy structurally (one meta, no
   // 'self', no 'unsafe-eval', no remote script source). This pins it to the
   // exact policy this build generated, so a partially rewritten meta cannot
@@ -738,7 +716,6 @@ export default defineConfig((env) => {
     publicDir: false,
     plugins: [
       inlineWorkerImports(),
-      omitProofPage(),
       stripDependencyReloads(),
       // The hosted document links the theme boot script as a file; this one
       // has no origin to load from, so rewriteEmbeddedHtml inlines it.

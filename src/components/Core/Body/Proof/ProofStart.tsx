@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/UI/Card";
 import { isPinnedMainnet } from "@/config/deploymentProfile";
 import { useStore } from "@/stores/store";
 import { cn } from "@/utils/cn";
+import { isInNativeApp } from "@/utils/nativeApp";
 import { FilePicker } from "./FilePicker";
 import { Guilloche } from "./Guilloche";
 import type { ProofDesk } from "./proofDesk";
@@ -45,12 +46,15 @@ function FileField({ desk, over }: { desk: ProofDesk; over: boolean }) {
                 {t("tapTitle")}
               </span>
             </span>
-            <span className="mt-1 text-balance text-muted-foreground">
-              <span className="pointer-coarse:hidden">{t("dropHint")}</span>
-              <span className="hidden pointer-coarse:inline">
-                {t("tapHint")}
+            {/* The phone app opens the files of the device, and no photo library. */}
+            {!isInNativeApp() && (
+              <span className="mt-1 text-balance text-muted-foreground">
+                <span className="pointer-coarse:hidden">{t("dropHint")}</span>
+                <span className="hidden pointer-coarse:inline">
+                  {t("tapHint")}
+                </span>
               </span>
-            </span>
+            )}
             <Button asChild size="lg" className="mt-5">
               <span>{t("choose")}</span>
             </Button>

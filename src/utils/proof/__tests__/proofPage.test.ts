@@ -2,13 +2,6 @@ import type { NetworkConfig } from "@/config/deploymentProfile";
 import { CONTRACT, FP } from "@/test-utils/proof";
 import { certificateUrl, proofContractOn } from "../proofPage";
 
-let mockInApp = false;
-let mockEmbedded = false;
-jest.mock("@/utils/nativeApp", () => ({ isInNativeApp: () => mockInApp }));
-jest.mock("@/utils/embeddedRuntime", () => ({
-  isEmbeddedRuntime: () => mockEmbedded,
-}));
-
 const network: NetworkConfig = {
   id: "TEST_NET_V3",
   name: "Test",
@@ -18,28 +11,12 @@ const network: NetworkConfig = {
   proofContract: CONTRACT,
 };
 
-beforeEach(() => {
-  mockInApp = false;
-  mockEmbedded = false;
-});
-
-describe("where the page exists", () => {
-  it("is a wallet on a network with the contract", () => {
-    expect(proofContractOn(network)).toBe(CONTRACT);
-    const { proofContract: _none, ...without } = network;
-    expect(proofContractOn(without)).toBe("");
-    expect(proofContractOn({ ...network, proofContract: "" })).toBe("");
-    expect(proofContractOn(undefined)).toBe("");
-  });
-
-  it.each(["phone app", "embedded page"])(
-    "is nowhere in the %s, whatever its settings say",
-    (shell) => {
-      mockInApp = shell === "phone app";
-      mockEmbedded = shell === "embedded page";
-      expect(proofContractOn(network)).toBe("");
-    },
-  );
+it("has a page on a network with the contract, and nowhere else", () => {
+  expect(proofContractOn(network)).toBe(CONTRACT);
+  const { proofContract: _none, ...without } = network;
+  expect(proofContractOn(without)).toBe("");
+  expect(proofContractOn({ ...network, proofContract: "" })).toBe("");
+  expect(proofContractOn(undefined)).toBe("");
 });
 
 it("links to the website for the contract that the website reads, and for no other", () => {
