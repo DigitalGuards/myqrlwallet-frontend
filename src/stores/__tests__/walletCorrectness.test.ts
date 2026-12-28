@@ -430,6 +430,8 @@ it.each([{ toString: null }, { toString: 'TOK' }, [{ toString: null }]])(
     localStorage.setItem('TOKEN_LIST_PER_ACCOUNT_MIGRATED_V1', '1');
     try {
       const { store } = makeStore();
+      // The refresh that follows a start stays out of this one's counts.
+      jest.spyOn(TokenStore.prototype, 'refreshTokenBalances').mockResolvedValueOnce(undefined);
       const tokens = new TokenStore(store);
       const rows = [
         {

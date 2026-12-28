@@ -138,7 +138,15 @@ class NftStore {
     // silenced by referencing it in the constructor body.
     private tokenStore: TokenStore,
   ) {
-    makeAutoObservable(this, {
+    makeAutoObservable<
+      this,
+      "balancesRefresh" | "metadataRefresh" | "discoveryRun"
+    >(this, {
+      // The runs in flight stay plain. MobX would store a copy, and a run that
+      // compares itself with that copy never clears its own entry.
+      balancesRefresh: false,
+      metadataRefresh: false,
+      discoveryRun: false,
       nftList: observable.struct,
       hiddenNfts: observable,
       discoveredNfts: observable.struct,
@@ -277,6 +285,20 @@ class NftStore {
       this.nftListScope = { blockchain, account };
     });
     await this.loadHiddenNfts();
+    this.refreshInBackground("post-start");
+  }
+
+  /**
+   * A gallery that is already on screen asked for its refresh before this list
+   * had loaded, and its mount effect fires only once. Never awaited: neither a
+   * start nor an account switch may wait for per-NFT RPC.
+   */
+  private refreshInBackground(when: string): void {
+    void this.refreshNftBalances()
+      .then(() => this.refreshNftMetadata())
+      .catch((err: unknown) => {
+        logger.error(`${when} NFT refresh failed:`, err);
+      });
   }
 
   async handleActiveAccountChanged(newActiveAccount?: string) {
@@ -299,16 +321,9 @@ class NftStore {
       // after the switch can't leak the prior account's results.
       this.discoveredNfts = [];
     });
-    // Kick a refresh for the freshly loaded scope so an already-mounted
-    // gallery is current after the switch (its mount effect only fires
-    // once). Fire-and-forget: the account switch must not block on
-    // per-NFT RPC. A run still draining for the previous scope is
-    // chained behind, and its own write is dropped by the scope guard.
-    void this.refreshNftBalances()
-      .then(() => this.refreshNftMetadata())
-      .catch((err: unknown) => {
-        logger.error("post-switch NFT refresh failed:", err);
-      });
+    // A run still draining for the previous scope is chained behind, and its
+    // own write is dropped by the scope guard.
+    this.refreshInBackground("post-switch");
   }
 
   async setNftList(list: unknown) {

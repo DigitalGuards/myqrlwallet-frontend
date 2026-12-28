@@ -272,6 +272,19 @@ it("coalesces concurrent discovery runs for the same account", async () => {
   expect(results[2]).toHaveLength(discoveredRows.length);
 });
 
+it("asks the explorer again once a run has finished", async () => {
+  const store = makeStore();
+  mockDiscoverNFTs.mockResolvedValue([]);
+  await store.discoverNftsForReview(HOLDER);
+  expect(store.pendingDiscoveredNftCollections).toHaveLength(0);
+
+  // An NFT that arrives while the wallet is open shows on the next look.
+  mockDiscoverNFTs.mockResolvedValue(discoveredRows);
+  await store.discoverNftsForReview(HOLDER);
+  expect(mockDiscoverNFTs).toHaveBeenCalledTimes(2);
+  expect(store.pendingDiscoveredNftCollections).not.toHaveLength(0);
+});
+
 it("runs a second discovery for a different account after the first", async () => {
   const OTHER = `Q${"ab".repeat(64)}`;
   const store = makeStore();
