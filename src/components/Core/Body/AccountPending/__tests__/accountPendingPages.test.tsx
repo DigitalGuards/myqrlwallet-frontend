@@ -73,7 +73,12 @@ jest.mock("@/utils/nativeApp", () => ({
   subscribeToNativeMessages: jest.fn(() => () => undefined),
   triggerHaptic: jest.fn(),
 }));
-jest.mock("@/desktop/bridge", () => ({ isDesktop: false }));
+let mockDesktop = false;
+jest.mock("@/desktop/bridge", () => ({
+  get isDesktop() {
+    return mockDesktop;
+  },
+}));
 jest.mock("@/utils/web3", () => ({
   fetchBalance: jest.fn(),
   isValidQrlAddress: () => true,
@@ -87,11 +92,12 @@ jest.mock("@/utils/storage", () => ({
     getBlockChain: () => Promise.resolve("TEST_NET"),
   },
 }));
+let mockStored = { walletCount: 0, isLoading: false };
 jest.mock("@/hooks/useWalletLimit", () => ({
   useWalletLimit: () => ({
     isWalletLimitReached: false,
-    walletCount: 0,
     maxWallets: 10,
+    ...mockStored,
   }),
 }));
 jest.mock("@/hooks/useNetworkQrnsRecipient", () => ({
@@ -190,6 +196,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockPending = null;
   mockConnection = { isConnected: true, isLoading: false };
+  mockDesktop = false;
+  mockStored = { walletCount: 0, isLoading: false };
 });
 afterEach(cleanup);
 
@@ -225,5 +233,33 @@ describe.each(PAGES)("$path without an active account", (row) => {
     expect(screen.getByText(row.noAccount)).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByText("Connection failed")).toBeNull();
+  });
+});
+
+describe("Accounts on the desktop without a network", () => {
+  beforeEach(() => {
+    mockDesktop = true;
+    mockPending = "unreachable";
+    mockConnection = { isConnected: false, isLoading: false };
+  });
+
+  // Fails without the code: the signer needs no network to create or import a
+  // wallet, and Accounts is the only page that offered it offline.
+  it("still offers to set up an empty wallet", async () => {
+    await show(AccountList, "/account-list");
+    expect(screen.getByText("Connection failed")).toBeTruthy();
+    expect(screen.getByText("Setup buttons")).toBeTruthy();
+    expect(screen.queryByText(START)).toBeNull();
+    expect(screen.queryByText(/You are connected/)).toBeNull();
+  });
+
+  it.each([
+    ["a wallet is stored", { walletCount: 1, isLoading: false }],
+    ["the stored wallets are being counted", { walletCount: 0, isLoading: true }],
+  ])("offers no setup while %s", async (_name, stored) => {
+    mockStored = stored;
+    await show(AccountList, "/account-list");
+    expect(screen.getByText("Connection failed")).toBeTruthy();
+    expectNothingAboutAccounts();
   });
 });

@@ -107,6 +107,32 @@ describe("accountPending", () => {
     };
   }
 
+  // Fails without the code: a page that rendered before the first attempt
+  // started would have reported a failed connection.
+  it("is loading from the first moment on", () => {
+    const store = new QrlStore();
+    expect(store.qrlConnection.isLoading).toBe(true);
+    expect(store.accountPending).toBe("loading");
+  });
+
+  // Fails without the code: Retry looked for an answer from an instance that
+  // did not exist, so it could never succeed.
+  it("is unreachable when the start failed, and Retry starts again", async () => {
+    jest.restoreAllMocks();
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    jest
+      .spyOn(StorageUtil, "getBlockChain")
+      .mockRejectedValue(new Error("storage unavailable"));
+    const store = new QrlStore();
+    await store.initializeBlockchain();
+    expect(store.accountPending).toBe("unreachable");
+    const start = jest
+      .spyOn(store, "initializeBlockchain")
+      .mockResolvedValue(undefined);
+    await store.fetchQrlConnection();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
   // Fails without the code: an empty `activeAccount` was all a page could see
   // while the stored account was still being read.
   it("is loading until the stored account was read", async () => {
@@ -145,7 +171,7 @@ describe("accountPending", () => {
     expect(store.accountPending).toBe("loading");
   });
 
-  it("is over once it is certain that no account is stored", async () => {
+  it("is over once the network answered and no account is stored", async () => {
     const store = new QrlStore();
     connection(store, { isConnected: true, isLoading: false });
     await store.validateActiveAccount();
