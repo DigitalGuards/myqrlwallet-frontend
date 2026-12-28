@@ -36,7 +36,10 @@ jest.mock("@/desktop/bridge", () => ({
   },
   desktopSigner: { lock: () => Promise.resolve() },
 }));
-jest.mock("@/utils/nativeApp", () => ({ isInNativeApp: () => false }));
+jest.mock("@/utils/nativeApp", () => ({
+  isInNativeApp: () => false,
+  openNativeDApps: () => false,
+}));
 jest.mock("@/stores/store", () => ({
   useStore: () => ({
     dappConnectStore: { sessionCount: 0 },
