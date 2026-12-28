@@ -35,7 +35,7 @@
   "transactionPin": "Transaction PIN",
   "existingPinHelp": "Enter your existing PIN to add this wallet. All wallets use the same PIN for security.",
   "nativePinHelp": "This PIN will be used for daily transactions and to enable security features like Device Login. You'll enter this PIN instead of your seed phrase when sending funds. Your wallet is secured by Device Login and automatically locks when you switch apps.",
-  "webPinHelp": "This PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press \"Logout\" when done for extra security.",
+  "webPinHelp": "This PIN will be used for daily transactions. You'll enter this PIN instead of your seed phrase when sending funds. Your encrypted seed is erased after 15 minutes of inactivity (adjustable in Settings). Press \"Log out\" when done for extra security.",
   "existingPin": "Your existing PIN",
   "enterPin": "Enter PIN (4-6 digits)",
   "samePin": "(All wallets use the same PIN)",

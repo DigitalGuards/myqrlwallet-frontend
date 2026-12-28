@@ -8,11 +8,10 @@ import {
 } from "lucide-react";
 import { useNavigate, useLocation } from "react-router";
 import { ROUTES } from "@/router/router";
-import { handleLogout } from "@/utils/logout";
 import { isInNativeApp } from "@/utils/nativeApp";
 import { navigateTo } from "@/utils/navigation";
 import { cn } from "@/utils/cn";
-import { logger } from "@/utils/log";
+import { LogoutQuestion } from "./LogoutQuestion";
 
 const navItems = [
   {
@@ -41,16 +40,6 @@ export default function MobileNav() {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
   const location = useLocation();
-
-  const onLogoutClick = () => {
-    void handleLogout((path) => {
-      void Promise.resolve(navigate(path)).catch((error: unknown) => {
-        logger.error("Failed to navigate after logout:", error);
-      });
-    }).catch((error: unknown) => {
-      logger.error("Error during logout:", error);
-    });
-  };
 
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(`${path}/`);
@@ -88,13 +77,17 @@ export default function MobileNav() {
       })}
       {/* Hide logout button when running in native app - wallet removal is handled in native settings */}
       {!isInNativeApp() && (
-        <button
-          className="cursor-pointer flex flex-col items-center gap-0.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-          onClick={onLogoutClick}
-        >
-          <LogOut className="h-5 w-5" />
-          <span>{t("logout")}</span>
-        </button>
+        <LogoutQuestion>
+          {(onLogout) => (
+            <button
+              className="cursor-pointer flex flex-col items-center gap-0.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              onClick={onLogout}
+            >
+              <LogOut className="h-5 w-5" />
+              <span>{t("logout")}</span>
+            </button>
+          )}
+        </LogoutQuestion>
       )}
     </nav>
   );
