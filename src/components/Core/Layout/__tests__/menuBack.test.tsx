@@ -24,6 +24,7 @@ jest.mock("@/router/router", () => ({
   ).ROUTES,
 }));
 jest.mock("@/utils/logout", () => ({ handleLogout: jest.fn() }));
+jest.mock("@/utils/logoutRemoves", () => ({ logoutRemoves: jest.fn() }));
 jest.mock("@/desktop/bridge", () => ({
   get isDesktop() {
     return mockDesktop;
@@ -81,8 +82,8 @@ const isRoute = (path: string): path is RoutePath => routePaths.has(path);
 function menuTargets(menu: ReactNode): string[] {
   render(<>{menu}</>);
   for (const button of screen.getAllByRole("button")) {
-    // Logout and Lock end the session; they are not destinations.
-    if (/^(Logout|Lock)$/.test(button.textContent.trim())) continue;
+    // Log out and Lock end the session; they are not destinations.
+    if (/^(Log out|Lock)$/.test(button.textContent.trim())) continue;
     fireEvent.click(button);
   }
   const logo = screen.queryByText("Home");

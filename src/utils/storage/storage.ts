@@ -202,6 +202,13 @@ function getItem(key: string, expires = true): unknown {
   }
 }
 
+/** How many records a key holds at any age and in any format; 1 if unreadable. */
+function countRecords(key: string): number {
+  if (localStorage.getItem(key) === null) return 0;
+  const value = getItem(key, false);
+  return isArray(value) ? value.length : 1;
+}
+
 function isEncryptedSeedList(value: unknown): value is EncryptedSeedData[] {
   // Optional fields stay unknown so inventory and revision checks see every
   // record, including legacy records with incomplete metadata.
@@ -949,6 +956,22 @@ const StorageUtil = {
       expectedEpoch,
     );
   },
+
+  /**
+   * Counts everything clearAllEncryptedSeeds and clearAccountList delete, also
+   * the records that getAccountList and getAllEncryptedSeeds leave out.
+   * @param blockchain The blockchain identifier
+   */
+  countWalletRecords: (blockchain: BlockchainSelection): number =>
+    [
+      ENCRYPTED_SEEDS_IDENTIFIER,
+      ACCOUNT_LIST_IDENTIFIER,
+      LEGACY_ACCOUNT_LIST_IDENTIFIER,
+    ].reduce(
+      (total, identifier) =>
+        total + countRecords(`${toTemplateString(blockchain)}_${identifier}`),
+      0,
+    ),
 
   /**
    * Clears ALL encrypted seeds for a blockchain (used by native app wallet removal)

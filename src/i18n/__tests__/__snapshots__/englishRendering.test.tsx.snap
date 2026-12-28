@@ -89,7 +89,7 @@ exports[`preserves origin/dev English: AppSidebar 1`] = `
       ],
     ],
   ],
-  "text": "WalletsSendContactsSettingsLogout",
+  "text": "WalletsSendContactsSettingsLog out",
 }
 `;
 
@@ -315,7 +315,7 @@ exports[`preserves origin/dev English: Home 1`] = `
 exports[`preserves origin/dev English: MobileNav 1`] = `
 {
   "labels": [],
-  "text": "SendWalletsContactsSettingsLogout",
+  "text": "SendWalletsContactsSettingsLog out",
 }
 `;
 

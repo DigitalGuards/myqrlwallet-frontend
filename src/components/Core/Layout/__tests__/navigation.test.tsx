@@ -23,6 +23,9 @@ jest.mock("react-router", () => ({
   useLocation: () => ({ pathname: "/" }),
 }));
 jest.mock("@/utils/logout", () => ({ handleLogout: jest.fn() }));
+jest.mock("@/utils/logoutRemoves", () => ({
+  logoutRemoves: () => Promise.resolve("wallet"),
+}));
 jest.mock("@/desktop/bridge", () => ({
   get isDesktop() {
     return mockDesktop;
@@ -86,6 +89,16 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+/** Opens the question from the menu, which logs nobody out by itself. */
+async function openQuestion(): Promise<void> {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+    await Promise.resolve();
+  });
+  screen.getByRole("dialog", { name: "Log out of this browser?" });
+  expect(handleLogout).not.toHaveBeenCalled();
+}
+
 it.each([MobileNav, AppSidebar])(
   "keeps logout and its navigation fire-and-forget (%#)",
   async (Component) => {
@@ -107,7 +120,8 @@ it.each([MobileNav, AppSidebar])(
       return logout.promise;
     });
     render(<Component />);
-    fireEvent.click(screen.getByRole("button", { name: "Logout" }));
+    await openQuestion();
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }));
     expect(order).toEqual(["logout", "navigate", "after navigation"]);
     expect(mockNavigate).toHaveBeenCalledWith("/");
     await act(async () => {
@@ -132,8 +146,9 @@ it.each([MobileNav, AppSidebar])(
       .mockImplementation(() => undefined);
     jest.mocked(handleLogout).mockRejectedValueOnce(failure);
     render(<Component />);
+    await openQuestion();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Logout" }));
+      fireEvent.click(screen.getByRole("button", { name: "Log out" }));
       await Promise.resolve();
     });
     expect(report).toHaveBeenCalledWith("Error during logout:", failure);
