@@ -7,9 +7,10 @@ import { AccountPending } from "../AccountPending/AccountPending";
 import { SEO } from "../../../SEO/SEO";
 import { useStore } from "@/stores/store";
 import { observer } from "mobx-react-lite";
-import { lazy } from "react";
+import { lazy, useEffect, useState } from "react";
 import { withSuspense } from "@/utils/react";
-import { isDesktop } from "@/desktop/bridge";
+import { logger } from "@/utils/log";
+import { desktopSigner, isDesktop } from "@/desktop/bridge";
 import { useWalletLimit } from "@/hooks/useWalletLimit";
 import { Button } from "@/components/UI/Button";
 import { Plus } from "lucide-react";
@@ -17,6 +18,35 @@ import { Plus } from "lucide-react";
 const AccountCreateImport = withSuspense(
   lazy(() => import("../Home/AccountCreateImport/AccountCreateImport")),
 );
+
+/**
+ * The desktop signer creates and imports wallets without a network, so an empty
+ * desktop wallet can be set up offline. Only the signer can say that it is
+ * empty: the account list of this page expires, and it is filled again from the
+ * signer only after the network has answered. No answer means no buttons.
+ */
+const OfflineDesktopSetup = () => {
+  const [isEmpty, setIsEmpty] = useState(false);
+  useEffect(() => {
+    let isCurrent = true;
+    const ask = async () => {
+      const signer: {
+        listWallets(): Promise<
+          { wallets?: readonly unknown[] | null } | null | undefined
+        >;
+      } = desktopSigner;
+      const list = await signer.listWallets();
+      if (isCurrent) setIsEmpty(list?.wallets?.length === 0);
+    };
+    ask().catch((error: unknown) => {
+      logger.error("Could not ask the desktop signer for its wallets:", error);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+  return isEmpty ? <AccountCreateImport showHeading={false} /> : null;
+};
 
 const AccountList = observer(() => {
   const { t } = useTranslation(["accounts", "home", "common"]);
@@ -31,14 +61,8 @@ const AccountList = observer(() => {
 
   // Greet a new user only when it is certain that no account is stored.
   const noActiveAccount = !activeAccount.accountAddress && !accountPending;
-  // The desktop signer creates and imports wallets without a network, so an
-  // empty desktop wallet can be set up offline. Every other build needs the
-  // network for both.
-  const canSetUpOffline =
-    isDesktop &&
-    accountPending === "unreachable" &&
-    !isCounting &&
-    walletCount === 0;
+  const mayBeEmptyOffline =
+    accountPending === "unreachable" && !isCounting && walletCount === 0;
 
   return (
     <>
@@ -55,7 +79,7 @@ const AccountList = observer(() => {
           {accountPending ? (
             <>
               <AccountPending state={accountPending} />
-              {canSetUpOffline && <AccountCreateImport showHeading={false} />}
+              {isDesktop && mayBeEmptyOffline && <OfflineDesktopSetup />}
             </>
           ) : noActiveAccount ? (
             <AccountCreateImport showHeading={false} />

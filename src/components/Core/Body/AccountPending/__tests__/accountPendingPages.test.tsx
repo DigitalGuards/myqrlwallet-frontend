@@ -74,10 +74,12 @@ jest.mock("@/utils/nativeApp", () => ({
   triggerHaptic: jest.fn(),
 }));
 let mockDesktop = false;
+const mockListWallets = jest.fn<Promise<unknown>, []>();
 jest.mock("@/desktop/bridge", () => ({
   get isDesktop() {
     return mockDesktop;
   },
+  desktopSigner: { listWallets: () => mockListWallets() },
 }));
 jest.mock("@/utils/web3", () => ({
   fetchBalance: jest.fn(),
@@ -237,15 +239,21 @@ describe.each(PAGES)("$path without an active account", (row) => {
 });
 
 describe("Accounts on the desktop without a network", () => {
+  const empty = () => Promise.resolve({ wallets: [], active: null });
   beforeEach(() => {
     mockDesktop = true;
     mockPending = "unreachable";
     mockConnection = { isConnected: false, isLoading: false };
+    mockListWallets.mockImplementation(empty);
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   // Fails without the code: the signer needs no network to create or import a
   // wallet, and Accounts is the only page that offered it offline.
-  it("still offers to set up an empty wallet", async () => {
+  it("still offers to set up a wallet when the signer holds none", async () => {
     await show(AccountList, "/account-list");
     expect(screen.getByText("Connection failed")).toBeTruthy();
     expect(screen.getByText("Setup buttons")).toBeTruthy();
@@ -254,12 +262,35 @@ describe("Accounts on the desktop without a network", () => {
   });
 
   it.each([
-    ["a wallet is stored", { walletCount: 1, isLoading: false }],
-    ["the stored wallets are being counted", { walletCount: 0, isLoading: true }],
+    ["the page lists a wallet", { walletCount: 1, isLoading: false }],
+    ["the listed wallets are being counted", { walletCount: 0, isLoading: true }],
   ])("offers no setup while %s", async (_name, stored) => {
     mockStored = stored;
     await show(AccountList, "/account-list");
     expect(screen.getByText("Connection failed")).toBeTruthy();
+    expectNothingAboutAccounts();
+  });
+
+  // Fails without the code: the list of the page expires after six hours and is
+  // empty then, while the signer still holds the wallet.
+  it.each<[string, () => Promise<unknown>]>([
+    ["the signer holds a wallet", () => Promise.resolve({ wallets: [{}] })],
+    ["the signer has not answered yet", () => new Promise(() => undefined)],
+    ["the signer cannot answer", () => Promise.reject(new Error("no signer"))],
+    ["the signer answers nothing", () => Promise.resolve(null)],
+    ["the answer names no list", () => Promise.resolve({ wallets: null })],
+  ])("offers no setup when %s", async (_name, answer) => {
+    mockListWallets.mockImplementation(answer);
+    await show(AccountList, "/account-list");
+    expect(mockListWallets).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Connection failed")).toBeTruthy();
+    expectNothingAboutAccounts();
+  });
+
+  it("does not ask the signer outside the desktop wallet", async () => {
+    mockDesktop = false;
+    await show(AccountList, "/account-list");
+    expect(mockListWallets).not.toHaveBeenCalled();
     expectNothingAboutAccounts();
   });
 });
