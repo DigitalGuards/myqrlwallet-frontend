@@ -191,11 +191,14 @@ export interface ExtensionProvider {
   // Add other methods if needed, e.g., for event handling
 }
 
+export type AccountPendingState = "loading" | "unreachable";
+
 class QrlStore {
   qrlInstance?: Web3QRLInterface;
   qrlConnection: { isConnected: boolean; isLoading: boolean; qrlNetworkName: string; blockchain: BlockchainSelection } = {
     isConnected: false,
-    isLoading: false,
+    // The first connection attempt starts together with the store.
+    isLoading: true,
     qrlNetworkName: "",
     blockchain: "",
   };
@@ -281,6 +284,19 @@ class QrlStore {
         (account) => account.accountAddress.toLowerCase() === currentAddr,
       )?.source ?? this.activeAccount.source
     );
+  }
+
+  // Why there is no active account yet, for pages that would otherwise say that
+  // there is none. The stored accounts are read only after the network has
+  // answered, so an empty `activeAccount` proves nothing before that.
+  // "loading": the connection or the accounts are still being read.
+  // "unreachable": the network did not answer, with or without a stored wallet.
+  // null: there is an account, or the network answered and none is stored.
+  get accountPending(): AccountPendingState | null {
+    if (this.activeAccount.accountAddress) return null;
+    const { isConnected, isLoading } = this.qrlConnection;
+    if (isConnected) return this.accountStateEstablished ? null : "loading";
+    return isLoading ? "loading" : "unreachable";
   }
 
   // Remote-signer provider for the ACTIVE account, or null for seed accounts.
@@ -375,6 +391,7 @@ class QrlStore {
       onActiveAccountChanged: false,
       activeAccountBalance: computed,
       activeAccountSource: computed,
+      accountPending: computed,
       remoteProvider: computed,
       activeAccountBalanceUsd: computed,
       activeNetwork: computed,
@@ -649,10 +666,13 @@ class QrlStore {
       // Log successful initialization
       log("Blockchain initialized successfully");
     } catch (error) {
-      if (IS_V3_PROFILE && initialization === this._initializationRequestId) {
+      if (initialization === this._initializationRequestId) {
         runInAction(() => {
-          this.qrlInstance = undefined;
-          this.qrlConnection = { ...this.qrlConnection, isConnected: false, isLoading: false };
+          if (IS_V3_PROFILE) {
+            this.qrlInstance = undefined;
+            this.qrlConnection = { ...this.qrlConnection, isConnected: false };
+          }
+          this.qrlConnection = { ...this.qrlConnection, isLoading: false };
         });
       }
       logger.error('Failed to initialize blockchain:', error);
@@ -746,15 +766,16 @@ class QrlStore {
   }
 
   async fetchQrlConnection(): Promise<void> {
-    if (IS_V3_PROFILE && !this.qrlInstance) return this.initializeBlockchain();
     const provider = this.qrlInstance;
+    // Without an instance the start itself failed, so start again.
+    if (!provider) return this.initializeBlockchain();
     this.qrlConnection = { ...this.qrlConnection, isLoading: true };
     try {
       if (IS_V3_PROFILE) {
         assertV3BrowserContext();
         const blockchain = this.qrlConnection.blockchain;
         const network = this.activeNetwork;
-        if (!provider || !network || typeof blockchain !== 'string' || !V3_NETWORK_IDS.includes(blockchain)) {
+        if (!network || typeof blockchain !== 'string' || !V3_NETWORK_IDS.includes(blockchain)) {
           throw new Error('The v3 network is unavailable');
         }
         await verifyNetworkIdentity({ request: (args) => provider.requestManager.send(args) }, network);

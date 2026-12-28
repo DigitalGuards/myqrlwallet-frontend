@@ -57,6 +57,7 @@ import {
   tokenDecimals,
 } from "./tokenFormRules";
 import { containsProfanity } from "@/utils/moderation";
+import { AccountPending } from "../../AccountPending/AccountPending";
 
 type AmountField =
   | "initialSupply"
@@ -465,6 +466,10 @@ export const TokenCreationForm = observer(
         onBusyChange(false);
       };
     }, [isSubmitting, onBusyChange]);
+
+    if (qrlStore.accountPending) {
+      return <AccountPending state={qrlStore.accountPending} />;
+    }
 
     // Check if user has an active account
     if (!activeAccount.accountAddress) {

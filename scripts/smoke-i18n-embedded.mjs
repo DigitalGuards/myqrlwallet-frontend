@@ -84,13 +84,10 @@ try {
       results.push(smokeResult(language, "settings-language"));
       const press = (name) =>
         page.getByRole("button", { name, exact: true }).last().click();
-      const accounts = JSON.parse(
-        await readFile(`src/locales/${language}/accounts.json`, "utf8"),
-      );
-      // Each page carries the word of its menu entry. Accounts greets instead
-      // while the wallet is empty.
+      // Each page carries the word of its menu entry. Nothing answers the
+      // network calls here, so Accounts keeps its title and shows Retry.
       for (const [name, title, open] of [
-        ["accounts", accounts.start, () => press(common.accounts)],
+        ["accounts", common.accounts, () => press(common.accounts)],
         ["tools", common.tools, () => press(common.tools)],
         [
           "contacts",
