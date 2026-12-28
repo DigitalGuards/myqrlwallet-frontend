@@ -254,11 +254,20 @@ it("keeps the newest balance when same-network refreshes complete out of order",
   expect(store.getAccountBalance(ACCOUNT)).toBe("25");
 });
 
+/** Puts a list in the store the way a load for the active account and network does. */
+function loadTokens(tokens: TokenStore, store: QrlStore, rows: TokenInterface[]) {
+  tokens.tokenList = rows;
+  tokens["tokenListScope"] = {
+    blockchain: store.qrlConnection.blockchain,
+    account: store.activeAccount.accountAddress,
+  };
+}
+
 it("does not overwrite new-network tokens for the same account with old balances", async () => {
   const old = deferred<bigint>();
   const { store } = makeStore();
   const tokens = new TokenStore(store);
-  tokens.tokenList = [
+  const rows: TokenInterface[] = [
     {
       address: RECIPIENT,
       name: "Token",
@@ -267,12 +276,14 @@ it("does not overwrite new-network tokens for the same account with old balances
       amount: "0",
     },
   ];
+  loadTokens(tokens, store, rows);
   jest
     .mocked(fetchBalance)
     .mockReturnValueOnce(old.promise)
     .mockResolvedValueOnce(25n);
   const first = tokens.refreshTokenBalances();
   store.qrlConnection.blockchain = "MAIN_NET";
+  loadTokens(tokens, store, [...rows]);
   await tokens.refreshTokenBalances();
   old.resolve(99n);
   await first;
@@ -375,7 +386,7 @@ it.each([
   const token: TokenInterface = {
     address: RECIPIENT, name: 'Token', symbol: 'TOK', decimals: 2, amount: 'old',
   };
-  tokens.tokenList = [token];
+  loadTokens(tokens, store, [token]);
   jest.mocked(fetchBalance).mockResolvedValueOnce(malformed(balance));
   await tokens.refreshTokenBalances();
   expect(tokens.tokenList).toEqual([{ ...token, amount: expected }]);
@@ -392,7 +403,7 @@ it('retains failed balance rows and their fields in the original order', async (
     importedField: { label: 'preserved' },
   };
   const second = { address: ACCOUNT, symbol: 'TWO', decimals: 0, extra: true };
-  tokens.tokenList = [malformed(first), malformed(second)];
+  loadTokens(tokens, store, [malformed(first), malformed(second)]);
   jest.mocked(fetchBalance)
     .mockResolvedValueOnce(malformed('invalid'))
     .mockResolvedValueOnce(malformed(7));
@@ -418,6 +429,8 @@ it.each([{ toString: null }, { toString: 'TOK' }, [{ toString: null }]])(
     localStorage.setItem('TOKEN_LIST_PER_ACCOUNT_MIGRATED_V1', '1');
     try {
       const { store } = makeStore();
+      // The refresh that follows a start stays out of this one's counts.
+      jest.spyOn(TokenStore.prototype, 'refreshTokenBalances').mockResolvedValueOnce(undefined);
       const tokens = new TokenStore(store);
       const rows = [
         {
@@ -461,10 +474,18 @@ it.each([{ toString: null }, { toString: 'TOK' }, [{ toString: null }]])(
   },
 );
 
+it("does not save an empty list over the stored tokens before they are loaded", async () => {
+  const { store } = makeStore();
+  const tokens = new TokenStore(store);
+  await tokens.refreshTokenBalances();
+  expect(updateTokenList).not.toHaveBeenCalled();
+});
+
 it('keeps unknown-network refresh failure ahead of reads and writes', async () => {
   const { store } = makeStore();
   store.qrlConnection.blockchain = 'missing-network';
   const tokens = new TokenStore(store);
+  loadTokens(tokens, store, []);
   const error = jest.spyOn(logger, 'error').mockImplementation(() => undefined);
   await tokens.refreshTokenBalances();
   expect(fetchBalance).not.toHaveBeenCalled();

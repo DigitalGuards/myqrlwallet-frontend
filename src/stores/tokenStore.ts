@@ -103,9 +103,15 @@ class TokenStore {
   isRefreshingBalances = false;
   _balanceRequestId = 0;
   _creationRequestId = 0;
+  // Scope the current tokenList was loaded for, or null before the first load.
+  // activeAccount is known before the list is, so a balance refresh compares
+  // both (as nftStore does): a list may only be saved under the account and
+  // network it belongs to.
+  private tokenListScope: { blockchain: BlockchainSelection; account: string } | null = null;
 
   constructor(private qrlStore: QrlStore) {
-    makeAutoObservable(this, {
+    makeAutoObservable<this, "tokenListScope">(this, {
+      tokenListScope: false,
       creatingToken: observable.struct,
       createdToken: observable.struct,
       tokenList: observable.struct,
@@ -199,11 +205,26 @@ class TokenStore {
 
     runInAction(() => {
       this.tokenList = initialList;
+      this.tokenListScope = { blockchain, account };
     });
 
     // Also persist the merged list so KNOWN_TOKEN_LIST entries land in storage
     await StorageUtil.updateTokenList(blockchain, account, initialList);
     await this.loadHiddenTokens();
+
+    // Home asks for balances the moment the account is known, which on a start
+    // is before this list has loaded, so that request finds nothing to do.
+    void this.refreshTokenBalances();
+  }
+
+  /** True when tokenList was loaded for the account and network in use now. */
+  private tokenListSettled(): boolean {
+    const { blockchain, account } = this.scope;
+    return (
+      this.tokenListScope !== null &&
+      this.tokenListScope.blockchain === blockchain &&
+      this.tokenListScope.account.toLowerCase() === account.toLowerCase()
+    );
   }
 
   // One-shot migration: pre-gate (before PR #142), the wallet auto-merged
@@ -295,6 +316,7 @@ class TokenStore {
 
     runInAction(() => {
       this.tokenList = initialList;
+      this.tokenListScope = { blockchain, account: newActiveAccount };
       this.hiddenTokens = hidden;
       // Discovered list is per-address; drop it so a picker opened
       // after the switch can't leak the prior account's results.
@@ -795,6 +817,9 @@ class TokenStore {
       const provider = this.qrlStore.qrlInstance;
       const startAccount = this.qrlStore.activeAccount.accountAddress;
       if (!startAccount) return;
+      // The list of this account is not loaded yet: nothing to refresh, and
+      // saving what is here would overwrite the tokens it has.
+      if (!this.tokenListSettled()) return;
 
       // Freeze the list at entry and iterate the snapshot, not the
       // observable. If the user switches accounts mid-fetch, the
@@ -836,7 +861,8 @@ class TokenStore {
         || this.qrlStore.activeAccount.accountAddress !== startAccount
         || this.qrlStore.qrlConnection.blockchain !== startBlockchain
         || this.qrlStore.qrlInstance !== provider
-        || this.tokenList !== startList) {
+        || this.tokenList !== startList
+        || !this.tokenListSettled()) {
         log(
           "refreshTokenBalances: active account changed mid-refresh, abandoning stale results",
         );
