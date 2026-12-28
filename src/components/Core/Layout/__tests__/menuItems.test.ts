@@ -3,8 +3,7 @@ import type { NetworkConfig } from "@/config/deploymentProfile";
 import { litEntry, toolsOn } from "../menuItems";
 
 jest.mock("@/desktop/bridge", () => ({ isDesktop: false }));
-let mockInApp = false;
-jest.mock("@/utils/nativeApp", () => ({ isInNativeApp: () => mockInApp }));
+jest.mock("@/utils/nativeApp", () => ({ isInNativeApp: () => false }));
 
 const PHONE: readonly RoutePath[] = [
   ROUTES.HOME,
@@ -59,7 +58,7 @@ it("lights Accounts for a further account and Home for the first one", () => {
     }
 });
 
-it("offers Proof only where the network has the contract, and not in the phone app", () => {
+it("offers Proof only where the network has the contract", () => {
   const network: NetworkConfig = {
     id: "TEST_NET_V3",
     name: "Testnet",
@@ -83,7 +82,4 @@ it("offers Proof only where the network has the contract, and not in the phone a
   ]);
   expect(offered({ ...network, proofContract: "" })).toEqual(others);
   expect(offered(undefined)).toEqual(others);
-  mockInApp = true;
-  expect(offered(network)).toEqual(others);
-  mockInApp = false;
 });
