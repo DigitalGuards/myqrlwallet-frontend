@@ -19,6 +19,8 @@ module.exports = {
   testEnvironment: "node",
   globalSetup: "<rootDir>/config/jest.global-setup.cjs",
   setupFilesAfterEnv: ["<rootDir>/src/i18n/index.ts"],
+  // What config/vite.config.ts takes from package.json.
+  globals: { __QRL_APP_VERSION__: "1.2.3" },
   roots: ["<rootDir>/src"],
   testPathIgnorePatterns: ["/node_modules/", "/dist/", "/.dapp-example-cache/"],
   // Suites are named `*.test.*` / `*.spec.*` only, so a `__tests__`

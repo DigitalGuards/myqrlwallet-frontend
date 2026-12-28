@@ -60,7 +60,7 @@ it("closes the picker before opening management and contains navigation failure"
     return Promise.reject(error);
   });
   render(<AddressBookPicker open onOpenChange={close} onSelect={jest.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Manage address book" }));
+  fireEvent.click(screen.getByRole("button", { name: "Manage contacts" }));
   await waitFor(() => {
     expect(logError).toHaveBeenCalledWith("Failed to open address book:", error);
   });

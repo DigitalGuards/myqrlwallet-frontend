@@ -25,6 +25,7 @@ import Security from "@/components/Core/Body/Security/Security";
 import DesktopSettings from "@/components/Core/Body/Settings/DesktopSettings";
 import Settings from "@/components/Core/Body/Settings/Settings";
 import Terms from "@/components/Core/Body/Terms/Terms";
+import Tools from "@/components/Core/Body/Tools/Tools";
 import TransactionHistory from "@/components/Core/Body/TransactionHistory/TransactionHistory";
 import Transfer from "@/components/Core/Body/Transfer/Transfer";
 
@@ -190,6 +191,8 @@ jest.mock("@/utils/nativeApp", () => ({
   subscribeToNativeMessages: jest.fn(() => () => undefined),
   triggerHaptic: jest.fn(),
 }));
+// jsdom has no matchMedia.
+jest.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 jest.mock("@/hooks/useWalletLimit", () => ({
   useWalletLimit: () => ({
     isWalletLimitReached: false,
@@ -265,13 +268,7 @@ const ROWS: readonly PageRow[] = [
     path: "/account-list",
     parent: null,
   },
-  { route: ROUTES.TRANSFER, page: Transfer, path: "/transfer", parent: null },
-  {
-    route: ROUTES.ADDRESS_BOOK,
-    page: AddressBook,
-    path: "/address-book",
-    parent: null,
-  },
+  { route: ROUTES.TOOLS, page: Tools, path: "/tools", parent: null },
   { route: ROUTES.SETTINGS, page: Settings, path: "/settings", parent: null },
   {
     route: ROUTES.SETTINGS,
@@ -280,29 +277,56 @@ const ROWS: readonly PageRow[] = [
     parent: null,
     platform: "desktop",
   },
-  // The desktop sidebar lists the dApp connections.
+
+  // Sub-pages the side menu lists as well.
+  {
+    route: ROUTES.TRANSFER,
+    page: Transfer,
+    path: "/transfer",
+    parent: ROUTES.HOME,
+  },
+  {
+    route: ROUTES.TRANSFER,
+    page: Transfer,
+    path: "/transfer",
+    parent: ROUTES.HOME,
+    hasWallet: true,
+  },
+  {
+    route: ROUTES.ADDRESS_BOOK,
+    page: AddressBook,
+    path: "/address-book",
+    parent: ROUTES.TOOLS,
+  },
   {
     route: ROUTES.DAPP_SESSIONS,
     page: DAppSessionsPage,
     path: "/dapp-sessions",
-    parent: null,
+    parent: ROUTES.TOOLS,
+  },
+  {
+    route: ROUTES.DAPP_SESSIONS,
+    page: DAppSessionsPage,
+    path: "/dapp-sessions",
+    parent: ROUTES.TOOLS,
     platform: "desktop",
+  },
+  {
+    route: ROUTES.DAPP_SESSIONS,
+    page: DAppSessionsPage,
+    path: "/dapp-sessions",
+    parent: ROUTES.TOOLS,
+    platform: "app",
+  },
+  {
+    route: ROUTES.CREATE_TOKEN,
+    page: CreateToken,
+    path: "/create-token",
+    parent: ROUTES.TOOLS,
+    hasWallet: true,
   },
 
   // Sub-pages.
-  {
-    route: ROUTES.DAPP_SESSIONS,
-    page: DAppSessionsPage,
-    path: "/dapp-sessions",
-    parent: ROUTES.SETTINGS,
-  },
-  {
-    route: ROUTES.DAPP_SESSIONS,
-    page: DAppSessionsPage,
-    path: "/dapp-sessions",
-    parent: ROUTES.HOME,
-    platform: "app",
-  },
   {
     route: ROUTES.CREATE_ACCOUNT,
     page: CreateAccount,
@@ -334,13 +358,6 @@ const ROWS: readonly PageRow[] = [
     page: AddAccount,
     path: "/add-account",
     parent: ROUTES.ACCOUNT_LIST,
-    hasWallet: true,
-  },
-  {
-    route: ROUTES.CREATE_TOKEN,
-    page: CreateToken,
-    path: "/create-token",
-    parent: ROUTES.HOME,
     hasWallet: true,
   },
   {

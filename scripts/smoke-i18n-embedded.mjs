@@ -82,16 +82,32 @@ try {
         language,
       );
       results.push(smokeResult(language, "settings-language"));
-      for (const [name, label] of [
-        ["transfer", common.send],
-        ["accounts", common.wallets],
-        ["contacts", common.contacts],
+      const press = (name) =>
+        page.getByRole("button", { name, exact: true }).last().click();
+      const accounts = JSON.parse(
+        await readFile(`src/locales/${language}/accounts.json`, "utf8"),
+      );
+      // Each page carries the word of its menu entry. Accounts greets instead
+      // while the wallet is empty.
+      for (const [name, title, open] of [
+        ["accounts", accounts.start, () => press(common.accounts)],
+        ["tools", common.tools, () => press(common.tools)],
+        [
+          "contacts",
+          common.contacts,
+          () => press(`${common.contacts} ${common.contactsHint}`),
+        ],
+        [
+          "transfer",
+          common.send,
+          () =>
+            page.evaluate(() => {
+              location.hash = "/transfer";
+            }),
+        ],
       ]) {
-        await page
-          .getByRole("button", { name: label, exact: true })
-          .last()
-          .click();
-        await page.locator("[data-page-shell] h1").waitFor();
+        await open();
+        await page.getByRole("heading", { name: title, exact: true }).waitFor();
         const text = await page.locator("body").innerText();
         assert.doesNotMatch(
           text,

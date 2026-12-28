@@ -62,7 +62,7 @@ export async function slice2Screens({
     })
     .scrollIntoViewIfNeeded();
   await snapshot("transfer-form-bottom");
-  await page.getByTitle(catalogs.transfer.addressBook, { exact: true }).click();
+  await page.getByTitle(catalogs.common.contacts, { exact: true }).click();
   await snapshot("transfer-contacts");
   await page.getByRole("button", { name: /Savings/ }).click();
   await page

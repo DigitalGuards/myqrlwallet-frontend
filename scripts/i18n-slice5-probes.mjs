@@ -359,7 +359,7 @@ export async function slice5Screens({
     ["1", "pinRequired"],
   ]) {
     await page.locator("#nft-amount").fill(value);
-    await click(catalogs.home.transfer);
+    await click(catalogs.common.send);
     await page
       .getByText(n[key].replace("{{balance}}", "7"), { exact: true })
       .waitFor();
@@ -390,7 +390,7 @@ export async function slice5Screens({
   });
   await page.locator("#nft-to").fill(recipient);
   await source("extension");
-  await click(catalogs.home.transfer);
+  await click(catalogs.common.send);
   await page.getByText(n.extensionUnsupported, { exact: true }).waitFor();
   await snapshot("nft-transfer-extension");
   await shortViewportProbe({

@@ -2,11 +2,8 @@ import { isPendingDAppInfo } from "@/services/dappConnect/dappMetadata";
 import { useTranslation } from "react-i18next";
 /**
  * DApp Sessions List - management surface for active dApp connections.
- * Two variants. The default is the card layout, rendered inside a Card by the
- * standalone /dapp-sessions route (the web fragment-link landing), which wraps
- * it in DAppSessionsPage. With `rows` it renders plain hairline rows, for the
- * Settings page, where it sits under the Connections heading next to the
- * address book. Both use the same store calls and copy.
+ * Rendered inside a Card by the /dapp-sessions route (DAppSessionsPage), which
+ * is also where a web fragment link lands.
  */
 
 import { useState } from "react";
@@ -15,12 +12,7 @@ import { Plug, Unplug } from "lucide-react";
 import { useStore } from "@/stores/store";
 import { Button } from "@/components/UI/Button";
 import { Input } from "@/components/UI/Input";
-import {
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/UI/Card";
+import { CardContent } from "@/components/UI/Card";
 import { SessionStatus } from "@/services/dappConnect/types";
 import { DAppConnectService } from "@/services/dappConnect/DAppConnectService";
 import { isDesktop } from "@/desktop/bridge";
@@ -165,116 +157,10 @@ const PasteConnect = observer(() => {
 });
 
 const DAppSessionsList = observer(
-  ({
-    showHeading = true,
-    rows = false,
-  }: {
-    showHeading?: boolean;
-    /** Plain hairline rows, as the Settings page shows them. The default is cards. */
-    rows?: boolean;
-  }) => {
+  () => {
     const { t } = useTranslation(["settings", "common"]);
     const { dappConnectStore } = useStore();
     const { activeSessions } = dappConnectStore;
-
-    if (rows) {
-      // Settings page: hairline rows with the status as text. Same store
-      // calls and copy as the card layout below.
-      return (
-        <>
-          {showHeading && (
-            <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div className="min-w-0">
-                <h3 className="text-sm font-medium">{t("settings:sessions")}</h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {t("settings:sessionsHint")}
-                </p>
-              </div>
-              {activeSessions.length > 0 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => {
-                    dappConnectStore.disconnectAll();
-                  }}
-                >
-                  {t("settings:disconnectAll")}
-                </Button>
-              )}
-            </div>
-          )}
-          {(isDesktop || !isInNativeApp()) && (
-            <div className="py-3">
-              <PasteConnect />
-            </div>
-          )}
-          {activeSessions.length === 0 ? (
-            <div className="py-3">
-              <p className="text-sm font-medium">{t("settings:noDapps")}</p>
-              <p className="mt-0.5 max-w-md text-xs leading-relaxed text-muted-foreground">
-                {t(
-                  isDesktop
-                    ? "settings:emptyDesktop"
-                    : isInNativeApp()
-                      ? "settings:emptyMobile"
-                      : "settings:emptyWeb",
-                )}
-              </p>
-            </div>
-          ) : (
-            activeSessions.map((session) => (
-              <div
-                key={session.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3"
-              >
-                <div className="min-w-0 space-y-1">
-                  <p className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="truncate text-sm font-medium">
-                      {!session.originatorInfoReceived &&
-                      isPendingDAppInfo(session.dappInfo)
-                        ? t("settings:connecting")
-                        : session.dappInfo.name}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {t(statusLabels[session.status])}
-                    </span>
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {session.dappInfo.url}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    {session.connectedAccount ? (
-                      <QrlAddress
-                        address={session.connectedAccount}
-                        revealable
-                      />
-                    ) : (
-                      <span className="italic">{t("settings:noAccount")}</span>
-                    )}
-                    <span>
-                      {t("settings:connectedOn", {
-                        date: new Date(session.createdAt).toLocaleDateString(),
-                      })}
-                    </span>
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => {
-                    dappConnectStore.disconnectSession(session.id);
-                  }}
-                >
-                  {t("settings:disconnect")}
-                </Button>
-              </div>
-            ))
-          )}
-        </>
-      );
-    }
 
     return (
       <>
@@ -286,29 +172,6 @@ const DAppSessionsList = observer(
           }
         }
       `}</style>
-        {showHeading && (
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <CardTitle className="text-xl font-bold">
-                  {t("settings:sessions")}
-                </CardTitle>
-                <CardDescription>{t("settings:sessionsHint")}</CardDescription>
-              </div>
-              {activeSessions.length > 0 && (
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => {
-                    dappConnectStore.disconnectAll();
-                  }}
-                >
-                  {t("settings:disconnectAll")}
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-        )}
         <CardContent className="space-y-4 pt-6">
           {(isDesktop || !isInNativeApp()) && <PasteConnect />}
 

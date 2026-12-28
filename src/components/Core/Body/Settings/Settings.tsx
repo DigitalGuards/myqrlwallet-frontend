@@ -28,7 +28,7 @@ import { observer } from "mobx-react-lite";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { useState, useEffect, useRef, useCallback, lazy } from "react";
+import { useState, useEffect, useRef, useCallback, type ReactNode } from "react";
 import { NetworkSettings } from "./NetworkSettings/NetworkSettings";
 import { StorageUtil } from "@/utils/storage";
 import { Check, ChevronDown, ChevronRight, Shield } from "lucide-react";
@@ -41,9 +41,12 @@ import {
 import { CryptoErrorCode, CryptoOperationError } from "@/utils/crypto";
 import { rotateStoredSeedPin } from "@/utils/crypto/pinRotation";
 import { isInNativeApp } from "@/utils/nativeApp";
-import { QRL_PROVIDER } from "@/config";
+import { profileNetworks } from "@/config/profileNetworks";
+import { APP_VERSION } from "@/config/version";
 import { isDesktop } from "@/desktop/bridge";
-import { withSuspense } from "@/utils/react";
+import { LogoutQuestion } from "@/components/Core/Layout/LogoutQuestion";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { logoutRemoves } from "@/utils/logoutRemoves";
 import { cn } from "@/utils/cn";
 import { logger } from "@/utils/log";
 import { SettingsRow, SettingsSection } from "./SettingsList";
@@ -53,12 +56,6 @@ import {
   getRemainingAttempts,
   hasFailedAttempts,
 } from "@/utils/crypto/pinAttemptTracker";
-
-// Lazy: pulls the dApp-connect service; only worth loading once the settings
-// page itself renders (mirrors the router's lazy mount of the same list).
-const DAppSessionsList = withSuspense(
-  lazy(() => import("../DAppConnect/DAppSessionsList")),
-);
 
 type SettingsFormValues = {
   autoLockTimeout: number;
@@ -94,24 +91,22 @@ const ChangePinSchema = z
 
 type ChangePinFormValues = z.infer<typeof ChangePinSchema>;
 
-import { IS_V3_PROFILE } from "@/config/runtimeProfile";
-import { V3_NETWORK_IDS } from "@/config/deploymentProfile";
-const configuredNetworks = () =>
-  IS_V3_PROFILE
-    ? [...V3_NETWORK_IDS]
-    : Object.keys(QRL_PROVIDER).filter((id) => !V3_NETWORK_IDS.includes(id));
+/** The groups whose settings save by themselves, as soon as they change. */
+type SavingGroup = "general" | "security";
 
 const Settings = observer(() => {
   const { t } = useTranslation(["settings", "common"]);
   const navigate = useNavigate();
   const location = useLocation();
-  // A navigation can name the category to open (see ConnectionBadge and the
-  // dApp sessions page); anything else falls back to the remembered one.
+  const isPhone = useIsMobile();
+  // A navigation can name the category to open (see ConnectionBadge);
+  // anything else falls back to the remembered one.
   const requestedCategory: unknown = isRecord(location.state)
     ? location.state["settingsCategory"]
     : undefined;
   const [hasEncryptedSeeds, setHasEncryptedSeeds] = useState(false);
-  const [seedsChecked, setSeedsChecked] = useState(false);
+  const [canLogOut, setCanLogOut] = useState(false);
+  const [storageChecked, setStorageChecked] = useState(false);
   const [showPinForm, setShowPinForm] = useState(false);
   const [isChangingPin, setIsChangingPin] = useState(false);
   const [changePinError, setChangePinError] = useState<SettingsError | null>(
@@ -123,32 +118,37 @@ const Settings = observer(() => {
     remainingMs: number;
   }>({ isLocked: false, remainingMs: 0 });
   const [attemptsLeft, setAttemptsLeft] = useState(5);
-  const [settingsSaveSuccess, setSettingsSaveSuccess] = useState(false);
-  const [settingsSaveError, setSettingsSaveError] = useState<
-    "settings:saveError" | null
-  >(null);
+  // The group of the last change shows how its save went.
+  const changedIn = useRef<SavingGroup>("general");
+  const [savedIn, setSavedIn] = useState<SavingGroup | null>(null);
+  const [saveFailedIn, setSaveFailedIn] = useState<SavingGroup | null>(null);
   const newPinRef = useRef<PinInputHandle>(null);
   const confirmPinRef = useRef<PinInputHandle>(null);
 
-  // Check for existing encrypted seeds on mount
+  // What this browser holds decides which rows there are. Read once, on mount.
   useEffect(() => {
     const checkSeeds = async () => {
       const hasSeeds = (
         await Promise.all(
-          configuredNetworks().map((blockchain) =>
+          profileNetworks().map((blockchain) =>
             StorageUtil.hasEncryptedSeeds(blockchain),
           ),
         )
       ).some(Boolean);
       setHasEncryptedSeeds(hasSeeds);
     };
-    void checkSeeds()
-      .catch((error: unknown) => {
+    const checkLogout = async () => {
+      if (isDesktop || isInNativeApp()) return;
+      setCanLogOut((await logoutRemoves()) !== "nothing");
+    };
+    void Promise.all([
+      checkSeeds().catch((error: unknown) => {
         logger.error("Failed to check encrypted seeds:", error);
-      })
-      .finally(() => {
-        setSeedsChecked(true);
-      });
+      }),
+      checkLogout(),
+    ]).finally(() => {
+      setStorageChecked(true);
+    });
   }, []);
 
   // Check and update lockout status
@@ -198,8 +198,8 @@ const Settings = observer(() => {
   });
 
   const onSubmit = useCallback(async (data: SettingsFormValues) => {
-    setSettingsSaveSuccess(false);
-    setSettingsSaveError(null);
+    setSavedIn(null);
+    setSaveFailedIn(null);
     try {
       // Convert minutes to milliseconds for storage
       const settingsToSave = {
@@ -208,9 +208,9 @@ const Settings = observer(() => {
       };
       await StorageUtil.setWalletSettings(settingsToSave);
       lastSavedTimerRef.current = data.autoLockTimeout;
-      setSettingsSaveSuccess(true);
+      setSavedIn(changedIn.current);
     } catch (_error) {
-      setSettingsSaveError("settings:saveError");
+      setSaveFailedIn(changedIn.current);
     }
   }, []);
 
@@ -231,7 +231,7 @@ const Settings = observer(() => {
       if (invalid && !sanitizeTimer) {
         void form.trigger("autoLockTimeout").catch((error: unknown) => {
           logger.error("Failed to validate wallet settings:", error);
-          setSettingsSaveError("settings:saveError");
+          setSaveFailedIn(changedIn.current);
         });
         return;
       }
@@ -244,13 +244,18 @@ const Settings = observer(() => {
         .handleSubmit(onSubmit)()
         .catch((error: unknown) => {
           logger.error("Failed to submit wallet settings:", error);
-          setSettingsSaveError("settings:saveError");
+          setSaveFailedIn(changedIn.current);
         });
     },
     [form, onSubmit],
   );
 
-  const queueSave = (delayMs: number, sanitizeTimer = false) => {
+  const queueSave = (
+    group: SavingGroup,
+    delayMs: number,
+    sanitizeTimer = false,
+  ) => {
+    changedIn.current = group;
     if (saveTimer.current !== null) {
       window.clearTimeout(saveTimer.current);
     }
@@ -284,16 +289,16 @@ const Settings = observer(() => {
     };
   }, [flushSave]);
 
-  // Transient "Saved" chip in the Preferences section header
+  // The "Saved" note goes away by itself.
   useEffect(() => {
-    if (!settingsSaveSuccess) return;
+    if (!savedIn) return;
     const timeout = setTimeout(() => {
-      setSettingsSaveSuccess(false);
+      setSavedIn(null);
     }, 2500);
     return () => {
       clearTimeout(timeout);
     };
-  }, [settingsSaveSuccess]);
+  }, [savedIn]);
 
   // Change PIN form
   const changePinForm = useForm<ChangePinFormValues>({
@@ -312,7 +317,7 @@ const Settings = observer(() => {
 
     try {
       await rotateStoredSeedPin({
-        blockchains: configuredNetworks(),
+        blockchains: profileNetworks(),
         oldPin: data.currentPin,
         newPin: data.newPin,
       });
@@ -360,306 +365,124 @@ const Settings = observer(() => {
     }
   }
 
-  // Security is browser-only here. Native routes Settings to its
+  // The PIN is browser-only here. Native routes Settings to its
   // request-bound PIN flow, and desktop unlocks with a password
   // (Argon2id); neither uses this PIN.
-  const securitySection =
-    hasEncryptedSeeds && !isDesktop && !isInNativeApp() ? (
-            <SettingsSection
-              title={t("settings:security")}
-              headingId="settings-security-title"
-            >
-              <SettingsRow
-                title={t("settings:changePin")}
-                subtitle={t("settings:changePinHint")}
-                right={
-                  <>
-                    {/* Lockout state must be visible without expanding
-                                                the panel. */}
-                    {pinLockout.isLocked ? (
-                      <span className="text-xs font-medium text-destructive">
-                        {t("settings:locked")}
-                      </span>
-                    ) : hasFailedAttempts() && attemptsLeft < 5 ? (
-                      <span className="text-xs text-yellow-400">
-                        {t("settings:attemptsLeft", { count: attemptsLeft })}
-                      </span>
-                    ) : null}
-                    <ChevronDown
-                      className={cn(
-                        "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
-                        showPinForm && "rotate-180",
-                      )}
-                    />
-                  </>
-                }
-                onClick={() => {
-                  setShowPinForm((open) => !open);
-                }}
-                // Collapsing mid-change would hide the outcome banner.
-                disabled={isChangingPin}
-                ariaExpanded={showPinForm}
-                ariaControls="change-pin-panel"
-              />
-              {showPinForm && (
-                <div id="change-pin-panel" className="pb-4 pt-3">
-                  <Form {...changePinForm}>
-                    <form
-                      onSubmit={(event) => {
-                        void changePinForm
-                          .handleSubmit(onChangePinSubmit)(event)
-                          .catch((error: unknown) => {
-                            logger.error("Error changing PIN:", error);
-                            setChangePinError({ key: "settings:pinError" });
-                          });
-                      }}
-                      className="space-y-4"
-                    >
-                      {pinLockout.isLocked && (
-                        <div
-                          role="alert"
-                          className="rounded-md bg-destructive/15 p-3 text-sm text-destructive"
-                        >
-                          {t("settings:lockout", {
-                            count: Math.ceil(pinLockout.remainingMs / 60000),
-                          })}
-                        </div>
-                      )}
-                      {!pinLockout.isLocked &&
-                        hasFailedAttempts() &&
-                        attemptsLeft > 0 && (
-                          <div
-                            role="status"
-                            className="rounded-md bg-yellow-500/15 p-3 text-sm text-yellow-400"
-                          >
-                            {t("settings:beforeLockout", {
-                              count: attemptsLeft,
-                            })}
-                          </div>
-                        )}
-                      {changePinError && !pinLockout.isLocked && (
-                        <div
-                          role="alert"
-                          className="rounded-md bg-destructive/15 p-3 text-sm text-destructive"
-                        >
-                          {changePinError.message ??
-                            t(changePinError.key, {
-                              count: changePinError.count,
-                            })}
-                        </div>
-                      )}
-                      {changePinSuccess && (
-                        <div
-                          role="status"
-                          className="rounded-md bg-success/15 p-3 text-sm text-success"
-                        >
-                          {t("settings:pinSuccess")}
-                        </div>
-                      )}
+  const usesPin = hasEncryptedSeeds && !isDesktop && !isInNativeApp();
 
-                      <FormField
-                        control={changePinForm.control}
-                        name="currentPin"
-                        render={({ field, fieldState }) => (
-                          <FormItem>
-                            <FormLabel>{t("settings:currentPin")}</FormLabel>
-                            <FormControl>
-                              <PinInput
-                                value={field.value}
-                                onChange={field.onChange}
-                                placeholder={t("settings:enterCurrentPin")}
-                                error={settingsValidationMessage(
-                                  fieldState.error?.message,
-                                  t,
-                                )}
-                                disabled={isChangingPin || pinLockout.isLocked}
-                                onComplete={() => newPinRef.current?.focus()}
-                              />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
+  const openMark = (
+    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+  );
 
-                      <FormField
-                        control={changePinForm.control}
-                        name="newPin"
-                        render={({ field, fieldState }) => (
-                          <FormItem>
-                            <FormLabel>{t("settings:newPin")}</FormLabel>
-                            <FormControl>
-                              <PinInput
-                                ref={newPinRef}
-                                value={field.value}
-                                onChange={field.onChange}
-                                placeholder={t("settings:enterNewPin")}
-                                error={settingsValidationMessage(
-                                  fieldState.error?.message,
-                                  t,
-                                )}
-                                disabled={isChangingPin || pinLockout.isLocked}
-                                onComplete={() =>
-                                  confirmPinRef.current?.focus()
-                                }
-                              />
-                            </FormControl>
-                            <FormDescription>
-                              {t("settings:pinFormat")}
-                            </FormDescription>
-                          </FormItem>
-                        )}
-                      />
+  // On a phone the bar has no room for it. Wider screens have it in the menu.
+  const logoutHere = isPhone && canLogOut;
 
-                      <FormField
-                        control={changePinForm.control}
-                        name="confirmNewPin"
-                        render={({ field, fieldState }) => (
-                          <FormItem>
-                            <FormLabel>{t("settings:confirmPin")}</FormLabel>
-                            <FormControl>
-                              <PinInput
-                                ref={confirmPinRef}
-                                value={field.value}
-                                onChange={field.onChange}
-                                placeholder={t("settings:enterConfirmPin")}
-                                error={settingsValidationMessage(
-                                  fieldState.error?.message,
-                                  t,
-                                )}
-                                disabled={isChangingPin || pinLockout.isLocked}
-                              />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-
-                      <Button
-                        type="submit"
-                        className="w-full"
-                        disabled={isChangingPin || pinLockout.isLocked}
-                      >
-                        <Shield className="mr-2 h-4 w-4" />
-                        {isChangingPin
-                          ? t("settings:changingPin")
-                          : t("settings:changePin")}
-                      </Button>
-                    </form>
-                  </Form>
-                </div>
+  const changePin = (
+    <>
+      <SettingsRow
+        title={t("settings:changePin")}
+        right={
+          <>
+            {/* Lockout state must be visible without expanding
+                                        the panel. */}
+            {pinLockout.isLocked ? (
+              <span className="text-xs font-medium text-destructive">
+                {t("settings:locked")}
+              </span>
+            ) : hasFailedAttempts() && attemptsLeft < 5 ? (
+              <span className="text-xs text-yellow-400">
+                {t("settings:attemptsLeft", { count: attemptsLeft })}
+              </span>
+            ) : null}
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+                showPinForm && "rotate-180",
               )}
-              <ExportWalletFile />
-            </SettingsSection>
-    ) : null;
-
-  // dApp session management lives with the address book under Connections
-  // (the list keeps its own header + actions); the /dapp-sessions route
-  // mounts the same component for deep links. Desktop never reaches this
-  // page: its Settings entry opens the native settings window (see
-  // utils/navigation).
-  const categories: SettingsCategory[] = [
-    {
-      id: "preferences",
-      label: t("settings:preferences"),
-      content: (
-          <Form {...form}>
-            <SettingsSection
-              title={t("settings:preferences")}
-              headingId="settings-preferences-title"
-              action={
-                settingsSaveSuccess ? (
-                  <span
-                    role="status"
-                    className="flex items-center gap-1 text-xs text-success"
-                  >
-                    <Check className="h-3 w-3" />
-                    {t("settings:saved")}
-                  </span>
-                ) : undefined
-              }
+            />
+          </>
+        }
+        onClick={() => {
+          setShowPinForm((open) => !open);
+        }}
+        // Collapsing mid-change would hide the outcome banner.
+        disabled={isChangingPin}
+        ariaExpanded={showPinForm}
+        ariaControls="change-pin-panel"
+      />
+      {showPinForm && (
+        <div id="change-pin-panel" className="pb-4 pt-3">
+          <Form {...changePinForm}>
+            <form
+              onSubmit={(event) => {
+                void changePinForm
+                  .handleSubmit(onChangePinSubmit)(event)
+                  .catch((error: unknown) => {
+                    logger.error("Error changing PIN:", error);
+                    setChangePinError({ key: "settings:pinError" });
+                  });
+              }}
+              className="space-y-4"
             >
-              <LanguageSettings />
-              <ThemeSettings />
-              {settingsSaveError && (
+              {pinLockout.isLocked && (
                 <div
                   role="alert"
-                  className="bg-destructive/10 py-2 text-xs text-destructive"
+                  className="rounded-md bg-destructive/15 p-3 text-sm text-destructive"
                 >
-                  {t(settingsSaveError)}
+                  {t("settings:lockout", {
+                    count: Math.ceil(pinLockout.remainingMs / 60000),
+                  })}
+                </div>
+              )}
+              {!pinLockout.isLocked &&
+                hasFailedAttempts() &&
+                attemptsLeft > 0 && (
+                  <div
+                    role="status"
+                    className="rounded-md bg-yellow-500/15 p-3 text-sm text-yellow-400"
+                  >
+                    {t("settings:beforeLockout", {
+                      count: attemptsLeft,
+                    })}
+                  </div>
+                )}
+              {changePinError && !pinLockout.isLocked && (
+                <div
+                  role="alert"
+                  className="rounded-md bg-destructive/15 p-3 text-sm text-destructive"
+                >
+                  {changePinError.message ??
+                    t(changePinError.key, {
+                      count: changePinError.count,
+                    })}
+                </div>
+              )}
+              {changePinSuccess && (
+                <div
+                  role="status"
+                  className="rounded-md bg-success/15 p-3 text-sm text-success"
+                >
+                  {t("settings:pinSuccess")}
                 </div>
               )}
 
               <FormField
-                control={form.control}
-                name="autoLockTimeout"
-                render={({ field }) => (
-                  <FormItem className="space-y-0">
-                    <div className="flex items-center gap-3 py-3">
-                      <div className="min-w-0 flex-1">
-                        <FormLabel className="text-sm font-medium">
-                          {t("settings:autoLock")}
-                        </FormLabel>
-                        <FormDescription className="mt-0.5 text-xs">
-                          {t("settings:autoLockHint")}
-                        </FormDescription>
-                      </div>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={1}
-                          max={60}
-                          className="h-9 w-20 shrink-0 text-center"
-                          {...field}
-                          value={
-                            Number.isFinite(field.value) ? field.value : ""
-                          }
-                          onChange={(e) => {
-                            // Empty stays empty while typing (NaN fails
-                            // validation, so nothing is written).
-                            field.onChange(
-                              e.target.value === ""
-                                ? Number.NaN
-                                : Number(e.target.value),
-                            );
-                            queueSave(800);
-                          }}
-                          onBlur={() => {
-                            field.onBlur();
-                            const t = form.getValues("autoLockTimeout");
-                            const invalid =
-                              !Number.isInteger(t) || t < 1 || t > 60;
-                            // Flush a pending save early; leaving the field
-                            // invalid reverts it to the last saved value.
-                            if (invalid || saveTimer.current !== null) {
-                              queueSave(0, true);
-                            }
-                          }}
-                        />
-                      </FormControl>
-                    </div>
-                    <FormMessage className="pb-3 text-xs" />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="showTokensCard"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center gap-3 space-y-0 py-3">
-                    <div className="min-w-0 flex-1">
-                      <FormLabel className="text-sm font-medium">
-                        {t("settings:showTokens")}
-                      </FormLabel>
-                      <FormDescription className="mt-0.5 text-xs">
-                        {t("settings:showTokensHint")}
-                      </FormDescription>
-                    </div>
+                control={changePinForm.control}
+                name="currentPin"
+                render={({ field, fieldState }) => (
+                  <FormItem>
+                    <FormLabel>{t("settings:currentPin")}</FormLabel>
                     <FormControl>
-                      <Switch
-                        checked={preferenceChecked(field.value)}
-                        onCheckedChange={(checked) => {
-                          field.onChange(checked);
-                          queueSave(200, true);
-                        }}
+                      <PinInput
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder={t("settings:enterCurrentPin")}
+                        error={settingsValidationMessage(
+                          fieldState.error?.message,
+                          t,
+                        )}
+                        disabled={isChangingPin || pinLockout.isLocked}
+                        onComplete={() => newPinRef.current?.focus()}
                       />
                     </FormControl>
                   </FormItem>
@@ -667,81 +490,293 @@ const Settings = observer(() => {
               />
 
               <FormField
-                control={form.control}
-                name="showNftsCard"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center gap-3 space-y-0 py-3">
-                    <div className="min-w-0 flex-1">
-                      <FormLabel className="text-sm font-medium">
-                        {t("settings:showNfts")}
-                      </FormLabel>
-                      <FormDescription className="mt-0.5 text-xs">
-                        {t("settings:showNftsHint")}
-                      </FormDescription>
-                    </div>
+                control={changePinForm.control}
+                name="newPin"
+                render={({ field, fieldState }) => (
+                  <FormItem>
+                    <FormLabel>{t("settings:newPin")}</FormLabel>
                     <FormControl>
-                      <Switch
-                        checked={preferenceChecked(field.value)}
-                        onCheckedChange={(checked) => {
-                          field.onChange(checked);
-                          queueSave(200, true);
-                        }}
+                      <PinInput
+                        ref={newPinRef}
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder={t("settings:enterNewPin")}
+                        error={settingsValidationMessage(
+                          fieldState.error?.message,
+                          t,
+                        )}
+                        disabled={isChangingPin || pinLockout.isLocked}
+                        onComplete={() =>
+                          confirmPinRef.current?.focus()
+                        }
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t("settings:pinFormat")}
+                    </FormDescription>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={changePinForm.control}
+                name="confirmNewPin"
+                render={({ field, fieldState }) => (
+                  <FormItem>
+                    <FormLabel>{t("settings:confirmPin")}</FormLabel>
+                    <FormControl>
+                      <PinInput
+                        ref={confirmPinRef}
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder={t("settings:enterConfirmPin")}
+                        error={settingsValidationMessage(
+                          fieldState.error?.message,
+                          t,
+                        )}
+                        disabled={isChangingPin || pinLockout.isLocked}
                       />
                     </FormControl>
                   </FormItem>
                 )}
               />
-            </SettingsSection>
+
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={isChangingPin || pinLockout.isLocked}
+              >
+                <Shield className="mr-2 h-4 w-4" />
+                {isChangingPin
+                  ? t("settings:changingPin")
+                  : t("settings:changePin")}
+              </Button>
+            </form>
           </Form>
-      ),
-    },
+        </div>
+      )}
+    </>
+  );
+
+  const savedNote = (group: SavingGroup): ReactNode =>
+    savedIn === group && (
+      <span
+        role="status"
+        className="flex items-center gap-1 text-xs text-success"
+      >
+        <Check className="h-3 w-3" />
+        {t("settings:saved")}
+      </span>
+    );
+  const saveFailure = (group: SavingGroup): ReactNode =>
+    saveFailedIn === group && (
+      <div
+        role="alert"
+        className="bg-destructive/10 py-2 text-xs text-destructive"
+      >
+        {t("settings:saveError")}
+      </div>
+    );
+
+  // Desktop never reaches this page: its Settings entry opens the native
+  // settings window (see utils/navigation).
+  const categories: SettingsCategory[] = [
     {
-      id: "network",
-      label: t("settings:network"),
-      content: <NetworkSettings />,
-    },
-    {
-      id: "connections",
-      label: t("settings:connections"),
+      id: "general",
+      label: t("settings:general"),
       content: (
+        <Form {...form}>
           <SettingsSection
-            title={t("settings:connections")}
-            headingId="settings-connections-title"
+            title={t("settings:general")}
+            headingId="settings-general-title"
+            action={savedNote("general")}
           >
-            <SettingsRow
-              title={t("settings:addressBook")}
-              subtitle={t("settings:addressBookHint")}
-              right={
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-              }
-              onClick={() => {
-                void Promise.resolve(navigate(ROUTES.ADDRESS_BOOK)).catch(
-                  (error: unknown) => {
-                    logger.error("Failed to open address book:", error);
-                  },
-                );
-              }}
+            <LanguageSettings />
+            <ThemeSettings />
+            {saveFailure("general")}
+            <FormField
+              control={form.control}
+              name="showTokensCard"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center gap-3 space-y-0 py-3">
+                  <div className="min-w-0 flex-1">
+                    <FormLabel className="text-sm font-medium">
+                      {t("settings:showTokens")}
+                    </FormLabel>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={preferenceChecked(field.value)}
+                      onCheckedChange={(checked) => {
+                        field.onChange(checked);
+                        queueSave("general", 200, true);
+                      }}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
             />
-            <DAppSessionsList rows />
+
+            <FormField
+              control={form.control}
+              name="showNftsCard"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center gap-3 space-y-0 py-3">
+                  <div className="min-w-0 flex-1">
+                    <FormLabel className="text-sm font-medium">
+                      {t("settings:showNfts")}
+                    </FormLabel>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={preferenceChecked(field.value)}
+                      onCheckedChange={(checked) => {
+                        field.onChange(checked);
+                        queueSave("general", 200, true);
+                      }}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            <NetworkSettings />
           </SettingsSection>
+        </Form>
       ),
     },
-    ...(securitySection
+    {
+      id: "security",
+      label: t("settings:security"),
+      content: (
+        <Form {...form}>
+          <SettingsSection
+            title={t("settings:security")}
+            headingId="settings-security-title"
+            action={savedNote("security")}
+          >
+            {saveFailure("security")}
+            <FormField
+              control={form.control}
+              name="autoLockTimeout"
+              render={({ field }) => (
+                <FormItem className="space-y-0">
+                  <div className="flex items-center gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <FormLabel className="text-sm font-medium">
+                        {t("settings:autoLock")}
+                      </FormLabel>
+                      <FormDescription className="mt-0.5 text-xs">
+                        {t("settings:autoLockHint")}
+                      </FormDescription>
+                    </div>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={60}
+                        className="h-9 w-20 shrink-0 text-center"
+                        {...field}
+                        value={
+                          Number.isFinite(field.value) ? field.value : ""
+                        }
+                        onChange={(e) => {
+                          // Empty stays empty while typing (NaN fails
+                          // validation, so nothing is written).
+                          field.onChange(
+                            e.target.value === ""
+                              ? Number.NaN
+                              : Number(e.target.value),
+                          );
+                          queueSave("security", 800);
+                        }}
+                        onBlur={() => {
+                          field.onBlur();
+                          const t = form.getValues("autoLockTimeout");
+                          const invalid =
+                            !Number.isInteger(t) || t < 1 || t > 60;
+                          // Flush a pending save early; leaving the field
+                          // invalid reverts it to the last saved value.
+                          if (invalid || saveTimer.current !== null) {
+                            queueSave("security", 0, true);
+                          }
+                        }}
+                      />
+                    </FormControl>
+                  </div>
+                  <FormMessage className="pb-3 text-xs" />
+                </FormItem>
+              )}
+            />
+            {usesPin && changePin}
+          </SettingsSection>
+        </Form>
+      ),
+    },
+    ...(usesPin || logoutHere
       ? [
           {
-            id: "security",
-            label: t("settings:security"),
-            content: securitySection,
+            id: "data",
+            label: t("settings:data"),
+            content: (
+              <SettingsSection
+                title={t("settings:data")}
+                headingId="settings-data-title"
+              >
+                {usesPin && <ExportWalletFile />}
+                {logoutHere && (
+                  <LogoutQuestion>
+                    {(onLogout) => (
+                      <SettingsRow
+                        title={t("common:logout")}
+                        subtitle={t("settings:logoutHint")}
+                        right={openMark}
+                        onClick={onLogout}
+                      />
+                    )}
+                  </LogoutQuestion>
+                )}
+              </SettingsSection>
+            ),
           },
         ]
       : []),
+    {
+      id: "about",
+      label: t("settings:about"),
+      content: (
+        <SettingsSection
+          title={t("settings:about")}
+          headingId="settings-about-title"
+        >
+          <SettingsRow
+            title={t("settings:version")}
+            right={
+              <span className="shrink-0 text-sm text-muted-foreground">
+                {APP_VERSION}
+              </span>
+            }
+          />
+          <SettingsRow
+            title={t("settings:legalPages")}
+            right={openMark}
+            onClick={() => {
+              void Promise.resolve(navigate(ROUTES.LEGAL)).catch(
+                (error: unknown) => {
+                  logger.error("Failed to open the legal pages:", error);
+                },
+              );
+            }}
+          />
+        </SettingsSection>
+      ),
+    },
   ];
 
   // The lockout and attempts-left state shows in the Change PIN row, and as
   // one line at the top of the page so it is visible in every layout without
   // opening a category.
   const lockoutNotice =
-    securitySection === null ? null : pinLockout.isLocked ? (
+    !usesPin ? null : pinLockout.isLocked ? (
       <p role="status" className="mb-4 text-sm text-destructive">
         {t("settings:lockout", {
           count: Math.ceil(pinLockout.remainingMs / 60000),
@@ -766,7 +801,7 @@ const Settings = observer(() => {
           requested={
             typeof requestedCategory === "string" ? requestedCategory : undefined
           }
-          pending={!seedsChecked}
+          pending={!storageChecked}
           footer={<DonationLine className="mt-10 lg:col-start-2 lg:mt-0" />}
         />
       </PageShell>

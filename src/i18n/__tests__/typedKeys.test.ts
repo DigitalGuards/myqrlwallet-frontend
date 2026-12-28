@@ -7,7 +7,7 @@ it("rejects missing and misspelled keys, including calls with a default value", 
     import { i18n } from './index';
     const t = i18n.getFixedT('en', 'home');
     t('activeAccount');
-    i18n.getFixedT('en', 'creation')('title');
+    i18n.getFixedT('en', 'creation')('subtitle');
     i18n.getFixedT('en', 'nfts')('pinRequired');
     i18n.getFixedT('en', 'creation')('missingCreation');
     i18n.getFixedT('en', 'nfts')('missingNft', { defaultValue: 'fallback' });

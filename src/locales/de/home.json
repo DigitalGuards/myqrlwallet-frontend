@@ -6,7 +6,6 @@
   "setupLocal": "Die Verbindung zur Blockchain steht. Ein neues Konto erstellen oder ein bestehendes Konto importieren.",
   "setupWeb": "Die Verbindung zur Blockchain steht. Ein neues Konto erstellen, ein bestehendes importieren oder eine bereits genutzte Wallet verbinden: eine Browser-Erweiterung oder die mobile MyQRLWallet-App.",
   "scan": "QR-Code scannen",
-  "transfer": "Überweisen",
   "history": "Verlauf",
   "receive": "Empfangen",
   "receiveQuanta": "Quanta empfangen",

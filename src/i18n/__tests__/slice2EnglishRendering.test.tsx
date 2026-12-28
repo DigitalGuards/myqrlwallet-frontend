@@ -1013,9 +1013,9 @@ it("AccountList with all account cards", async () => {
 });
 
 it.each([
-  ["Account List", <AccountList />],
-  ["Transfer", <Transfer />],
-  ["Address Book", <AddressBook />],
+  ["Accounts", <AccountList />],
+  ["Send", <Transfer />],
+  ["Contacts", <AddressBook />],
   ["Transaction History", <TransactionHistory />],
   [
     "Transaction Completed",

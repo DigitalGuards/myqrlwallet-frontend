@@ -165,12 +165,12 @@ const Home = observer(() => {
                       />
                     </CardContent>
                     {/* Narrow phones wrap Receive onto its own row, so
-                          Transfer stays inside the card. */}
+                          Send stays inside the card. */}
                     <CardFooter className="flex-wrap justify-end gap-2">
                       <Link className="flex-1" to={ROUTES.TRANSFER}>
                         <Button className="w-full px-3 sm:px-4" type="button">
                           <Send className="mr-2 h-4 w-4" />
-                          {t("home:transfer")}
+                          {t("common:send")}
                         </Button>
                       </Link>
                       <Button

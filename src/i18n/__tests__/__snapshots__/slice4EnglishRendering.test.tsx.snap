@@ -63,7 +63,7 @@ exports[`Telegram rejected 1`] = `
 exports[`empty sessions and QR 1`] = `
 {
   "labels": [],
-  "text": "dApp connectionsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Connect a dAppPaste a connection code from a dApp's pairing dialog.No dApps connectedClick "Open web wallet" in a dApp pairing dialog, or paste its connection code above.Account QR codeScan to open in Explorer",
+  "text": "dAppsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Connect a dAppPaste a connection code from a dApp's pairing dialog.No dApps connectedClick "Open web wallet" in a dApp pairing dialog, or paste its connection code above.Account QR codeScan to open in Explorer",
   "title": "Account QR Code | MyQRLWallet",
 }
 `;
@@ -78,8 +78,8 @@ exports[`session banner and list connected 1`] = `
       ],
     ],
   ],
-  "text": "Example dAppConnectedDisconnectdApp connectionsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppConnectedhttps://dapp.exampleQaaaaaaaa...aaaaaaaa...aaaaaaaaShow fullConnected 11/14/2023Disconnect",
-  "title": "dApp Connections | MyQRLWallet",
+  "text": "Example dAppConnectedDisconnectdAppsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppConnectedhttps://dapp.exampleQaaaaaaaa...aaaaaaaa...aaaaaaaaShow fullConnected 11/14/2023Disconnect",
+  "title": "dApps | MyQRLWallet",
 }
 `;
 
@@ -93,8 +93,8 @@ exports[`session banner and list connecting 1`] = `
       ],
     ],
   ],
-  "text": "Example dAppConnecting...DisconnectdApp connectionsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppConnecting...https://dapp.exampleQaaaaaaaa...aaaaaaaa...aaaaaaaaShow fullConnected 11/14/2023Disconnect",
-  "title": "dApp Connections | MyQRLWallet",
+  "text": "Example dAppConnecting...DisconnectdAppsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppConnecting...https://dapp.exampleQaaaaaaaa...aaaaaaaa...aaaaaaaaShow fullConnected 11/14/2023Disconnect",
+  "title": "dApps | MyQRLWallet",
 }
 `;
 
@@ -108,8 +108,8 @@ exports[`session banner and list disconnected 1`] = `
       ],
     ],
   ],
-  "text": "Example dAppOffline, retries laterDisconnectdApp connectionsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppOffline, retries laterhttps://dapp.exampleQaaaaaaaa...aaaaaaaa...aaaaaaaaShow fullConnected 11/14/2023Disconnect",
-  "title": "dApp Connections | MyQRLWallet",
+  "text": "Example dAppOffline, retries laterDisconnectdAppsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppOffline, retries laterhttps://dapp.exampleQaaaaaaaa...aaaaaaaa...aaaaaaaaShow fullConnected 11/14/2023Disconnect",
+  "title": "dApps | MyQRLWallet",
 }
 `;
 
@@ -123,8 +123,8 @@ exports[`session banner and list key_exchange 1`] = `
       ],
     ],
   ],
-  "text": "Example dAppExchanging keys...DisconnectdApp connectionsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppExchanging keys...https://dapp.exampleQaaaaaaaa...aaaaaaaa...aaaaaaaaShow fullConnected 11/14/2023Disconnect",
-  "title": "dApp Connections | MyQRLWallet",
+  "text": "Example dAppExchanging keys...DisconnectdAppsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppExchanging keys...https://dapp.exampleQaaaaaaaa...aaaaaaaa...aaaaaaaaShow fullConnected 11/14/2023Disconnect",
+  "title": "dApps | MyQRLWallet",
 }
 `;
 
@@ -138,8 +138,8 @@ exports[`session banner and list reconnecting 1`] = `
       ],
     ],
   ],
-  "text": "Example dAppReconnecting...DisconnectdApp connectionsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppReconnecting...https://dapp.exampleQaaaaaaaa...aaaaaaaa...aaaaaaaaShow fullConnected 11/14/2023Disconnect",
-  "title": "dApp Connections | MyQRLWallet",
+  "text": "Example dAppReconnecting...DisconnectdAppsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppReconnecting...https://dapp.exampleQaaaaaaaa...aaaaaaaa...aaaaaaaaShow fullConnected 11/14/2023Disconnect",
+  "title": "dApps | MyQRLWallet",
 }
 `;
 

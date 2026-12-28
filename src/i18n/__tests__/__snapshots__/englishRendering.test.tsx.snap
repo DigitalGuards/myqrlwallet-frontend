@@ -89,7 +89,7 @@ exports[`preserves origin/dev English: AppSidebar 1`] = `
       ],
     ],
   ],
-  "text": "WalletsSendContactsSettingsLog out",
+  "text": "MyQRLWalletHomeAccountsSendToolsContactsdAppsCreate a tokenSettingsLog out",
 }
 `;
 
@@ -142,7 +142,7 @@ exports[`preserves origin/dev English: DAppSessionsList 1`] = `
       ],
     ],
   ],
-  "text": "dApp connectionsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppConnectedhttps://dapp.exampleQ11111111...11111111...11111111Show fullConnected 1/1/1970DisconnectExample dAppReconnecting...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppConnecting...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppExchanging keys...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppOffline, retries laterhttps://dapp.exampleNo account sharedConnected 1/1/1970Disconnect",
+  "text": "Connect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppConnectedhttps://dapp.exampleQ11111111...11111111...11111111Show fullConnected 1/1/1970DisconnectExample dAppReconnecting...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppConnecting...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppExchanging keys...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppOffline, retries laterhttps://dapp.exampleNo account sharedConnected 1/1/1970Disconnect",
 }
 `;
 
@@ -224,7 +224,7 @@ exports[`preserves origin/dev English: ExportWalletFile with its active account 
       ],
     ],
   ],
-  "text": "Export Wallet FileDownload the active account as an encrypted wallet fileExports Q11111111...11111111...11111111Show full as an encrypted wallet file readable by this wallet and the MyQRLWallet browser extension. Confirm with your PIN, then set a strong password for the file itself.Wallet PINFile PasswordAt least 8 characters with uppercase, lowercase, number, and special characterConfirm File PasswordExport Wallet File",
+  "text": "Export wallet fileYour account as an encrypted fileExports Q11111111...11111111...11111111Show full as an encrypted wallet file readable by this wallet and the MyQRLWallet browser extension. Confirm with your PIN, then set a strong password for the file itself.Wallet PINFile PasswordAt least 8 characters with uppercase, lowercase, number, and special characterConfirm File PasswordExport wallet file",
 }
 `;
 
@@ -238,7 +238,7 @@ exports[`preserves origin/dev English: ExtensionPickerDialog and Dialog 1`] = `
 exports[`preserves origin/dev English: Footer 1`] = `
 {
   "labels": [],
-  "text": "HomePrivacyTermsLegalExplorer",
+  "text": "PrivacyTermsLegalExplorer",
 }
 `;
 
@@ -308,14 +308,14 @@ exports[`preserves origin/dev English: Home 1`] = `
       ],
     ],
   ],
-  "text": "Active accountTESTNET123.00QuantaQ11111111...11111111Show fullTransferHistoryReceiveTokensNameSymbolToken AddressBalanceActionsExample tokenEXQ11111111...11111111Show fullCopy1.2345NFTs1 collectionExample collection1 item · ERC-721 · Q11111111...11111111...11111111",
+  "text": "Active accountTESTNET123.00QuantaQ11111111...11111111Show fullSendHistoryReceiveTokensNameSymbolToken AddressBalanceActionsExample tokenEXQ11111111...11111111Show fullCopy1.2345NFTs1 collectionExample collection1 item · ERC-721 · Q11111111...11111111...11111111",
 }
 `;
 
 exports[`preserves origin/dev English: MobileNav 1`] = `
 {
   "labels": [],
-  "text": "SendWalletsContactsSettingsLog out",
+  "text": "HomeAccountsToolsSettings",
 }
 `;
 
@@ -414,12 +414,6 @@ exports[`preserves origin/dev English: PIN fields and validation 1`] = `
     [
       [
         "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
         "PIN digit 1",
       ],
     ],
@@ -532,7 +526,7 @@ exports[`preserves origin/dev English: PIN fields and validation 1`] = `
       ],
     ],
   ],
-  "text": "SettingsPreferencesThemeChoose the color theme of the walletDarkLightSystemAuto-lock TimerLock the wallet after this many minutes of inactivityShow Tokens CardDisplay the Tokens section on the Home pageShow NFTs CardDisplay the NFT collection section on the Home pageNetworkMainnetTestnetConnectionsAddress BookManage saved recipients for quick transfersdApp connectionsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppConnectedhttps://dapp.exampleQ11111111...11111111...11111111Show fullConnected 1/1/1970DisconnectExample dAppReconnecting...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppConnecting...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppExchanging keys...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppOffline, retries laterhttps://dapp.exampleNo account sharedConnected 1/1/1970DisconnectSecurityChange PINChange your wallet PIN used to encrypt your seedsCurrent PINNew PINPIN must be 4-6 digitsConfirm New PINChange PINExport Wallet FileDownload the active account as an encrypted wallet fileQRL 1.0 donation addressQ010600f1aa482a9f0ef3f5bc1f31c11a2e4a5632820e0ef74c0aa139d1b0efeabbda19fff05d22",
+  "text": "SettingsGeneralThemeChoose the color theme of the walletDarkLightSystemShow tokens on HomeShow NFTs on HomeNetworkMainnetTestnetSecurityLog out afterMinutes without use. Removes this wallet from this browser.Change PINCurrent PINNew PINPIN must be 4-6 digitsConfirm New PINChange PINDataExport wallet fileYour account as an encrypted fileAboutVersion1.2.3Privacy, terms and legalQRL 1.0 donation addressQ010600f1aa482a9f0ef3f5bc1f31c11a2e4a5632820e0ef74c0aa139d1b0efeabbda19fff05d22",
 }
 `;
 
@@ -630,17 +624,11 @@ exports[`preserves origin/dev English: Settings 1`] = `
     [
       [
         "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
         "Copy QRL 1.0 donation address",
       ],
     ],
   ],
-  "text": "SettingsPreferencesThemeChoose the color theme of the walletDarkLightSystemAuto-lock TimerLock the wallet after this many minutes of inactivityShow Tokens CardDisplay the Tokens section on the Home pageShow NFTs CardDisplay the NFT collection section on the Home pageNetworkMainnetTestnetConnectionsAddress BookManage saved recipients for quick transfersdApp connectionsdApps paired with this wallet over the end-to-end encrypted QRL Connect relay.Disconnect allConnect a dAppPaste a connection code from a dApp's pairing dialog.Example dAppConnectedhttps://dapp.exampleQ11111111...11111111...11111111Show fullConnected 1/1/1970DisconnectExample dAppReconnecting...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppConnecting...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppExchanging keys...https://dapp.exampleNo account sharedConnected 1/1/1970DisconnectExample dAppOffline, retries laterhttps://dapp.exampleNo account sharedConnected 1/1/1970DisconnectSecurityChange PINChange your wallet PIN used to encrypt your seedsExport Wallet FileDownload the active account as an encrypted wallet fileQRL 1.0 donation addressQ010600f1aa482a9f0ef3f5bc1f31c11a2e4a5632820e0ef74c0aa139d1b0efeabbda19fff05d22",
+  "text": "SettingsGeneralThemeChoose the color theme of the walletDarkLightSystemShow tokens on HomeShow NFTs on HomeNetworkMainnetTestnetSecurityLog out afterMinutes without use. Removes this wallet from this browser.Change PINDataExport wallet fileYour account as an encrypted fileAboutVersion1.2.3Privacy, terms and legalQRL 1.0 donation addressQ010600f1aa482a9f0ef3f5bc1f31c11a2e4a5632820e0ef74c0aa139d1b0efeabbda19fff05d22",
 }
 `;
 

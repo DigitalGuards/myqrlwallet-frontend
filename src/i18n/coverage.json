@@ -3,6 +3,7 @@
   "src/components/Core/Header/",
   "src/components/Core/Body/Home/",
   "src/components/Core/Body/Settings/",
+  "src/components/Core/Body/Tools/",
   "src/components/Core/Body/Tokens/",
   "src/components/UI/AddressDisclosure.tsx",
   "src/components/UI/QrlAddress.tsx",

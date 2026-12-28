@@ -75,7 +75,7 @@ export function SendStatus({
           {title}
         </span>
       }
-      seoTitle={t("transfer:title")}
+      seoTitle={t("common:send")}
     >
       <Card className="w-full">
         <CardContent className="space-y-6 pt-6">

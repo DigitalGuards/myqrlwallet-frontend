@@ -1,5 +1,4 @@
 {
-  "title": "转账",
   "subtitle": "向其他钱包发送 Quanta 或代币",
   "noAccount": "转账前需要导入账户。",
   "importAccount": "导入账户",
@@ -13,7 +12,6 @@
   "viewExplorer": "在区块浏览器中查看",
   "sendTo": "发送至",
   "recipientPlaceholder": "QRL 地址或 QNS 名称",
-  "addressBook": "地址簿",
   "scanQr": "扫描二维码",
   "scanning": "正在扫描 QRL 地址...",
   "scanned": "已扫描: {{address}}",

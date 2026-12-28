@@ -163,6 +163,8 @@ jest.mock("@/services/dappConnect/DAppConnectService", () => ({
   DAppConnectService: {},
 }));
 let mockHistoryRows: HistoryRow[] = [];
+// jsdom has no matchMedia.
+jest.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 jest.mock("@/hooks/useTransactionHistory", () => ({
   useTransactionHistory: () => ({
     transactions: mockHistoryRows,
@@ -465,7 +467,7 @@ it.each([
 
 it("preserves origin/dev English: ExportWalletFile with its active account", async () => {
   await show(<ExportWalletFile />);
-  fireEvent.click(screen.getByRole("button", { name: /Export Wallet File/ }));
+  fireEvent.click(screen.getByRole("button", { name: /Export wallet file/ }));
   englishSnapshot();
 });
 

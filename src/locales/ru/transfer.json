@@ -1,5 +1,4 @@
 {
-  "title": "Перевод",
   "subtitle": "Отправьте Quanta или токены на другой кошелёк",
   "noAccount": "Перед переводом необходимо импортировать аккаунт.",
   "importAccount": "Импортировать аккаунт",
@@ -13,7 +12,6 @@
   "viewExplorer": "В эксплорере",
   "sendTo": "Отправить",
   "recipientPlaceholder": "Адрес QRL или имя QNS",
-  "addressBook": "Адресная книга",
   "scanQr": "Сканировать QR-код",
   "scanning": "Сканирование адреса QRL...",
   "scanned": "Отсканировано: {{address}}",

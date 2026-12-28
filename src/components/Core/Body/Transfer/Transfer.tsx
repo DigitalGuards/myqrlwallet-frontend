@@ -11,6 +11,7 @@ import { renderValue, toNumber, toTemplateString } from "@/utils/guards";
 import { reportError } from "@/utils/reportError";
 import { unsignedQuantity } from "@/utils/transactionHistory";
 import { PinVerificationError, verifyPinWithLimit } from "@/utils/crypto/verifyPinWithLimit";
+import { RouteBack } from "@/components/Core/Layout/PageBack";
 import { PageShell } from "@/components/Core/Layout/PageShell";
 import { Button } from "@/components/UI/Button";
 import { ShinyButton } from "@/components/UI/ShinyButton";
@@ -407,7 +408,12 @@ const Transfer = observer(() => {
   if (!accountAddress) {
     return (
       <>
-        <PageShell title={t("transfer:title")} subtitle={t("transfer:subtitle")} seoTitle={t("transfer:title")}>
+        <PageShell
+          title={t("common:send")}
+          subtitle={t("transfer:subtitle")}
+          seoTitle={t("common:send")}
+          back={<RouteBack route={ROUTES.TRANSFER} />}
+        >
             <Card className="w-full">
               <CardContent className="pt-6">
                 <div className="flex flex-col items-center justify-center p-8 text-center">
@@ -854,7 +860,12 @@ const Transfer = observer(() => {
   // Main Form
   return (
     <>
-      <PageShell title={t("transfer:title")} subtitle={t("transfer:subtitle")} seoTitle={t("transfer:title")}>
+      <PageShell
+        title={t("common:send")}
+        subtitle={t("transfer:subtitle")}
+        seoTitle={t("common:send")}
+        back={<RouteBack route={ROUTES.TRANSFER} disabled={isSubmitting} />}
+      >
           <Form {...form}>
             <form className="w-full" onSubmit={(event) => {
               handleSubmit(onSubmit)(event).catch((error: unknown) => {
@@ -937,9 +948,9 @@ const Transfer = observer(() => {
                     <div className="text-sm text-muted-foreground">
                       <Trans t={t} i18nKey="transfer:available" components={{ balance: <span className="font-numeric">{getOptimalTokenBalance(accountBalance, assetSymbol)}</span> }} />
                     </div>
-                    <div className="flex gap-4">
+                    <div className="flex flex-wrap gap-4">
                       <Button
-                        className="w-full"
+                        className="flex-auto"
                         type="button"
                         variant="outline"
                         onClick={() => {
@@ -953,7 +964,7 @@ const Transfer = observer(() => {
                       </Button>
                       {explorerUrl && (
                         <Button
-                          className="w-full"
+                          className="flex-auto"
                           type="button"
                           variant="outline"
                           onClick={onViewInExplorer}
@@ -993,7 +1004,7 @@ const Transfer = observer(() => {
                               onClick={() => { setAddressBookOpen(true); }}
                               disabled={isSubmitting || isScanning}
                               className={`absolute ${isInNativeApp() ? "right-9" : "right-2"} top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-accent transition-colors disabled:opacity-50`}
-                              title={t("transfer:addressBook")}
+                              title={t("common:contacts")}
                             >
                               <BookUser className="h-5 w-5 text-muted-foreground hover:text-foreground" />
                             </button>

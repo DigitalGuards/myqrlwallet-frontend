@@ -67,9 +67,9 @@ const CreateToken = observer(() => {
   return (
     <>
       <PageShell
-        title={t("creation:title")}
+        title={t("common:createToken")}
         subtitle={t("creation:subtitle")}
-        seoTitle={t("creation:seoTitle")}
+        seoTitle={t("common:createToken")}
         back={
           <RouteBack route={ROUTES.CREATE_TOKEN} disabled={isSubmitting} />
         }

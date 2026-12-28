@@ -30,12 +30,12 @@ const AccountList = observer(() => {
   return (
     <>
       <SEO
-        title={t("accounts:seoTitle")}
+        title={t("common:accounts")}
         description={t("accounts:seoDescription")}
         keywords={t("accounts:seoKeywords")}
       />
       <PageShell
-        title={noActiveAccount ? t("accounts:start") : t("accounts:title")}
+        title={noActiveAccount ? t("accounts:start") : t("common:accounts")}
         subtitle={noActiveAccount ? t(accountSetupDescription()) : undefined}
       >
         <div className="flex flex-col gap-4 md:gap-8">
