@@ -8,20 +8,21 @@ import { ROUTES, type RoutePath } from "./routes";
  * Which pages show a Back control, and where it goes when nothing came
  * before.
  *
- * Menu destinations (the pages the sidebar and the mobile navigation link
+ * Menu destinations (the pages both the side menu and the phone's bar link
  * to) show no Back: the menu is their navigation. Every other wallet page is
  * a sub-page, reached from inside another page. Its Back returns to the
  * previous in-app screen, and when there is none (a deep link, a fresh load,
  * a reload) it goes to the parent named here. Parents always lead to a menu
  * destination, so following them never loops.
+ *
+ * The side menu has room for more pages than the bar. Those pages show Back
+ * on a phone only.
  */
 
 /** Where the wallet runs: the hosted web page, the desktop app or the phone app. */
 export type BackPlatform = "web" | "desktop" | "app";
 
 export interface BackContext {
-  /** Detected from the running build when left out. */
-  readonly platform?: BackPlatform;
   /** True once the wallet holds an account. */
   readonly hasWallet?: boolean;
 }
@@ -30,8 +31,6 @@ export interface BackContext {
 export interface PageBackConfig {
   /** Where Back goes when no earlier in-app screen was recorded. */
   readonly fallback: string;
-  /** Router location state sent along when Back goes to the fallback. */
-  readonly fallbackState?: unknown;
   /** Holds Back while an action runs or a step must be finished first. */
   readonly disabled?: boolean;
   /**
@@ -39,6 +38,8 @@ export interface PageBackConfig {
    * still goes where it would, and holds while `disabled` holds.
    */
   readonly hidden?: boolean;
+  /** Shows the control below the side menu's width only. */
+  readonly phoneOnly?: boolean;
   /**
    * Replaces the walk back, for a page that keeps its own way back (the NFT
    * detail page returns to its collection view). Android back still walks
@@ -50,6 +51,8 @@ export interface PageBackConfig {
 }
 
 export interface PageBackOptions extends BackContext {
+  /** Detected from the running build when left out. */
+  readonly platform?: BackPlatform;
   readonly disabled?: boolean;
   readonly hidden?: boolean;
   readonly onBack?: () => void;
@@ -94,11 +97,11 @@ export function historyIndex(): number | undefined {
 }
 
 type ParentRule =
-  | string
+  | RoutePath
   | null
-  | ((context: BackContext) => string | null);
+  | ((context: BackContext) => RoutePath | null);
 
-const walletsOrOnboarding = ({ hasWallet = false }: BackContext): string =>
+const walletsOrOnboarding = ({ hasWallet = false }: BackContext): RoutePath =>
   // Before the first account exists, Home is the onboarding page.
   hasWallet ? ROUTES.ACCOUNT_LIST : ROUTES.HOME;
 
@@ -106,22 +109,15 @@ const walletsOrOnboarding = ({ hasWallet = false }: BackContext): string =>
 const PARENTS: Readonly<Record<RoutePath, ParentRule>> = {
   [ROUTES.HOME]: null,
   [ROUTES.ACCOUNT_LIST]: null,
-  [ROUTES.TRANSFER]: null,
-  [ROUTES.ADDRESS_BOOK]: null,
+  [ROUTES.TOOLS]: null,
   [ROUTES.SETTINGS]: null,
-  // A sidebar item on desktop. The web wallet reaches it after a dApp
-  // connects and lists the same sessions in Settings. The phone app's
-  // Settings is a native screen, so its way back is Home.
-  [ROUTES.DAPP_SESSIONS]: ({ platform = currentBackPlatform() }) =>
-    platform === "desktop"
-      ? null
-      : platform === "app"
-        ? ROUTES.HOME
-        : ROUTES.SETTINGS,
+  [ROUTES.TRANSFER]: ROUTES.HOME,
+  [ROUTES.ADDRESS_BOOK]: ROUTES.TOOLS,
+  [ROUTES.DAPP_SESSIONS]: ROUTES.TOOLS,
+  [ROUTES.CREATE_TOKEN]: ROUTES.TOOLS,
   [ROUTES.CREATE_ACCOUNT]: walletsOrOnboarding,
   [ROUTES.IMPORT_ACCOUNT]: walletsOrOnboarding,
   [ROUTES.ADD_ACCOUNT]: ROUTES.ACCOUNT_LIST,
-  [ROUTES.CREATE_TOKEN]: ROUTES.HOME,
   [ROUTES.TOKEN_STATUS]: ROUTES.HOME,
   [ROUTES.QR_VIEW]: ROUTES.HOME,
   [ROUTES.TRANSACTION_HISTORY]: ROUTES.HOME,
@@ -140,11 +136,19 @@ const PARENTS: Readonly<Record<RoutePath, ParentRule>> = {
   [ROUTES.DEFAULT]: null,
 };
 
+/** The sub-pages the side menu lists itself. */
+const IN_SIDE_MENU: ReadonlySet<RoutePath> = new Set<RoutePath>([
+  ROUTES.TRANSFER,
+  ROUTES.ADDRESS_BOOK,
+  ROUTES.DAPP_SESSIONS,
+  ROUTES.CREATE_TOKEN,
+]);
+
 /** The parent a page's Back falls back to, or null when it shows no Back. */
 export function backParent(
   route: RoutePath,
   context: BackContext = {},
-): string | null {
+): RoutePath | null {
   const rule = PARENTS[route];
   return typeof rule === "function" ? rule(context) : rule;
 }
@@ -158,13 +162,9 @@ export function pageBack(
   if (parent === null) return undefined;
   return {
     fallback: options.fallback ?? parent,
-    // The dApp sessions page lists the same sessions under Settings'
-    // Connections, so its Back opens that category.
-    ...(route === ROUTES.DAPP_SESSIONS && parent === ROUTES.SETTINGS
-      ? { fallbackState: { settingsCategory: "connections" } }
-      : {}),
     disabled: options.disabled === true,
     hidden: options.hidden,
+    phoneOnly: IN_SIDE_MENU.has(route),
     onBack: options.onBack,
     platform: options.platform,
   };

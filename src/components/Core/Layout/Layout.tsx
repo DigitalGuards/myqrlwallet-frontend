@@ -14,17 +14,20 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     alt=""
                     aria-hidden="true"
                 />
-                {/* Desktop carries the mark in the sidebar rail; mobile hides
-                    that rail entirely (see below), so it gets its own slim
-                    top bar instead. */}
+                {/* The side menu carries the mark. A phone has no side menu, so it
+                    gets its own slim top bar. */}
                 <header className="sticky top-0 z-20 flex items-center justify-center border-b border-b-foreground/10 bg-background/85 py-3 backdrop-blur-lg md:hidden">
                     <MyQRLWalletLogo size="sm" />
                 </header>
                 <div className="flex h-full">
-                    <div className="hidden md:block">
+                    {/* The menu stands in the row, so the page starts where the
+                        menu's longest word ends, in every language. */}
+                    <div className="hidden md:flex">
                         <AppSidebar />
                     </div>
-                    <main className="flex-1 mb-20 md:mb-20 md:ml-20 overflow-x-hidden">
+                    {/* Room for the bar at the bottom. It belongs to the page, which cuts
+                        off what sticks out: shadows need a place to end. */}
+                    <main className="flex-1 pb-20 overflow-x-hidden">
                         {children}
                         {/* On mobile the nav links live in the page flow, not a fixed
                             footer, so they don't collide with the bottom tab bar. */}

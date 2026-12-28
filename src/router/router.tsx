@@ -17,6 +17,7 @@ const ImportAccount = lazy(() => import("../components/Core/Body/ImportAccount/I
 const AddAccount = lazy(() => import("../components/Core/Body/AddAccount/AddAccount.tsx"));
 const AccountList = lazy(() => import("../components/Core/Body/AccountList/AccountList.tsx"));
 const CreateToken = lazy(() => import("../components/Core/Body/CreateToken/CreateToken.tsx"));
+const Tools = lazy(() => import("../components/Core/Body/Tools/Tools.tsx"));
 const Settings = lazy(() =>
   isDesktopShell
     ? import("../components/Core/Body/Settings/DesktopSettings.tsx")
@@ -126,6 +127,14 @@ const router = createAppRouter([
             <QRView />
           </Suspense>
         )
+      },
+      {
+        path: ROUTES.TOOLS,
+        element: (
+          <Suspense fallback={<Loading />}>
+            <Tools />
+          </Suspense>
+        ),
       },
       {
         path: ROUTES.SETTINGS,

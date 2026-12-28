@@ -1,6 +1,7 @@
 import { contactErrorKey } from "@/i18n/contactErrorKey";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/utils/log";
+import { RouteBack } from "@/components/Core/Layout/PageBack";
 import { PageShell } from "@/components/Core/Layout/PageShell";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -115,6 +116,7 @@ export default function AddressBook() {
       title={t("contacts:title")}
       subtitle={t("contacts:subtitle")}
       seoTitle={t("contacts:title")}
+      back={<RouteBack route={ROUTES.ADDRESS_BOOK} />}
       action={
         <Button
           size="sm"

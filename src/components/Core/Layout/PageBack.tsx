@@ -8,6 +8,7 @@ import {
   type PageBackOptions,
 } from "@/router/pageBack";
 import type { RoutePath } from "@/router/routes";
+import { cn } from "@/utils/cn";
 import { registerPageBack, resolveRouteBack } from "@/utils/nativeBack";
 import { reportError } from "@/utils/reportError";
 import { BackButton } from "./BackButton";
@@ -34,7 +35,7 @@ export function PageBack({
   fallback,
   disabled = false,
   hidden = false,
-  fallbackState,
+  phoneOnly = false,
   onBack,
   platform,
 }: PageBackConfig) {
@@ -69,13 +70,15 @@ export function PageBack({
             },
           }
         : undefined,
-      fallbackState,
     );
   };
 
   if (hidden) return null;
   return (
-    <div data-page-back="" className="-mt-2 mb-2">
+    <div
+      data-page-back=""
+      className={cn("-mt-2 mb-2", phoneOnly && "md:hidden")}
+    >
       <BackButton onClick={goBack} disabled={disabled} />
     </div>
   );

@@ -11,6 +11,7 @@ import { renderValue, toNumber, toTemplateString } from "@/utils/guards";
 import { reportError } from "@/utils/reportError";
 import { unsignedQuantity } from "@/utils/transactionHistory";
 import { PinVerificationError, verifyPinWithLimit } from "@/utils/crypto/verifyPinWithLimit";
+import { RouteBack } from "@/components/Core/Layout/PageBack";
 import { PageShell } from "@/components/Core/Layout/PageShell";
 import { Button } from "@/components/UI/Button";
 import { ShinyButton } from "@/components/UI/ShinyButton";
@@ -407,7 +408,12 @@ const Transfer = observer(() => {
   if (!accountAddress) {
     return (
       <>
-        <PageShell title={t("transfer:title")} subtitle={t("transfer:subtitle")} seoTitle={t("transfer:title")}>
+        <PageShell
+          title={t("transfer:title")}
+          subtitle={t("transfer:subtitle")}
+          seoTitle={t("transfer:title")}
+          back={<RouteBack route={ROUTES.TRANSFER} />}
+        >
             <Card className="w-full">
               <CardContent className="pt-6">
                 <div className="flex flex-col items-center justify-center p-8 text-center">
@@ -854,7 +860,12 @@ const Transfer = observer(() => {
   // Main Form
   return (
     <>
-      <PageShell title={t("transfer:title")} subtitle={t("transfer:subtitle")} seoTitle={t("transfer:title")}>
+      <PageShell
+        title={t("transfer:title")}
+        subtitle={t("transfer:subtitle")}
+        seoTitle={t("transfer:title")}
+        back={<RouteBack route={ROUTES.TRANSFER} disabled={isSubmitting} />}
+      >
           <Form {...form}>
             <form className="w-full" onSubmit={(event) => {
               handleSubmit(onSubmit)(event).catch((error: unknown) => {
