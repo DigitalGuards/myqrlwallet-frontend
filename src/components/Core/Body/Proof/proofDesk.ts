@@ -18,6 +18,7 @@ import {
 } from "@/stores/proofSeal";
 import type QrlStore from "@/stores/qrlStore";
 import { getErrorMessage } from "@/utils/errors";
+import { saveChosenFile } from "@/utils/nativeApp";
 import type { Seal } from "@/utils/proof/calls";
 import {
   lookUp,
@@ -94,6 +95,8 @@ export class ProofDesk {
   looking = false;
   /** True once a seal of this visit is on the chain. */
   fresh = false;
+  /** The phone app writes the sealed bytes into Downloads. Null: not asked for. */
+  copy: "saving" | "saved" | "failed" | null = null;
   /** The seals of this account that this browser knows a name for. */
   files: readonly SealedFile[] = [];
   /** The time as of the last `reload`, so that a wait on the page can end. */
@@ -313,6 +316,15 @@ export class ProofDesk {
     this.reload();
   }
 
+  /** The phone app saves the file, if it still has the fingerprint of this page. */
+  async save(): Promise<void> {
+    const { desk, turn, copy } = this;
+    if (desk.step !== "known" || copy === "saving") return;
+    this.copy = "saving";
+    const saved = await saveChosenFile(desk.fingerprint);
+    if (this.turn === turn) this.copy = saved ? "saved" : "failed";
+  }
+
   /** Asks the chain about the file. `quietly` keeps the last answer up meanwhile. */
   async check(quietly = false): Promise<void> {
     const { desk, network, account } = this;
@@ -504,6 +516,7 @@ export class ProofDesk {
     this.sealing = null;
     this.running = null;
     this.fresh = false;
+    this.copy = null;
     return this.turn;
   }
 
