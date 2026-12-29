@@ -8,6 +8,7 @@ import { Loading } from "@/components/UI/Loading";
 import { ROUTES } from "@/router/routes";
 import { useStore } from "@/stores/store";
 import { scrollToTop } from "@/utils/scrollToTop";
+import { useBackDismiss } from "@/utils/useBackDismiss";
 import { ProofDesk } from "./proofDesk";
 import { ProofFile } from "./ProofFile";
 import { ProofStart } from "./ProofStart";
@@ -29,6 +30,11 @@ const Proof = observer(function Proof() {
   const over = usePageDrop((files) => {
     if (desk.network) void desk.take(files);
   });
+  const atStart = lies.step === "empty";
+  // Android's own Back leaves the file first, and holds while the page does.
+  useBackDismiss(!atStart, () => {
+    if (!desk.busy) desk.close();
+  });
 
   if (!qrlStore.activeNetwork) return <Loading />;
   // The menu has no Proof item here, so this is an old link or the page that
@@ -43,7 +49,6 @@ const Proof = observer(function Proof() {
         <p className="text-sm text-muted-foreground">{t("notHere")}</p>
       </PageShell>
     );
-  const atStart = lies.step === "empty";
   return (
     <PageShell
       title="MyQRLProof"

@@ -910,6 +910,7 @@ const NativeAppBridge: React.FC = () => {
 
         case "DEVICE_CREDENTIAL_RESPONSE":
         case "SEED_STORED_RESPONSE":
+        case "SAVE_FILE_RESPONSE":
           // Consumed by the correlated request/response maps in nativeApp.ts.
           break;
 

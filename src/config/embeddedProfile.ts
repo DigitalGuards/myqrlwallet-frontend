@@ -45,14 +45,15 @@ export const EMBEDDED_PROFILE_ENV: Readonly<Record<string, string>> = {
   // v3 profile selection. Without this the wallet runs the default v2 profile.
   VITE_WALLET_PROFILE: "v3-private",
 
-  // v3 deployment: the five keys `v3Deployment()` requires and the two
+  // v3 deployment: the five keys `v3Deployment()` requires and the three
   // contracts. The wallet API serves this network at /api/qrl-rpc/rc1, the
   // route the hosted wallet uses since 12 Dec 2026.
   //
   // The token factory and the name registry were deployed on RC1 on 12 Dec
   // 2026 by the same account and nonces as on the 512-bit network, so they sit
   // at the same addresses there. Never pair an address with a chain without
-  // checking the chain id.
+  // checking the chain id. The MyQRLProof contract, for the Proof page, went on
+  // RC1 on 26 Dec 2026.
   VITE_V3_CHAIN_ID: EMBEDDED_CHAIN_ID,
   VITE_V3_GENESIS_HASH: EMBEDDED_GENESIS_HASH,
   VITE_V3_RPC_URL: "https://qrlwallet.com/api/qrl-rpc/rc1",
@@ -62,6 +63,8 @@ export const EMBEDDED_PROFILE_ENV: Readonly<Record<string, string>> = {
     "Qcfc5f3242cE7d413F308D4181fd45D441d535298d78fd2d26833c2650408f636B46590dc10D23221480eFac958705Ba6C266eEB16B5aeafA64202715Adc84424",
   VITE_V3_QNS_REGISTRY:
     "Q71D5194EaaBF33e753b9F5ae7375C9c77F063Ed0CB2908De65D0ba00354da0bf40403Eb0247A536760625Ca6AB9bBB58B875A72c8DCdB67FEDA2266580D05405",
+  VITE_V3_PROOF_ADDRESS:
+    "QBb0AEd05D273Bb217b555d43F7D1884559ADf47db3919e5DFc0Eb39E1ee27Bf892bd104500Fd1DD829cc7464A1C7f3fACF24218343B8F3b7dBFB051bB73C856A",
 
   // Non-v3 production endpoints. The v3 profile overrides these at runtime, so
   // they are the fallbacks a profile misconfiguration would land on, and they

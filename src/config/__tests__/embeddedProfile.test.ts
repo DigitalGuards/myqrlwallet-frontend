@@ -76,8 +76,9 @@ describe("committed embedded profile", () => {
       "https://qrlwallet.com/api/qrl-rpc/rc1",
     );
     expect(deployment.serverUrl).toBe("https://qrlwallet.com/api");
-    // The phone app has no Proof page.
-    expect(deployment.network.proofContract).toBe("");
+    expect(deployment.network.proofContract).toBe(
+      "QBb0AEd05D273Bb217b555d43F7D1884559ADf47db3919e5DFc0Eb39E1ee27Bf892bd104500Fd1DD829cc7464A1C7f3fACF24218343B8F3b7dBFB051bB73C856A",
+    );
     expect(deployment.network.explorer).toBe("https://shorscan.com");
     expect(deployment.network.genesisHash).toMatch(/^0x[0-9a-f]{128}$/);
     expect(deployment.tokenFactory).toBe(

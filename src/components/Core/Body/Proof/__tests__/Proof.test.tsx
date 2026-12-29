@@ -34,6 +34,7 @@ import {
   sealedBy,
   UNKNOWN,
 } from "@/test-utils/proof";
+import { resolveNativeBack } from "@/utils/nativeBack";
 import { lookUp, sealBy } from "@/utils/proof/lookup";
 import { readFile } from "@/utils/proof/readFile";
 import { rememberSealedFile, type SealedFile } from "@/utils/proof/sealedFiles";
@@ -60,6 +61,18 @@ jest.mock("@/desktop/bridge", () => ({
   get isDesktop() {
     return mockDesktop;
   },
+}));
+/** The phone app the page runs in, or null for a browser. */
+let mockPhone: "ios" | "android" | null = null;
+/** What the app does with a request for a copy, or null for an app that saves none. */
+let mockSaves: ((fingerprint: string) => Promise<boolean>) | null = null;
+jest.mock("@/utils/nativeApp", () => ({
+  isInNativeApp: () => mockPhone !== null,
+  isIOSNativeApp: () => mockPhone === "ios",
+  nativeDeclaresAndroid: () => mockPhone === "android",
+  nativeSavesFiles: () => mockSaves !== null,
+  saveChosenFile: (fingerprint: string) =>
+    mockSaves?.(fingerprint) ?? Promise.resolve(false),
 }));
 jest.mock("@/config/runtimeProfile", () => ({
   profileStorageKey: (key: string) => key,
@@ -105,6 +118,9 @@ const SITE = `https://myqrlproof.com/s/${FP}`;
 const DAY = "26 December 2026";
 const PIN = "135790";
 
+/** A finger, and no mouse. */
+let touch = false;
+
 const flush = (ms = 0) => act(() => jest.advanceTimersByTimeAsync(ms));
 const move = async (status: Partial<TransactionStatus>) => {
   act(() => {
@@ -148,12 +164,15 @@ beforeAll(() => {
   window.scrollTo = jest.fn();
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
-    value: () => ({ matches: false }),
+    value: () => ({ matches: touch }),
   });
 });
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW * 1000 });
   mockDesktop = false;
+  mockPhone = null;
+  mockSaves = null;
+  touch = false;
   window.localStorage.clear();
   fakeHistory.reset("/proof");
   mockQrlStore = proofWallet();
@@ -526,5 +545,163 @@ describe("checking a file", () => {
     await choose();
     expect(headline()).toBe(`This file was sealed on ${DAY}`);
     expect(screen.queryByRole("link", { name: "Print or share" })).toBeNull();
+  });
+});
+
+describe("on a phone", () => {
+  const field = () => screen.getByLabelText(/Choose a file|Check another file/);
+  const photo = () => file("IMG_0042.HEIC");
+  const HINT = "A photo, a contract, anything";
+  const SAVE = "Save this exact file";
+  const sealIt = async () => {
+    typePin();
+    await press("Seal this file");
+    jest.mocked(lookUp).mockResolvedValue(sealedBy(ME, ME));
+    await move({ state: "confirmed", txHash: HASH });
+    expect(headline()).toBe("Sealed");
+  };
+  beforeEach(() => {
+    touch = true;
+  });
+
+  it("offers the file that was sealed in a browser, which may have converted it", async () => {
+    await open();
+    expect(field().getAttribute("accept")).toBeNull();
+    expect(screen.getByText(HINT)).toBeTruthy();
+    await choose(photo());
+    expect(screen.getByText(/^Save this exact file as well\./)).toBeTruthy();
+    expect(button(SAVE)).toBeTruthy();
+    await sealIt();
+    expect(button(SAVE)).toBeTruthy();
+  });
+
+  it.each([
+    ["ios", "application/octet-stream"],
+    ["android", null],
+  ] as const)(
+    "offers no copy in the %s app that cannot save one",
+    async (phone, type) => {
+      mockPhone = phone;
+      await open();
+      expect(field().getAttribute("accept")).toBe(type);
+      expect(screen.queryByText(HINT)).toBeNull();
+      await choose(photo());
+      expect(field().getAttribute("accept")).toBe(type);
+      expect(screen.getByText(/^Keep this exact file afterwards\./)).toBeTruthy();
+      expect(button(SAVE)).toBeNull();
+      await sealIt();
+      expect(button(SAVE)).toBeNull();
+    },
+  );
+
+  it("lets the Android app save the sealed photo, and says when it is there", async () => {
+    const answers = [deferred<boolean>(), deferred<boolean>()] as const;
+    const save = jest
+      .fn<Promise<boolean>, [string]>()
+      .mockReturnValueOnce(answers[0].promise)
+      .mockReturnValueOnce(answers[1].promise);
+    mockPhone = "android";
+    mockSaves = save;
+    await open();
+    await choose(photo());
+    expect(screen.getByText(/^Save this exact file as well\./)).toBeTruthy();
+    await press(SAVE);
+    expect(button(SAVE)?.hasAttribute("disabled")).toBe(true);
+    answers[0].resolve(false);
+    await flush();
+    expect(screen.getByRole("alert").textContent).toMatch(/could not be saved/);
+    expect(button(SAVE)?.hasAttribute("disabled")).toBe(false);
+    await press(SAVE);
+    expect(screen.queryByRole("alert")).toBeNull();
+    answers[1].resolve(true);
+    await flush();
+    expect(button("Saved in Downloads")?.hasAttribute("disabled")).toBe(true);
+    expect(save.mock.calls).toEqual([[FP], [FP]]);
+    await sealIt();
+    expect(button("Saved in Downloads")).toBeTruthy();
+    // Another file has no copy yet.
+    jest.mocked(lookUp).mockResolvedValue(NONE);
+    await choose(photo());
+    expect(button(SAVE)).toBeTruthy();
+  });
+
+  it.each([
+    ["a browser", null, "IMG_0042.HEIC", ME, true],
+    ["a browser", null, "IMG_0042.HEIC", null, false],
+    ["the Android app", "android", "IMG_0042.HEIC", ME, true],
+    ["the Android app", "android", "IMG_0042.HEIC", null, false],
+    ["the Android app", "android", "Contract.pdf", ME, false],
+    ["the iPhone app", "ios", "IMG_0042.HEIC", ME, false],
+  ] as const)(
+    "in %s (%s), %s that %s sealed earlier offers a copy: %s",
+    async (_, phone, name, mine, offers) => {
+      mockPhone = phone;
+      if (phone === "android") mockSaves = () => Promise.resolve(true);
+      jest.mocked(lookUp).mockResolvedValue(sealedBy(mine ?? OTHER, mine));
+      await open();
+      await choose(file(name));
+      expect(headline()).toBe(`This file was sealed on ${DAY}`);
+      expect(button(SAVE) !== null).toBe(offers);
+    },
+  );
+
+  it("offers a copy of any other file in the Android app once it is sealed", async () => {
+    mockPhone = "android";
+    mockSaves = () => Promise.resolve(true);
+    await open();
+    await choose();
+    expect(button(SAVE)).toBeNull();
+    await sealIt();
+    await press(SAVE);
+    expect(button("Saved in Downloads")).toBeTruthy();
+  });
+
+  it.each([
+    ["the Android app", "android", "", "IMG_0042.HEIC", true],
+    ["the Android app", "android", "", "PXL_0042.dng", true],
+    ["the Android app", "android", "", "clip.MP4", true],
+    ["the Android app", "android", "", "contract.pdf", false],
+    ["the iPhone app", "ios", "", "IMG_0042.HEIC", false],
+    ["a browser on Android", null, "Linux; Android 17", "IMG_0042.HEIC", true],
+    ["another browser", null, "Windows NT 10.0", "IMG_0042.HEIC", false],
+  ] as const)(
+    "%s (%s %s) with %s tells that Android can change it: %s",
+    async (_, phone, system, name, tells) => {
+      mockPhone = phone;
+      const agent = jest
+        .spyOn(window.navigator, "userAgent", "get")
+        .mockReturnValue(`Mozilla/5.0 (${system})`);
+      await open();
+      await choose(file(name));
+      agent.mockRestore();
+      const words = screen.getByText(/^Did you expect a seal\?/).textContent;
+      expect(words.includes("Android can remove the location")).toBe(tells);
+    },
+  );
+
+  it("leaves the file before the page with Android's Back, and holds while the PIN is checked", async () => {
+    mockPhone = "android";
+    const navigate = jest.fn();
+    const back = async () => {
+      act(() => {
+        expect(resolveNativeBack(navigate, "/proof")).toBe("handled");
+      });
+      await flush();
+    };
+    const unlocking = deferred<string>();
+    jest.mocked(unlockForSeal).mockReturnValueOnce(unlocking.promise);
+    await open();
+    await choose();
+    typePin();
+    await press("Seal this file");
+    await back();
+    expect(headline()).toBe("Nobody has sealed this file yet");
+    unlocking.reject(new SealPinError({ key: "settings:incorrectPin", count: 2 }));
+    await flush();
+    await back();
+    expect(button("Back to the start")).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+    await back();
+    expect(navigate).toHaveBeenCalledWith("/tools", { replace: true });
   });
 });

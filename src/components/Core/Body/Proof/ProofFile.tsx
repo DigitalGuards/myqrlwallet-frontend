@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Loader } from "lucide-react";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -13,6 +13,11 @@ import { useStore } from "@/stores/store";
 import { cn } from "@/utils/cn";
 import type { Seal } from "@/utils/proof/calls";
 import type { Answer } from "@/utils/proof/lookup";
+import {
+  isInNativeApp,
+  nativeDeclaresAndroid,
+  nativeSavesFiles,
+} from "@/utils/nativeApp";
 import { certificateUrl } from "@/utils/proof/proofPage";
 import { Certificate, type Draft } from "./Certificate";
 import { FilePicker } from "./FilePicker";
@@ -31,8 +36,22 @@ const Actions = ({ children }: { children: ReactNode }) => (
 );
 
 const isPhoto = ({ name }: DeskFile) =>
-  /\.(?:jpe?g|png|heic|heif|webp|mov|mp4)$/i.test(name);
-const byTouch = () => window.matchMedia("(pointer: coarse)").matches;
+  /\.(?:jpe?g|png|heic|heif|webp|dng|mov|mp4|3gp)$/i.test(name);
+/**
+ * A phone may hand over a changed copy, so the page gives the sealed bytes back:
+ * in its browser, and in an app that can save them. The iPhone app takes the
+ * exact file and saves none.
+ */
+const givesBack = () =>
+  isInNativeApp()
+    ? nativeSavesFiles()
+    : window.matchMedia("(pointer: coarse)").matches;
+/**
+ * Android can take the location out of a photo or video before a page gets it,
+ * and says nothing about it. The app declares Android, a browser names it.
+ */
+const onAndroid = () =>
+  nativeDeclaresAndroid() || navigator.userAgent.includes("Android");
 
 const ownsAddress = (store: QrlStore, address: string): boolean => {
   const same = (other: string) => other.toLowerCase() === address.toLowerCase();
@@ -61,29 +80,56 @@ const Another = observer(function Another({ desk }: { desk: ProofDesk }) {
   );
 });
 
-/** Gives the sealed bytes back: a phone may have handed over a converted copy. */
-function KeepFile({ blob }: { blob: File }) {
+const download = (blob: File) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = blob.name;
+  link.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 60_000);
+};
+
+/** Gives the sealed bytes back: a phone may have handed over a changed copy. */
+const KeepFile = observer(function KeepFile({
+  desk,
+  blob,
+}: {
+  desk: ProofDesk;
+  blob: File;
+}) {
   const { t } = useTranslation("proof");
+  const { copy } = desk;
   return (
     <Button
       type="button"
       size="lg"
       variant="outline"
+      disabled={copy === "saving" || copy === "saved"}
       onClick={() => {
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = blob.name;
-        link.click();
-        setTimeout(() => {
-          URL.revokeObjectURL(url);
-        }, 60_000);
+        // The web view of the app cannot save a file by itself.
+        if (isInNativeApp()) void desk.save();
+        else download(blob);
       }}
     >
-      {t("saveFile")}
+      {copy === "saving" && (
+        <Loader className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+      )}
+      {copy === "saved" ? t("savedFile") : t("saveFile")}
     </Button>
   );
-}
+});
+
+const NotSaved = observer(function NotSaved({ desk }: { desk: ProofDesk }) {
+  const { t } = useTranslation("proof");
+  if (desk.copy !== "failed") return null;
+  return (
+    <p role="alert" className="mt-4 text-pretty text-destructive">
+      {t("saveFailed")}
+    </p>
+  );
+});
 
 const NoSeal = observer(function NoSeal({
   desk,
@@ -96,7 +142,8 @@ const NoSeal = observer(function NoSeal({
 }) {
   const { t, i18n } = useTranslation("proof");
   const { language } = i18n;
-  const photo = isPhoto(file) && byTouch();
+  const photo = isPhoto(file);
+  const back = photo && givesBack();
   return (
     <>
       {answer?.kind === "none" && (
@@ -111,13 +158,14 @@ const NoSeal = observer(function NoSeal({
       <SealForm desk={desk} />
       <ul className="mt-6 list-disc space-y-1.5 text-pretty pl-5 text-muted-foreground marker:text-primary">
         <li>{t("onlyFingerprint")}</li>
-        <li>{photo ? t("keepPhoto") : t("keepFile")}</li>
-        <li>{t("expected")}</li>
+        <li>{back ? t("keepPhoto") : t("keepFile")}</li>
+        <li>{photo && onAndroid() ? t("expectedPhoto") : t("expected")}</li>
       </ul>
       <Actions>
-        {photo && file.blob && <KeepFile blob={file.blob} />}
+        {back && file.blob && <KeepFile desk={desk} blob={file.blob} />}
         <Another desk={desk} />
       </Actions>
+      <NotSaved desk={desk} />
     </>
   );
 });
@@ -145,6 +193,9 @@ const IsSealed = observer(function IsSealed({
   const url = desk.network
     ? certificateUrl(desk.network.contract, fingerprint)
     : null;
+  // Whoever left while the seal was on its way comes back by choosing the photo
+  // again, and may still have no copy that fits it.
+  const keeps = desk.fresh || (mine !== null && isPhoto(file));
   return (
     <>
       <Text>
@@ -170,7 +221,9 @@ const IsSealed = observer(function IsSealed({
             {t("sealToo")}
           </Button>
         )}
-        {desk.fresh && file.blob && byTouch() && <KeepFile blob={file.blob} />}
+        {keeps && file.blob && givesBack() && (
+          <KeepFile desk={desk} blob={file.blob} />
+        )}
         {url && (
           <Button
             asChild
@@ -186,6 +239,7 @@ const IsSealed = observer(function IsSealed({
         )}
         <Another desk={desk} />
       </Actions>
+      <NotSaved desk={desk} />
       {mine === null && desk.offers && !desk.waits && <SealForm desk={desk} />}
     </>
   );
