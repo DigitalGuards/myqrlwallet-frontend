@@ -31,6 +31,8 @@ export type WebToNativeMessageType =
   | 'TX_CONFIRMED'
   | 'LOG'
   | 'OPEN_URL'              // Open external URL in device browser
+  | 'SAVE_FILE'             // Write the file chosen last into the phone's Downloads, sent only
+                            // when the app advertised saveFile
   | 'HAPTIC'                // Trigger haptic feedback
   // Seed persistence messages
   | 'SEED_STORED'           // Web stored encrypted seed, native should backup
@@ -80,6 +82,7 @@ const NATIVE_TO_WEB_MESSAGE_TYPES = [
   'APP_UNLOCKED',          // The app's lock cover lifted: open approval dialogs start their arming window again
   'CLIPBOARD_SUCCESS',
   'SHARE_SUCCESS',
+  'SAVE_FILE_RESPONSE',    // Native saved the chosen file, or could not
   'ERROR',
   // Seed persistence messages
   'UNLOCK_WITH_PIN',       // Native sends PIN after biometric success
@@ -321,6 +324,36 @@ export const shareContent = (options: {
 }): boolean => {
   return sendToNative('SHARE', options);
 };
+
+/** The app can write a file that was chosen in this page into the phone's Downloads. */
+export const nativeSavesFiles = (): boolean =>
+  readNativeCapabilities()?.['saveFile'] === true;
+
+/** Enough for a long video on a slow phone. */
+const SAVE_LIMIT_MS = 10 * 60_000;
+
+/**
+ * Asks the app for a copy of the file that was chosen last in this page. The app
+ * keeps the copy only when its SHA-512 is `fingerprint`, and answers whether it
+ * is there.
+ */
+export const saveChosenFile = (fingerprint: string): Promise<boolean> =>
+  new Promise((resolve) => {
+    const requestId = randomRequestId();
+    const finish = (saved: boolean) => {
+      clearTimeout(limit);
+      stop();
+      resolve(saved);
+    };
+    const stop = subscribeToNativeMessages(({ type, payload }) => {
+      if (type === 'SAVE_FILE_RESPONSE' && payload?.['requestId'] === requestId)
+        finish(payload['saved'] === true);
+    });
+    const limit = setTimeout(() => {
+      finish(false);
+    }, SAVE_LIMIT_MS);
+    if (!sendToNative('SAVE_FILE', { requestId, fingerprint })) finish(false);
+  });
 
 /**
  * Notify native app of a confirmed transaction

@@ -64,9 +64,15 @@ jest.mock("@/desktop/bridge", () => ({
 }));
 /** The phone app the page runs in, or null for a browser. */
 let mockPhone: "ios" | "android" | null = null;
+/** What the app does with a request for a copy, or null for an app that saves none. */
+let mockSaves: ((fingerprint: string) => Promise<boolean>) | null = null;
 jest.mock("@/utils/nativeApp", () => ({
   isInNativeApp: () => mockPhone !== null,
   isIOSNativeApp: () => mockPhone === "ios",
+  nativeDeclaresAndroid: () => mockPhone === "android",
+  nativeSavesFiles: () => mockSaves !== null,
+  saveChosenFile: (fingerprint: string) =>
+    mockSaves?.(fingerprint) ?? Promise.resolve(false),
 }));
 jest.mock("@/config/runtimeProfile", () => ({
   profileStorageKey: (key: string) => key,
@@ -165,6 +171,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW * 1000 });
   mockDesktop = false;
   mockPhone = null;
+  mockSaves = null;
   touch = false;
   window.localStorage.clear();
   fakeHistory.reset("/proof");
@@ -572,7 +579,7 @@ describe("on a phone", () => {
     ["ios", "application/octet-stream"],
     ["android", null],
   ] as const)(
-    "takes the exact file in the %s app, and has no copy to save",
+    "offers no copy in the %s app that cannot save one",
     async (phone, type) => {
       mockPhone = phone;
       await open();
@@ -584,6 +591,91 @@ describe("on a phone", () => {
       expect(button(SAVE)).toBeNull();
       await sealIt();
       expect(button(SAVE)).toBeNull();
+    },
+  );
+
+  it("lets the Android app save the sealed photo, and says when it is there", async () => {
+    const answers = [deferred<boolean>(), deferred<boolean>()] as const;
+    const save = jest
+      .fn<Promise<boolean>, [string]>()
+      .mockReturnValueOnce(answers[0].promise)
+      .mockReturnValueOnce(answers[1].promise);
+    mockPhone = "android";
+    mockSaves = save;
+    await open();
+    await choose(photo());
+    expect(screen.getByText(/^Save this exact file as well\./)).toBeTruthy();
+    await press(SAVE);
+    expect(button(SAVE)?.hasAttribute("disabled")).toBe(true);
+    answers[0].resolve(false);
+    await flush();
+    expect(screen.getByRole("alert").textContent).toMatch(/could not be saved/);
+    expect(button(SAVE)?.hasAttribute("disabled")).toBe(false);
+    await press(SAVE);
+    expect(screen.queryByRole("alert")).toBeNull();
+    answers[1].resolve(true);
+    await flush();
+    expect(button("Saved in Downloads")?.hasAttribute("disabled")).toBe(true);
+    expect(save.mock.calls).toEqual([[FP], [FP]]);
+    await sealIt();
+    expect(button("Saved in Downloads")).toBeTruthy();
+    // Another file has no copy yet.
+    jest.mocked(lookUp).mockResolvedValue(NONE);
+    await choose(photo());
+    expect(button(SAVE)).toBeTruthy();
+  });
+
+  it.each([
+    ["a browser", null, "IMG_0042.HEIC", ME, true],
+    ["a browser", null, "IMG_0042.HEIC", null, false],
+    ["the Android app", "android", "IMG_0042.HEIC", ME, true],
+    ["the Android app", "android", "IMG_0042.HEIC", null, false],
+    ["the Android app", "android", "Contract.pdf", ME, false],
+    ["the iPhone app", "ios", "IMG_0042.HEIC", ME, false],
+  ] as const)(
+    "in %s (%s), %s that %s sealed earlier offers a copy: %s",
+    async (_, phone, name, mine, offers) => {
+      mockPhone = phone;
+      if (phone === "android") mockSaves = () => Promise.resolve(true);
+      jest.mocked(lookUp).mockResolvedValue(sealedBy(mine ?? OTHER, mine));
+      await open();
+      await choose(file(name));
+      expect(headline()).toBe(`This file was sealed on ${DAY}`);
+      expect(button(SAVE) !== null).toBe(offers);
+    },
+  );
+
+  it("offers a copy of any other file in the Android app once it is sealed", async () => {
+    mockPhone = "android";
+    mockSaves = () => Promise.resolve(true);
+    await open();
+    await choose();
+    expect(button(SAVE)).toBeNull();
+    await sealIt();
+    await press(SAVE);
+    expect(button("Saved in Downloads")).toBeTruthy();
+  });
+
+  it.each([
+    ["the Android app", "android", "", "IMG_0042.HEIC", true],
+    ["the Android app", "android", "", "PXL_0042.dng", true],
+    ["the Android app", "android", "", "clip.MP4", true],
+    ["the Android app", "android", "", "contract.pdf", false],
+    ["the iPhone app", "ios", "", "IMG_0042.HEIC", false],
+    ["a browser on Android", null, "Linux; Android 17", "IMG_0042.HEIC", true],
+    ["another browser", null, "Windows NT 10.0", "IMG_0042.HEIC", false],
+  ] as const)(
+    "%s (%s %s) with %s tells that Android can change it: %s",
+    async (_, phone, system, name, tells) => {
+      mockPhone = phone;
+      const agent = jest
+        .spyOn(window.navigator, "userAgent", "get")
+        .mockReturnValue(`Mozilla/5.0 (${system})`);
+      await open();
+      await choose(file(name));
+      agent.mockRestore();
+      const words = screen.getByText(/^Did you expect a seal\?/).textContent;
+      expect(words.includes("Android can remove the location")).toBe(tells);
     },
   );
 

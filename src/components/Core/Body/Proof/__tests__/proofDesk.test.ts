@@ -39,7 +39,11 @@ jest.mock("@/desktop/bridge", () => ({
     return mockDesktop;
   },
 }));
-jest.mock("@/utils/nativeApp", () => ({ isInNativeApp: () => false }));
+const mockSave = jest.fn<Promise<boolean>, [string]>();
+jest.mock("@/utils/nativeApp", () => ({
+  isInNativeApp: () => false,
+  saveChosenFile: (fingerprint: string) => mockSave(fingerprint),
+}));
 jest.mock("@/config/runtimeProfile", () => ({
   profileStorageKey: (key: string) => key,
 }));
@@ -196,6 +200,23 @@ describe("a file on the desk", () => {
     // A second look works.
     await desk.check();
     expect(desk.stage).toBe("none");
+  });
+
+  it("is saved once at a time, and a late answer says nothing about the next file", async () => {
+    const saving = deferred<boolean>();
+    mockSave.mockReset().mockReturnValueOnce(saving.promise);
+    await desk.save();
+    expect(mockSave).not.toHaveBeenCalled();
+    await desk.take([file("photo.jpg")]);
+    const saved = desk.save();
+    await desk.save();
+    expect(desk.copy).toBe("saving");
+    expect(mockSave.mock.calls).toEqual([[FP]]);
+    await desk.take([file("another.jpg")]);
+    expect(desk.copy).toBeNull();
+    saving.resolve(true);
+    await saved;
+    expect(desk.copy).toBeNull();
   });
 
   it("sealed by others can be sealed too, on request", async () => {

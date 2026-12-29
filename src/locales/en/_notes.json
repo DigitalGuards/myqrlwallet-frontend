@@ -621,6 +621,8 @@
   "proof:unchanged": "Follows proof:sealedText, and only when the file itself was read just now. Since means since the moment of the seal.",
   "proof:yourSeal": "After a successful seal. {{day}} and {{time}} are formatted in UTC. Keep the instruction to keep this exact file.",
   "proof:keepPhoto": "Phones convert photos when a web page asks for one, so the sealed copy can differ from the one in the photo library. Keep the instruction to save the copy.",
+  "proof:expectedPhoto": "Replaces proof:expected on Android, for a photo or a video. The location is the place that the camera stores inside the file.",
+  "proof:savedFile": "Replaces proof:saveFile on the same button once the copy is on the phone. Downloads is an entry of Android's own file list: use the word that Android shows there in your language.",
   "proof:signerFee": "Shown for an account of the browser extension or of a paired phone, which signs and shows the fee itself.",
   "proof:refused": "The transaction is in a block, but the contract reverted it. Nothing was sealed, and the network fee was paid.",
   "proof:nameNote": "Small note beside the file name on the certificate: only the content of the file is sealed, its name is information from this device.",
