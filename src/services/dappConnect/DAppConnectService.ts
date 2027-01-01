@@ -728,8 +728,9 @@ export class DAppConnectService {
    * A session kept after the relay refused reconnection otherwise waits for a
    * reload, which on desktop and on a pinned browser tab can be days. Coming
    * back online and returning to the tab are the two moments that refusal is
-   * most likely over. Rate limited, and skipped while every stored session is
-   * already live, so a tab switch costs nothing in the normal case.
+   * most likely over. A socket that is down waits for its next attempt no
+   * longer then either. Rate limited, and skipped while every stored session
+   * is already live, so a tab switch costs nothing in the normal case.
    */
   private bindWakeRetry(): () => void {
     if (typeof window === "undefined" || typeof document === "undefined") {
@@ -737,9 +738,10 @@ export class DAppConnectService {
     }
     const retry = (): void => {
       if (document.visibilityState === "hidden") return;
-      const offline = SessionStore.getAll().some(
-        (session) => !this.connections.has(session.id),
-      );
+      const offline = SessionStore.getAll().some((session) => {
+        const conn = this.connections.get(session.id);
+        return conn === undefined || !conn.socketClient.isConnected();
+      });
       if (!offline) return;
       const now = Date.now();
       if (now - this.lastWakeRetryAt < WAKE_RETRY_MIN_INTERVAL_MS) return;
@@ -2814,8 +2816,9 @@ export class DAppConnectService {
       return true;
     }
     if (client.willReconnect() && !client.isConnected()) {
-      // socket.io is already retrying with its own backoff.
+      // It is retrying, but somebody is looking at the wallet now.
       this.clearDappLeaveTimeout(channelId);
+      client.reconnectNow();
       return true;
     }
     if (client.isConnected()) {

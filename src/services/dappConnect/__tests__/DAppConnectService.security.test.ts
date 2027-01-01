@@ -42,6 +42,7 @@ interface MockSocketInstance {
   probeAnswers: boolean;
   probeCalls: number;
   forceReconnectCalls: number;
+  reconnectNowCalls: number;
   relayUrl: string;
   /** Mirrors SocketClient.willReconnect; false models a relay that gave up. */
   canReconnect: boolean;
@@ -148,6 +149,7 @@ jest.mock("../SocketClient", () => {
     probeAnswers = true;
     probeCalls = 0;
     forceReconnectCalls = 0;
+    reconnectNowCalls = 0;
 
     probe(): Promise<boolean> {
       this.probeCalls++;
@@ -156,6 +158,10 @@ jest.mock("../SocketClient", () => {
 
     forceReconnect(): void {
       this.forceReconnectCalls++;
+    }
+
+    reconnectNow(): void {
+      this.reconnectNowCalls++;
     }
 
     willReconnect(): boolean {
@@ -2999,7 +3005,7 @@ describe("resume liveness and dApp-leave timers", () => {
     expect(socket.forceReconnectCalls).toBeLessThanOrEqual(1);
   });
 
-  it("leaves a socket that is already retrying to its own backoff", async () => {
+  it("does not wait for the next retry of a socket that is down", async () => {
     const pairing = await makePairing();
     const { service } = await reconnect(pairing.session);
     const socket = firstSocket();
@@ -3008,9 +3014,14 @@ describe("resume liveness and dApp-leave timers", () => {
 
     await resumeLater(service);
 
+    expect(socket.reconnectNowCalls).toBe(1);
     expect(socket.probeCalls).toBe(0);
     expect(socket.forceReconnectCalls).toBe(0);
     expect(mockSocketClientInstances).toHaveLength(1);
+
+    // Coming back again at once hurries nothing.
+    await service.reconnectAll();
+    expect(socket.reconnectNowCalls).toBe(1);
   });
 
   it("rebuilds a connection that can never come back and arms the timer from the join roster", async () => {
