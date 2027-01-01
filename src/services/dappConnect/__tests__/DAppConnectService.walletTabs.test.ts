@@ -25,6 +25,10 @@ interface MockSocket {
   channelId: string | null;
   open: boolean;
   closed: boolean;
+  /** The line is cut and the socket waits for its next try. */
+  waiting: boolean;
+  /** How often it was told not to wait. */
+  hurried: number;
 }
 const mockSockets: MockSocket[] = [];
 const mockRelay = {
@@ -48,21 +52,26 @@ jest.mock("../SocketClient", () => {
       channelId: string | null = null;
       open = true;
       closed = false;
+      waiting = false;
+      hurried = 0;
       constructor(_url: string, handlers: MockHandlers) {
         this.handlers = handlers;
         mockSockets.push(this);
       }
       isConnected(): boolean {
-        return this.open;
+        return this.open && !this.waiting;
       }
       isJoined(): boolean {
-        return this.open;
+        return this.isConnected();
       }
       willReconnect(): boolean {
         return this.open;
       }
       probe(): Promise<boolean> {
-        return Promise.resolve(this.open);
+        return Promise.resolve(this.isConnected());
+      }
+      reconnectNow(): void {
+        this.hurried++;
       }
       connect(): Promise<void> {
         return Promise.resolve();
@@ -787,6 +796,32 @@ describe("a wallet the relay does not take back at once", () => {
     expect(live(first)).toEqual([]);
     expect(mockSockets).toHaveLength(2);
   });
+});
+
+describe("a wallet whose line is cut", () => {
+  it.each(["online", "visibilitychange"])(
+    "tries again at the page's %s, and only then",
+    async (event) => {
+      const { session } = await storePairing();
+      const tab = openTab();
+      await tab.service.reconnectAll();
+      const socket = socketOf(tab, session.id);
+      const again = jest.spyOn(tab.service, "reconnectAll");
+      const wake = async (): Promise<void> => {
+        (event === "online" ? window : document).dispatchEvent(new Event(event));
+        await aMoment();
+      };
+
+      await wake();
+      expect(again).not.toHaveBeenCalled();
+
+      socket.waiting = true;
+      await wake();
+      expect(socket.hurried).toBe(1);
+      expect(live(tab)).toEqual([session.id]);
+      expect(mockSockets).toHaveLength(1);
+    },
+  );
 });
 
 describe("the list in a second wallet tab", () => {

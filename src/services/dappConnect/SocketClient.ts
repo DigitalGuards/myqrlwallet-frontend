@@ -1037,6 +1037,19 @@ export class SocketClient {
   }
 
   /**
+   * Try now where socket.io waits for its next attempt. That wait grows to
+   * more than half a minute while a phone keeps the app off the network, and
+   * a dApp's page looks for its wallet for 12 seconds. An attempt that is on
+   * its way goes on, and so does the pause after a refusal by the relay
+   * (`scheduleManualReconnect`).
+   */
+  reconnectNow(): void {
+    const socket = this.socket;
+    if (!socket?.active || socket.io.engine.readyState !== 'closed') return;
+    this.forceReconnect();
+  }
+
+  /**
    * Whether this socket can still come back on its own or through the retry
    * below. False once a server-initiated disconnect has exhausted its retries,
    * which is the signal that anything held for this channel will never be

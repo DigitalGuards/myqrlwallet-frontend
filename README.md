@@ -268,6 +268,8 @@ The wallet pairs with web dApps over an E2E-encrypted relay channel driven by [`
 
 **Two tabs of the web wallet**: one tab holds all pairings. A tab that is asked to pair a new dApp asks that tab to hand them over, which it does unless a dApp is in use there. When the tab with the pairings closes, another one takes them back as soon as somebody looks at it. The relay can refuse a wallet page for a moment, while it still holds the connection of one that has just closed, so a refused pairing is tried again after 1, 5 and 45 seconds.
 
+**Coming back**: a wallet that lost its connection to the relay tries again by itself, with waits that grow to more than half a minute. When the phone app or the wallet's tab comes to the front, or the computer is online again, it tries at once: a dApp's page looks for its wallet for 12 seconds only.
+
 See [`src/services/dappConnect/`](src/services/dappConnect/) for the wallet-side service, [`DigitalGuards/myqrlwallet-connect`](https://github.com/DigitalGuards/myqrlwallet-connect) for the SDK consumed by dApps.
 
 **End-to-end harness.** Delivery bugs that only appear when a real relay, a real
