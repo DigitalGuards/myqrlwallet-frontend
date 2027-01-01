@@ -33,7 +33,7 @@ const mockSocket = {
   disconnect: jest.fn(),
   connect: () => mockConnect(),
   emit: jest.fn(),
-  io: { engine: { transport: { name: "websocket" } } },
+  io: { engine: { transport: { name: "websocket" }, readyState: "closed" } },
 };
 
 jest.mock("@/utils/nativeApp", () => ({
@@ -57,6 +57,8 @@ async function started(client: SocketClient): Promise<void> {
   const onConnect = onceListeners.get("connect");
   if (!onConnect) throw new Error("Expected a pending connect callback");
   mockSocket.connected = true;
+  mockSocket.active = true;
+  mockSocket.io.engine.readyState = "open";
   onConnect();
   await connecting;
 }
@@ -72,7 +74,15 @@ const handlers = () => ({
 
 const serverDisconnect = (): void => {
   mockSocket.connected = false;
+  mockSocket.active = false;
+  mockSocket.io.engine.readyState = "closed";
   listeners.get("disconnect")?.("io server disconnect");
+};
+/** The line is gone; socket.io waits for its next attempt. */
+const lineCut = (): void => {
+  mockSocket.connected = false;
+  mockSocket.io.engine.readyState = "closed";
+  listeners.get("disconnect")?.("transport close");
 };
 
 beforeEach(() => {
@@ -81,12 +91,74 @@ beforeEach(() => {
   onceListeners.clear();
   mockSocket.connected = false;
   mockSocket.active = false;
+  mockSocket.io.engine.readyState = "closed";
 });
 
 afterEach(() => {
   for (const client of clients) client.disconnect();
   clients.length = 0;
   jest.useRealTimers();
+});
+
+describe("somebody looks at the wallet again", () => {
+  const startedClient = async (): Promise<SocketClient> => {
+    const client = new SocketClient("https://relay.example", handlers());
+    await started(client);
+    mockConnect.mockClear();
+    mockSocket.disconnect.mockClear();
+    return client;
+  };
+
+  it("tries at once where socket.io waits for its next attempt", async () => {
+    const client = await startedClient();
+    lineCut();
+
+    client.reconnectNow();
+
+    expect(mockSocket.disconnect).toHaveBeenCalledTimes(1);
+    expect(mockConnect).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["opening", "open"])(
+    "does not start an attempt over that is on its way (%s)",
+    async (state) => {
+      const client = await startedClient();
+      lineCut();
+      mockSocket.io.engine.readyState = state;
+
+      client.reconnectNow();
+
+      expect(mockSocket.disconnect).not.toHaveBeenCalled();
+      expect(mockConnect).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves a socket alone that is connected", async () => {
+    const client = await startedClient();
+
+    client.reconnectNow();
+
+    expect(mockSocket.disconnect).not.toHaveBeenCalled();
+    expect(mockConnect).not.toHaveBeenCalled();
+  });
+
+  it("keeps the pace after the relay itself closed the socket", async () => {
+    const client = await startedClient();
+    jest.useFakeTimers();
+    serverDisconnect();
+
+    client.reconnectNow();
+    expect(mockConnect).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(120_000);
+    expect(mockConnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing before there is a socket", () => {
+    const client = new SocketClient("https://relay.example", handlers());
+    client.reconnectNow();
+    expect(mockConnect).not.toHaveBeenCalled();
+  });
 });
 
 describe("server-initiated disconnects", () => {
