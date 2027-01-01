@@ -43,6 +43,8 @@ export async function bannerVisibilityProbes({ page, snapshot, address }) {
               },
               connectedAccount: address,
               createdAt: 1700000000000,
+              dappPresent: true,
+              dappSeenAt: Date.now(),
             },
           ];
           window.scrollTo(0, 0);

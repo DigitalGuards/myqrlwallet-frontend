@@ -51,6 +51,18 @@ export interface DAppSession {
    * save as the receive counter. Records without it read as (null, 0).
    */
   delivery?: { epoch: string; last: number };
+  /**
+   * When the dApp was last in the relay channel, written every minute while it
+   * is there. Records without it read as `lastActivity`.
+   */
+  dappSeenAt?: number;
+}
+
+/** A stored pairing and what the wallet knows about its dApp at this moment. */
+export interface ListedSession extends DAppSession {
+  dappSeenAt: number;
+  /** The dApp is in the relay channel, as far as the wallet can see. */
+  dappPresent: boolean;
 }
 
 export enum SessionStatus {

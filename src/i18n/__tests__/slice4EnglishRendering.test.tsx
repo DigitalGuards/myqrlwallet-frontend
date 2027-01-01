@@ -33,10 +33,12 @@ const mockStore: {
     qrlInstance: { requestManager: { send: () => Promise<string> } } | null;
   };
   dappConnectStore: {
-    activeSessions: Pick<
+    activeSessions: unknown[];
+    presentSessions: Pick<
       DAppSession,
       "id" | "status" | "dappInfo" | "createdAt" | "connectedAccount"
     >[];
+    rememberedSessions: never[];
     returnHandedBackSessionId: string | null;
     disconnectSession: () => void;
     disconnectAll: () => void;
@@ -52,6 +54,8 @@ const mockStore: {
   },
   dappConnectStore: {
     activeSessions: [],
+    presentSessions: [],
+    rememberedSessions: [],
     returnHandedBackSessionId: null,
     disconnectSession: () => undefined,
     disconnectAll: () => undefined,
@@ -178,6 +182,7 @@ beforeEach(async () => {
   };
   Object.assign(mockStore.dappConnectStore, {
     activeSessions: [],
+    presentSessions: [],
     returnHandedBackSessionId: null,
   });
   mockFetch.mockReturnValue(new Promise(() => undefined));
@@ -195,7 +200,8 @@ afterEach(() => {
 it.each(Object.values(SessionStatus))(
   "session banner and list %s",
   async (status) => {
-    mockStore.dappConnectStore.activeSessions = [
+    mockStore.dappConnectStore.activeSessions = [{}];
+    mockStore.dappConnectStore.presentSessions = [
       {
         id: "fixture",
         status,

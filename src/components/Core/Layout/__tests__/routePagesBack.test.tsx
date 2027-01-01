@@ -181,6 +181,8 @@ const mockStore = {
   },
   dappConnectStore: {
     activeSessions: [],
+    presentSessions: [],
+    rememberedSessions: [],
     sessionCount: 0,
     disconnectAll: jest.fn(),
   },
