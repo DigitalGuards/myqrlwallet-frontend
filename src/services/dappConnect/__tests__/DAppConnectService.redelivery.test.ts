@@ -796,6 +796,49 @@ describe("relay redelivery: review fixes", () => {
     expect(service["dappLeaveTimers"].has(pairing.session.id)).toBe(false);
   });
 
+  it("takes a listed frame as proof that the dApp was there within the last five minutes", async () => {
+    const now = Date.now();
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const id = pairing.session.id;
+    pairing.session.createdAt = now - 2 * 24 * 60 * 60_000;
+    pairing.session.dappSeenAt = now - 23 * 60 * 60_000;
+    mockRoster = [];
+
+    await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [await frame(pairing, { epoch: EPOCH_A, number: 1 })],
+    });
+    await settle();
+
+    const seenAt = SessionStore.get(id)?.dappSeenAt ?? 0;
+    expect(seenAt).toBeGreaterThanOrEqual(now - 5 * 60_000);
+    expect(seenAt).toBeLessThanOrEqual(Date.now() - 5 * 60_000);
+  });
+
+  it("does not take a listed frame as a sign of life after a day", async () => {
+    const pairing = await makePairing({ epoch: EPOCH_A, last: 0 });
+    const id = pairing.session.id;
+    const { service, socket } = await reconnect(pairing, {
+      redelivery: ACK_A(0),
+      list: [],
+    });
+    const conn = service["connections"].get(id);
+    if (!conn) throw new Error("expected a connection");
+    conn.dappSeenAt = Date.now() - 24 * 60 * 60_000;
+
+    socket.handlers.onMessage(
+      await frame(pairing, { epoch: EPOCH_A, number: 1 }),
+      true,
+    );
+    await settle();
+    // The join is not through yet, so nothing can be ended over it.
+    expect(SessionStore.get(id)).not.toBeNull();
+    socket.handlers.onReconnected(["dapp"]);
+    await settle();
+
+    expect(SessionStore.get(id)).toBeNull();
+  });
+
   // Fails without the code: the rebuild uses the copy read at loop start, so
   // the frame saved since then opens a second time and the send number repeats.
   it("rebuilds from the stored record: counters, last and send number (points 3, 4)", async () => {
@@ -816,6 +859,7 @@ describe("relay redelivery: review fixes", () => {
     // A save lands between the loop's read and the rebuild: the old connection
     // opens frame 2 and seals one message, then is dropped like a dead socket.
     service["resumeLiveConnection"] = async (conn) => {
+      if (conn.channelId !== id) return true;
       socket.handlers.onMessage(second);
       await settle();
       decrypt.mockClear();

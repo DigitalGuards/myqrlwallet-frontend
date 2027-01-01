@@ -52,6 +52,8 @@ export type WebToNativeMessageType =
   | 'DAPP_SHOW_WEBVIEW'     // Request native to show/focus WebView (for approval modal)
   | 'DAPP_CONNECTED'        // Notify native that a dApp connected
   | 'DAPP_DISCONNECTED'     // Notify native that a dApp disconnected
+  | 'DAPP_PAIRINGS'         // Every stored pairing and since when its dApp is away, sent only
+                            // when the app advertised dappPairings
   | 'DAPP_DISCONNECT_RESPONSE' // Correlated durable disconnect result
   | 'DAPP_HAPTIC'           // Trigger haptic for dApp approve/reject
   | 'CONNECT_DIAGNOSTIC'    // A fixed-word connection event for the app's diagnostics, sent
@@ -824,6 +826,17 @@ export const sendDAppDisconnectResponse = (
     channelId,
   });
 };
+
+/** A stored pairing for the app's own list: null while its dApp is here. */
+export interface NativeDAppPairing {
+  channelId: string;
+  awaySince: number | null;
+}
+
+/** Tell the app's own list of dApps which pairings there are. */
+export const sendDAppPairings = (pairings: NativeDAppPairing[]): boolean =>
+  readNativeCapabilities()?.['dappPairings'] === true &&
+  sendToNative('DAPP_PAIRINGS', { pairings });
 
 /**
  * Send PIN change result to native app

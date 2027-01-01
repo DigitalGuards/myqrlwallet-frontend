@@ -1,22 +1,27 @@
 import { isPendingDAppInfo } from "@/services/dappConnect/dappMetadata";
 import { useTranslation } from "react-i18next";
 /**
- * DApp Sessions List - management surface for active dApp connections.
+ * DApp Sessions List - management surface for dApp connections: the dApps that
+ * are here, and below them the ones the wallet remembers until they return.
  * Rendered inside a Card by the /dapp-sessions route (DAppSessionsPage), which
  * is also where a web fragment link lands.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { observer } from "mobx-react-lite";
 import { Plug, Unplug } from "lucide-react";
 import { useStore } from "@/stores/store";
 import { Button } from "@/components/UI/Button";
 import { Input } from "@/components/UI/Input";
 import { CardContent } from "@/components/UI/Card";
-import { SessionStatus } from "@/services/dappConnect/types";
+import {
+  SessionStatus,
+  type ListedSession,
+} from "@/services/dappConnect/types";
 import { DAppConnectService } from "@/services/dappConnect/DAppConnectService";
 import { isDesktop } from "@/desktop/bridge";
 import { isInNativeApp } from "@/utils/nativeApp";
+import { timeAgo } from "@/utils/formatting/timeAgo";
 import { QrlAddress } from "@/components/UI/QrlAddress";
 
 const statusDotColors: Record<SessionStatus, string> = {
@@ -156,11 +161,105 @@ const PasteConnect = observer(() => {
   );
 });
 
+/** With `lastHere` the dApp is away: no live status to show, and the button forgets it. */
+const SessionRow = ({
+  session,
+  lastHere,
+}: {
+  session: ListedSession;
+  lastHere?: string;
+}) => {
+  const { t } = useTranslation(["settings", "common"]);
+  const { dappConnectStore } = useStore();
+  const remembered = lastHere !== undefined;
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/80 bg-muted/20 p-4">
+      <div className="min-w-0 space-y-1.5">
+        <div className="flex items-center gap-2.5">
+          {!remembered && <DAppPulsingDot status={session.status} />}
+          <span className="truncate font-semibold">
+            {!session.originatorInfoReceived &&
+            isPendingDAppInfo(session.dappInfo)
+              ? t("settings:connecting")
+              : session.dappInfo.name}
+          </span>
+          {!remembered && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusPillClasses[session.status]}`}
+            >
+              {t(statusLabels[session.status])}
+            </span>
+          )}
+        </div>
+        <p className="truncate text-xs text-muted-foreground">
+          {session.dappInfo.url}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {session.connectedAccount ? (
+            <QrlAddress address={session.connectedAccount} revealable />
+          ) : (
+            <span className="italic">{t("settings:noAccount")}</span>
+          )}
+          <span>
+            {remembered
+              ? t("settings:lastHere", { time: lastHere })
+              : t("settings:connectedOn", {
+                  date: new Date(session.createdAt).toLocaleDateString(),
+                })}
+          </span>
+        </div>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        className="hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
+        onClick={() => {
+          dappConnectStore.disconnectSession(session.id);
+        }}
+      >
+        {t(remembered ? "settings:forget" : "settings:disconnect")}
+      </Button>
+    </div>
+  );
+};
+
+const RememberedDapps = ({ sessions }: { sessions: ListedSession[] }) => {
+  const { t, i18n } = useTranslation(["settings", "common"]);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 60_000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+
+  return (
+    <section className="space-y-3" aria-label={t("settings:rememberedDapps")}>
+      <div className="space-y-1">
+        <h2 className="text-sm font-semibold">{t("settings:rememberedDapps")}</h2>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {t("settings:rememberedHint")}
+        </p>
+      </div>
+      {sessions.map((session) => (
+        <SessionRow
+          key={session.id}
+          session={session}
+          lastHere={timeAgo(session.dappSeenAt, now, i18n.language)}
+        />
+      ))}
+    </section>
+  );
+};
+
 const DAppSessionsList = observer(
   () => {
     const { t } = useTranslation(["settings", "common"]);
     const { dappConnectStore } = useStore();
-    const { activeSessions } = dappConnectStore;
+    const { presentSessions, rememberedSessions } = dappConnectStore;
 
     return (
       <>
@@ -175,7 +274,17 @@ const DAppSessionsList = observer(
         <CardContent className="space-y-4 pt-6">
           {(isDesktop || !isInNativeApp()) && <PasteConnect />}
 
-          {activeSessions.length === 0 ? (
+          {presentSessions.length > 0 && (
+            <div className="space-y-3">
+              {presentSessions.map((session) => (
+                <SessionRow key={session.id} session={session} />
+              ))}
+            </div>
+          )}
+          {rememberedSessions.length > 0 && (
+            <RememberedDapps sessions={rememberedSessions} />
+          )}
+          {presentSessions.length + rememberedSessions.length === 0 && (
             <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-10 text-center">
               <Unplug className="h-8 w-8 text-muted-foreground/50" />
               <p className="text-sm font-medium">{t("settings:noDapps")}</p>
@@ -188,64 +297,6 @@ const DAppSessionsList = observer(
                       : "settings:emptyWeb",
                 )}
               </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {activeSessions.map((session) => (
-                <div
-                  key={session.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/80 bg-muted/20 p-4"
-                >
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex items-center gap-2.5">
-                      <DAppPulsingDot status={session.status} />
-                      <span className="truncate font-semibold">
-                        {!session.originatorInfoReceived &&
-                        isPendingDAppInfo(session.dappInfo)
-                          ? t("settings:connecting")
-                          : session.dappInfo.name}
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${statusPillClasses[session.status]}`}
-                      >
-                        {t(statusLabels[session.status])}
-                      </span>
-                    </div>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {session.dappInfo.url}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      {session.connectedAccount ? (
-                        <QrlAddress
-                          address={session.connectedAccount}
-                          revealable
-                        />
-                      ) : (
-                        <span className="italic">
-                          {t("settings:noAccount")}
-                        </span>
-                      )}
-                      <span>
-                        {t("settings:connectedOn", {
-                          date: new Date(
-                            session.createdAt,
-                          ).toLocaleDateString(),
-                        })}
-                      </span>
-                    </div>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="hover:border-destructive hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => {
-                      dappConnectStore.disconnectSession(session.id);
-                    }}
-                  >
-                    {t("settings:disconnect")}
-                  </Button>
-                </div>
-              ))}
             </div>
           )}
         </CardContent>

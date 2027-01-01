@@ -196,6 +196,16 @@ function parseSessionTimestamps(
   return null;
 }
 
+/** Between the pairing and the last save. Anything else reads as the last save, never as a bad record. */
+function parseDappSeenAt(
+  value: unknown,
+  { createdAt, lastActivity }: { createdAt: number; lastActivity: number },
+): number {
+  return isSafeInt(value) && value >= createdAt && value <= lastActivity
+    ? value
+    : lastActivity;
+}
+
 /** Missing or invalid reads as absent, which the service treats as (null, 0). */
 function parseDelivery(value: unknown): DAppSession["delivery"] {
   if (!isRecord(value)) return undefined;
@@ -264,6 +274,7 @@ function parseSession(
       ? { chainId: value["chainId"] }
       : {}),
     ...(delivery ? { delivery } : {}),
+    dappSeenAt: parseDappSeenAt(value["dappSeenAt"], timestamps),
   };
 }
 
@@ -487,6 +498,32 @@ export const SessionStore = {
       session.lastActivity = Date.now();
       SessionStore.save(session, expectedEpoch);
     }
+  },
+
+  /** Note when the dApp was last in the channel. Touches no counter and no key. */
+  updateDappSeen(
+    channelId: string,
+    seenAt: number,
+    expectedEpoch: WalletEpoch = getWalletEpoch(),
+  ): void {
+    const session = SessionStore.get(channelId);
+    if (!session) return;
+    session.dappSeenAt = seenAt;
+    session.lastActivity = Math.max(session.lastActivity, seenAt);
+    SessionStore.save(session, expectedEpoch);
+  },
+
+  /** Calls back when another tab of this wallet changed the stored pairings. */
+  watchOtherTabs(changed: () => void): () => void {
+    if (typeof window === "undefined") return () => undefined;
+    const onStorage = (event: StorageEvent): void => {
+      // No key: the whole storage was cleared.
+      if (event.key === STORAGE_KEY || event.key === null) changed();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+    };
   },
 
   clearAll(): void {

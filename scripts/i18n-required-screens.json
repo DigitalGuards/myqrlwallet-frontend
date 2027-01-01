@@ -21,6 +21,7 @@
   "dapp-session-disconnected": [],
   "dapp-session-key_exchange": [],
   "dapp-session-reconnecting": [],
+  "dapp-session-remembered": [],
   "dapp-sessions-connect": [],
   "dapp-sessions-empty": [],
   "history": [],

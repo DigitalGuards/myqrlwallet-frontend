@@ -10,9 +10,16 @@
  * tests cover the store's contract with the service.
  */
 
-import { describe, it, expect, jest, beforeEach } from "@jest/globals";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from "@jest/globals";
 import type {
-  DAppSession,
+  ListedSession,
   PendingDAppRequest,
 } from "@/services/dappConnect/types";
 import { SessionStatus } from "@/services/dappConnect/types";
@@ -45,15 +52,20 @@ jest.mock("@/desktop/bridge", () => ({
   },
 }));
 
+jest.mock("@/utils/nativeApp", () => ({
+  sendDAppPairings: jest.fn(() => true),
+}));
+
 import DAppConnectStore from "@/stores/dappConnectStore";
 import { dappConnectService } from "@/services/dappConnect/DAppConnectService";
+import { type NativeDAppPairing, sendDAppPairings } from "@/utils/nativeApp";
 
 const mockService = jest.mocked(dappConnectService);
 
 const URI_A = "qrlconnect://?q=blobA";
 const URI_B = "qrlconnect://?q=blobB";
 
-function makeSession(): DAppSession {
+function makeSession(overrides: Partial<ListedSession> = {}): ListedSession {
   return {
     version: 4,
     id: "c1",
@@ -74,6 +86,9 @@ function makeSession(): DAppSession {
     status: SessionStatus.CONNECTED,
     createdAt: 0,
     lastActivity: 0,
+    dappSeenAt: 0,
+    dappPresent: true,
+    ...overrides,
   };
 }
 
@@ -109,6 +124,164 @@ describe("constructor wiring", () => {
     const store = new DAppConnectStore();
     expect(store.sessionCount).toBe(1);
     expect(mockService.reconnectAll.mock.calls).toHaveLength(1);
+  });
+});
+
+describe("dApps that are here and dApps that are away", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("counts only the dApps that are here, and lists the others by when they were last there", () => {
+    mockService.getActiveSessions.mockReturnValue([
+      makeSession({ id: "away-longest", dappSeenAt: 1_000, dappPresent: false }),
+      makeSession({ id: "here" }),
+      makeSession({
+        id: "away-since-today",
+        dappSeenAt: 9_000,
+        dappPresent: false,
+      }),
+    ]);
+    const store = new DAppConnectStore();
+
+    expect(store.sessionCount).toBe(1);
+    expect(store.presentSessions.map((s) => s.id)).toEqual(["here"]);
+    expect(store.rememberedSessions.map((s) => s.id)).toEqual([
+      "away-since-today",
+      "away-longest",
+    ]);
+    expect(store.activeSessions).toHaveLength(3);
+  });
+
+  it("moves a dApp that left to the others 90 s after it was last there, without any event", () => {
+    jest.useFakeTimers();
+    mockService.getActiveSessions.mockReturnValue([
+      makeSession({ dappSeenAt: Date.now() - 30_000, dappPresent: false }),
+      makeSession({ id: "older", dappSeenAt: 0, dappPresent: false }),
+    ]);
+    const store = new DAppConnectStore();
+
+    jest.advanceTimersByTime(59_999);
+    expect(store.sessionCount).toBe(1);
+    jest.advanceTimersByTime(1);
+    expect(store.sessionCount).toBe(0);
+    expect(store.rememberedSessions).toHaveLength(2);
+    // Nothing is left to wait for.
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it("waits for nothing while a dApp is there, and never longer than 90 s", () => {
+    jest.useFakeTimers();
+    mockService.getActiveSessions.mockReturnValue([
+      makeSession({ dappSeenAt: Date.now() }),
+    ]);
+    new DAppConnectStore();
+    expect(jest.getTimerCount()).toBe(0);
+
+    // The clock of the device was set back a year.
+    const reads = mockService.getActiveSessions.mockReturnValue([
+      makeSession({
+        dappSeenAt: Date.now() + 365 * 24 * 3_600_000,
+        dappPresent: false,
+      }),
+    ]).mock.calls;
+    new DAppConnectStore();
+    const before = reads.length;
+    jest.advanceTimersByTime(89_999);
+    expect(reads).toHaveLength(before);
+    jest.advanceTimersByTime(1);
+    expect(reads).toHaveLength(before + 1);
+  });
+});
+
+describe("the phone app's own list of dApps", () => {
+  /** What the app was told since the last look. */
+  const told = (): NativeDAppPairing[][] => {
+    const lists = jest.mocked(sendDAppPairings).mock.calls.map(([list]) => list);
+    jest.mocked(sendDAppPairings).mockClear();
+    return lists;
+  };
+  const here = makeSession({ id: "here" });
+  const left = (id: string, dappSeenAt: number): ListedSession =>
+    makeSession({ id, dappSeenAt, dappPresent: false });
+  const changed = (): void => {
+    mockService.setHandlers.mock.calls[0]?.[0].onSessionsChanged();
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("hears nothing before the app is unlocked, and then everything at every unlock", () => {
+    const now = Date.now();
+    mockService.getActiveSessions.mockReturnValue([
+      here,
+      left("just left", now - 30_000),
+      left("away", now - 200_000),
+    ]);
+    const store = new DAppConnectStore();
+    changed();
+    expect(told()).toEqual([]);
+
+    store.onNativeUnlocked();
+    store.onNativeUnlocked();
+
+    const list = [
+      { channelId: "here", awaySince: null },
+      { channelId: "just left", awaySince: now - 30_000 },
+      { channelId: "away", awaySince: now - 200_000 },
+    ];
+    expect(told()).toEqual([list, list]);
+  });
+
+  it("hears about a dApp that leaves, comes back or is gone, and of nothing else", () => {
+    const store = new DAppConnectStore();
+    store.onNativeUnlocked();
+    expect(told()).toEqual([[]]);
+
+    mockService.getActiveSessions.mockReturnValue([here]);
+    changed();
+    // The time of a dApp that is here moves every minute.
+    mockService.getActiveSessions.mockReturnValue([
+      { ...here, dappSeenAt: Date.now() },
+    ]);
+    changed();
+    expect(told()).toEqual([[{ channelId: "here", awaySince: null }]]);
+
+    const leftAt = Date.now();
+    mockService.getActiveSessions.mockReturnValue([left("here", leftAt)]);
+    changed();
+    expect(told()).toEqual([[{ channelId: "here", awaySince: leftAt }]]);
+    jest.advanceTimersByTime(90_000);
+    expect(told()).toEqual([]);
+
+    mockService.getActiveSessions.mockReturnValue([here]);
+    changed();
+    mockService.getActiveSessions.mockReturnValue([]);
+    changed();
+    expect(told()).toEqual([[{ channelId: "here", awaySince: null }], []]);
+  });
+});
+
+describe("disconnectAll", () => {
+  it("ends every pairing: here, remembered, or not stored yet", () => {
+    mockService.getActiveSessions.mockReturnValue([
+      makeSession({ id: "here" }),
+      makeSession({ id: "remembered", dappPresent: false }),
+    ]);
+    const store = new DAppConnectStore();
+
+    store.disconnectAll();
+
+    expect(mockService.disconnectSession.mock.calls).toEqual([
+      ["here"],
+      ["remembered"],
+    ]);
+    // Those that still wait for their account are on no list.
+    expect(mockService.disconnectAll.mock.calls).toHaveLength(1);
   });
 });
 

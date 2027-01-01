@@ -83,12 +83,32 @@ export async function slice4Screens({
             },
             connectedAccount: address,
             createdAt: 1700000000000,
+            dappPresent: true,
+            dappSeenAt: Date.now(),
           },
         ];
       },
       { address, status },
     );
     await snapshot(`dapp-session-${status}`);
+  }
+  if (full) {
+    // The same dApp three hours after its page was closed.
+    await page.evaluate(() => {
+      const store = window.__APP_STORE__.dappConnectStore;
+      store.activeSessions = store.activeSessions.map((session) => ({
+        ...session,
+        dappPresent: false,
+        dappSeenAt: Date.now() - 3 * 60 * 60 * 1000,
+      }));
+    });
+    await page
+      .getByRole("heading", {
+        name: catalogs.settings.rememberedDapps,
+        exact: true,
+      })
+      .waitFor();
+    await snapshot("dapp-session-remembered");
   }
   await clear();
   if (full) {
