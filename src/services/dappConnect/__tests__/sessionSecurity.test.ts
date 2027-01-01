@@ -311,11 +311,59 @@ describe("SessionStore v4 migration boundary", () => {
     expect(localStorage.getItem("qrlconnect:sessions")).toBeNull();
   });
 
+  it("keeps when the dApp was last there, and reads a missing or impossible time as the last save", async () => {
+    const now = Date.now();
+    const session: DAppSession = {
+      ...(await makeStoredSession()),
+      createdAt: now - 5_000,
+      lastActivity: now - 1_000,
+    };
+    const storedSeenAt = (value: unknown): number | undefined => {
+      localStorage.setItem(
+        "qrlconnect:sessions",
+        JSON.stringify([{ ...session, dappSeenAt: value }]),
+      );
+      return SessionStore.get(session.id)?.dappSeenAt;
+    };
+
+    expect(storedSeenAt(now - 3_000)).toBe(now - 3_000);
+    // Written by a wallet that did not keep the time, before the pairing, after
+    // the last save, and no time at all: the pairing itself stays.
+    for (const value of [undefined, now - 6_000, now, "soon", null, 1.5]) {
+      expect(storedSeenAt(value)).toBe(session.lastActivity);
+    }
+  });
+
+  it("moves the last time the dApp was there only when told to", async () => {
+    const now = Date.now();
+    const session: DAppSession = {
+      ...(await makeStoredSession()),
+      createdAt: now - 60_000,
+      lastActivity: now - 50_000,
+    };
+    localStorage.setItem("qrlconnect:sessions", JSON.stringify([session]));
+
+    // A wallet start saves the status. The dApp was not there for that.
+    SessionStore.updateStatus(session.id, SessionStatus.CONNECTED);
+    expect(SessionStore.get(session.id)?.dappSeenAt).toBe(now - 50_000);
+
+    SessionStore.updateDappSeen(session.id, now);
+    expect(SessionStore.get(session.id)).toMatchObject({
+      dappSeenAt: now,
+      keyExchange: session.keyExchange,
+      createdAt: session.createdAt,
+    });
+
+    SessionStore.updateDappSeen("2b2129d0-125b-1e77-07cb-c69899199e0e", now);
+    expect(SessionStore.getAll()).toHaveLength(1);
+  });
+
   it("round-trips a valid v4 record and rejects malformed counters", async () => {
     const session = await makeStoredSession();
     SessionStore.save(session);
     expect(SessionStore.get(session.id)).toEqual({
       ...session,
+      dappSeenAt: session.lastActivity,
       walletEpoch: getWalletEpoch(),
     });
 

@@ -434,7 +434,9 @@ describe("removal", () => {
 
   // Fails without the code: the grace timer's removal is not "stale".
   it("reports a removal by the stale-session timer", async () => {
-    const pairing = await makePairing();
+    // A pairing without an approved account is not remembered.
+    const made = await makePairing();
+    const pairing = { ...made, session: { ...made.session, accountAuthorized: false, connectedAccount: "" } };
     const { service } = await start(pairing);
     jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick", "queueMicrotask"] });
     service["scheduleDappLeaveTimeout"](pairing.session.id);

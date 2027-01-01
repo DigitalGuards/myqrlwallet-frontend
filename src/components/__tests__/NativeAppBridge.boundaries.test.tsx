@@ -6,6 +6,7 @@ import NativeAppBridge from '../NativeAppBridge';
 import { dappConnectService } from '@/services/dappConnect/DAppConnectService';
 import { walletMutations } from '@/utils/nativeWalletMutation';
 import StorageUtil from '@/utils/storage/storage';
+import { store } from '@/stores/store';
 import { applyNativeLanguage, reportNativeLanguage } from '@/i18n/nativeLanguage';
 import { SHELL_THEME_CACHE_KEY, resetShellThemeForTests } from '@/theme/shell';
 import { THEME_CHANGED } from '@/theme/values';
@@ -118,6 +119,7 @@ jest.mock('@/stores/store', () => ({
       activeAccount: { accountAddress: '' },
       setActiveAccount: () => Promise.resolve(),
     },
+    dappConnectStore: { onNativeUnlocked: jest.fn() },
   },
 }));
 
@@ -470,6 +472,16 @@ describe('tells open approval dialogs that the app locked', () => {
     expect(heard).toHaveBeenCalledTimes(1);
     window.removeEventListener(APPROVAL_LOCK_EVENT, heard);
   });
+});
+
+it('hands its list of dApps to the app when the app is unlocked, and at no other time', () => {
+  const unlocked = jest.spyOn(store.dappConnectStore, 'onNativeUnlocked');
+  jest.spyOn(dappConnectService, 'reconnectAll').mockResolvedValue(undefined);
+  receive({ type: 'APP_LOCKED' });
+  receive({ type: 'APP_STATE', payload: { state: 'active' } });
+  expect(unlocked).not.toHaveBeenCalled();
+  receive({ type: 'APP_UNLOCKED' });
+  expect(unlocked).toHaveBeenCalledTimes(1);
 });
 
 describe('takes the focus out of inputs when the phone app goes to the background or locks', () => {
