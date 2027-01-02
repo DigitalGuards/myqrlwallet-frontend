@@ -73,9 +73,6 @@ jest.mock("../GasFeeNotice/GasFeeNotice", () => ({
 jest.mock("../../AddressBook/AddressBookPicker", () => ({
   AddressBookPicker: () => null,
 }));
-jest.mock("../TransactionSuccessful/TransactionSuccessful", () => ({
-  TransactionSuccessful: () => null,
-}));
 jest.mock("@/components/SEO/SEO", () => ({ SEO: () => null }));
 
 const ACCOUNT = `Q${"1".repeat(128)}`;

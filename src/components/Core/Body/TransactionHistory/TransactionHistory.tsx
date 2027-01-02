@@ -1,494 +1,211 @@
-import { historyStatusKey } from "@/i18n/historyStatusKey";
-import { useTranslation } from "react-i18next";
-import { PageShell } from "@/components/Core/Layout/PageShell";
-import { RouteBack } from "@/components/Core/Layout/PageBack";
-import { ROUTES } from "@/router/routes";
-import { Card } from "@/components/UI/Card";
-import { createPortal } from "react-dom";
-import { useTransactionHistory } from "@/hooks/useTransactionHistory";
-import {
-  parseHistoryResponse,
-} from "@/utils/transactionHistory";
-import type { HistoryRow } from "@/utils/transactionHistory";
+import { useLayoutEffect, useRef } from "react";
 import { observer } from "mobx-react-lite";
-import { QrlAddress } from "@/components/UI/QrlAddress";
-import { useStore } from "../../../../stores/store";
-import { useEffect, useState, useMemo, useCallback, useRef } from "react";
-import axios from "axios";
-import { BigNumber } from "bignumber.js";
-import { SERVER_URL } from "@/config";
+import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
+import { AccountPending } from "@/components/Core/Body/AccountPending/AccountPending";
+import { RouteBack } from "@/components/Core/Layout/PageBack";
+import { PageShell } from "@/components/Core/Layout/PageShell";
+import { Button } from "@/components/UI/Button";
+import { Card } from "@/components/UI/Card";
+import { Skeleton } from "@/components/UI/skeleton";
+import { getExplorerAddressUrl } from "@/config";
 import { historyNetwork } from "@/config/runtimeProfile";
-import { formatBalance } from "@/utils/formatting";
-import { useBackDismiss } from "@/utils/useBackDismiss";
+import { useTransactionHistory } from "@/hooks/useTransactionHistory";
+import { ROUTES } from "@/router/routes";
+import { useStore } from "@/stores/store";
+import { historyDays, historyRowKey, historyRowView } from "@/utils/historyRow";
+import { openExternalUrl } from "@/utils/nativeApp";
+import { scrollToTop } from "@/utils/scrollToTop";
+import { HistoryRowLink } from "./HistoryRowLink";
+import { TransactionCard, TransactionCardTitle } from "./TransactionCard";
+import { useExplorerHistory } from "./useExplorerHistory";
 
-const TransactionHistory = observer(() => {
+/** Names the transaction whose card is open, so Back returns to the list. */
+const TX_PARAM = "tx";
+
+function LoadingRows() {
+  return (
+    <div className="space-y-5 px-2 py-4" aria-hidden="true">
+      {["first", "second", "third"].map((row) => (
+        <div key={row} className="flex items-center gap-3.5">
+          <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-3.5 w-1/2" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const TransactionHistory = observer(function TransactionHistory() {
   const { t } = useTranslation(["history", "common"]);
   const { qrlStore } = useStore();
-  const { activeAccount } = qrlStore;
-  const blockchain = qrlStore.qrlConnection.blockchain;
-  const network = historyNetwork(blockchain);
-  const [transactionHistory, setTransactionHistory] = useState<HistoryRow[]>(
-    [],
+  const { accountPending } = qrlStore;
+  const { accountAddress } = qrlStore.activeAccount;
+  const { blockchain } = qrlStore.qrlConnection;
+  const explorer = useExplorerHistory(
+    historyNetwork(blockchain),
+    accountAddress,
   );
-  const { transactions: mergedTransactions, storageUnavailable } =
-    useTransactionHistory(
-      blockchain,
-      activeAccount.accountAddress,
-      transactionHistory,
-    );
-  const [loading, setLoading] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [sortConfig, setSortConfig] = useState<{
-    key: "TxHash" | "Amount" | "TimeStamp";
-    direction: "ascending" | "descending";
-  } | null>(null);
-  const [currentPage, setCurrentPage] = useState<number>(0);
-  const [hasMore, setHasMore] = useState<boolean>(true);
-  const [error, setError] = useState<"history:unavailable" | "history:loadError" | null>(null);
-  const requestGeneration = useRef(0);
-  const requestController = useRef<AbortController | null>(null);
-  const cancelRequest = useCallback(() => {
-    requestGeneration.current++;
-    requestController.current?.abort();
-  }, []);
-
-  const limit = 5;
-
-  const fetchTransactionHistory = useCallback(
-    async (page: number, reset: boolean = false) => {
-      if (!network || !activeAccount.accountAddress) return;
-      const generation = ++requestGeneration.current;
-      requestController.current?.abort();
-      const controller = new AbortController();
-      requestController.current = controller;
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await axios.post<unknown>(
-          `${SERVER_URL}/tx-history`,
-          {
-            network,
-            address: activeAccount.accountAddress,
-            page: page,
-            limit: limit,
-          },
-          { signal: controller.signal },
-        );
-        if (
-          generation !== requestGeneration.current ||
-          controller.signal.aborted
-        )
-          return;
-        const newTransactions = parseHistoryResponse(response.data);
-        setHasMore(newTransactions.length === limit);
-        setCurrentPage(page);
-
-        if (reset) {
-          setTransactionHistory(newTransactions);
-        } else {
-          setTransactionHistory((prev) => [...prev, ...newTransactions]);
-        }
-      } catch (cause) {
-        if (
-          generation !== requestGeneration.current ||
-          controller.signal.aborted
-        )
-          return;
-        const unavailable =
-          axios.isAxiosError(cause) && cause.response?.status === 501;
-        setError(
-          unavailable
-            ? "history:unavailable"
-            : "history:loadError",
-        );
-        if (unavailable) setHasMore(false);
-      } finally {
-        if (generation === requestGeneration.current) setLoading(false);
-      }
-    },
-    [activeAccount.accountAddress, network],
+  const { transactions, storageUnavailable } = useTransactionHistory(
+    blockchain,
+    accountAddress,
+    explorer.rows,
+    explorer.hasMore,
   );
 
-  useEffect(() => {
-    setTransactionHistory([]);
-    setCurrentPage(0);
-    setHasMore(network !== null);
-    setError(
-      network ? null : "history:unavailable",
-    );
-    if (network && activeAccount.accountAddress) {
-      void fetchTransactionHistory(1, true);
-    } else {
-      setLoading(false);
-    }
-    return cancelRequest;
-  }, [
-    activeAccount.accountAddress,
-    network,
-    fetchTransactionHistory,
-    cancelRequest,
-  ]);
+  const loading = explorer.loading || accountPending === "loading";
 
-  const sortedTransactions = useMemo(() => {
-    const sortableTransactions = [...mergedTransactions];
-    if (sortConfig !== null) {
-      sortableTransactions.sort((a, b) => {
-        const comparison =
-          sortConfig.key === "Amount"
-            ? (new BigNumber(a.Amount).comparedTo(b.Amount) ?? 0)
-            : sortConfig.key === "TimeStamp"
-              ? parseInt(a.TimeStamp, 16) - parseInt(b.TimeStamp, 16)
-              : a.TxHash.localeCompare(b.TxHash);
-        return sortConfig.direction === "ascending" ? comparison : -comparison;
-      });
-    }
-    return sortableTransactions;
-  }, [mergedTransactions, sortConfig]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openKey = searchParams.get(TX_PARAM);
+  const card =
+    openKey === null
+      ? undefined
+      : transactions.find((tx) => historyRowKey(tx) === openKey);
+  const showsCard = card !== undefined;
 
-  const filteredTransactions = useMemo(() => {
-    return sortedTransactions.filter(
-      (tx) =>
-        tx.TxType.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        tx.TxHash.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        tx.From.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        tx.To.toLowerCase().includes(searchTerm.toLowerCase()),
-    );
-  }, [sortedTransactions, searchTerm]);
+  // The card opens at its top, and the list comes back where it was left. It
+  // stays on the page meanwhile, so its rows and its length are the same.
+  // This runs as the effect and not as its cleanup: while React changes the
+  // page, it gives the focus back to the element that had it, here Back.
+  const leftAt = useRef<{ link: HTMLElement; top: number } | null>(null);
+  useLayoutEffect(() => {
+    scrollToTop();
+    if (showsCard || !leftAt.current?.link.isConnected) return;
+    const { link, top } = leftAt.current;
+    const root = document.getElementById("root");
+    if (root) root.scrollTop = top;
+    link.focus({ preventScroll: true });
+  }, [showsCard]);
 
-  const requestSort = (key: "TxHash" | "Amount" | "TimeStamp") => {
-    let direction: "ascending" | "descending" = "ascending";
-    if (sortConfig?.key === key && sortConfig.direction === "ascending") {
-      direction = "descending";
-    }
-    setSortConfig({ key, direction });
-  };
+  // Empty on a network without an explorer, which hides "view all".
+  const explorerUrl = accountAddress
+    ? getExplorerAddressUrl(accountAddress, blockchain)
+    : "";
 
-  const handleLoadMore = () => {
-    if (!loading) {
-      const nextPage = currentPage + 1;
-      void fetchTransactionHistory(nextPage, currentPage === 0);
-    }
+  const loadMore = () => {
+    // An address that names a row which is not listed shows the list. The row
+    // must not open its card later, when its page is loaded.
+    if (openKey !== null) setSearchParams({}, { replace: true });
+    explorer.loadMore();
   };
 
   return (
     <PageShell
-      title={t("history:pageTitle")}
-      width="wide"
+      title={card ? <TransactionCardTitle tx={card} /> : t("history:pageTitle")}
+      subtitle={
+        card
+          ? (historyRowView(card).time ?? t("history:unknownTime"))
+          : undefined
+      }
       seoTitle={t("history:pageTitle")}
-      back={<RouteBack route={ROUTES.TRANSACTION_HISTORY} />}
-    >
-      <Card className="p-6">
-      <div className="mb-4 flex flex-col sm:flex-row justify-between items-center">
-        <input
-          type="text"
-          placeholder={t("history:search")}
-          value={searchTerm}
-          onChange={(e) => {
-            setSearchTerm(e.target.value);
-          }}
-          className="border p-2 rounded w-full sm:w-1/3 bg-card mb-4 sm:mb-0"
+      back={
+        <RouteBack
+          route={ROUTES.TRANSACTION_HISTORY}
+          {...(card ? { fallback: ROUTES.TRANSACTION_HISTORY } : {})}
         />
-      </div>
-      {storageUnavailable && (
-        <p role="alert" className="mb-4 text-sm text-red-400">
-          {t("history:storageError")}
-        </p>
-      )}
-      {error && (
-        <div role="alert" className="mb-4 text-sm text-red-400">
-          {t(error)}
-        </div>
-      )}
-      {loading && filteredTransactions.length === 0 ? (
-        <div className="text-center">{t("common:loading")}</div>
-      ) : (
-        <>
-          <div className="overflow-x-auto">
-            <table className="block w-full bg-card sm:table">
-              <thead className="hidden sm:table-header-group">
-                <tr>
-                  <th
-                    className="py-2 px-4 border-b cursor-pointer text-left text-sm sm:text-base"
-                    onClick={() => {
-                      requestSort("TxHash");
-                    }}
-                  >
-                    {t("history:hash")}{" "}
-                    {sortConfig?.key === "TxHash"
-                      ? sortConfig.direction === "ascending"
-                        ? "↑"
-                        : "↓"
-                      : ""}
-                  </th>
-                  <th
-                    className="py-2 px-4 border-b cursor-pointer text-left text-sm sm:text-base hidden sm:table-cell"
-                    onClick={() => {
-                      requestSort("Amount");
-                    }}
-                  >
-                    {t("history:amountUnit", { unit: "Quanta" })}{" "}
-                    {sortConfig?.key === "Amount"
-                      ? sortConfig.direction === "ascending"
-                        ? "↑"
-                        : "↓"
-                      : ""}
-                  </th>
-                  <th
-                    className="py-2 px-4 border-b cursor-pointer text-left text-sm sm:text-base table-cell sm:hidden"
-                    onClick={() => {
-                      requestSort("Amount");
-                    }}
-                  >
-                    {t("history:amount")}{" "}
-                    {sortConfig?.key === "Amount"
-                      ? sortConfig.direction === "ascending"
-                        ? "↑"
-                        : "↓"
-                      : ""}
-                  </th>
-                  <th
-                    className="py-2 px-4 border-b cursor-pointer text-left text-sm sm:text-base"
-                    onClick={() => {
-                      requestSort("TimeStamp");
-                    }}
-                  >
-                    {t("history:date")}{" "}
-                    {sortConfig?.key === "TimeStamp"
-                      ? sortConfig.direction === "ascending"
-                        ? "↑"
-                        : "↓"
-                      : ""}
-                  </th>
-                  <th className="py-2 px-4 border-b text-left text-sm sm:text-base">
-                    {t("history:details")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="block sm:table-row-group">
-                {filteredTransactions.map((tx) => (
-                  <tr
-                    key={tx.ID}
-                    className="block border-b hover:bg-muted sm:table-row sm:border-0"
-                  >
-                    <td className="block py-2 px-4 break-all text-sm sm:table-cell sm:border-b sm:text-base">
-                      <button
-                        type="button"
-                        className="block text-xs text-muted-foreground sm:hidden"
-                        onClick={() => {
-                          requestSort("TxHash");
-                        }}
-                        aria-label={t("history:sortHash")}
-                      >
-                        {t("history:hash")}
-                      </button>
-                      <span className="block">{tx.TxHash}</span>
-                      <div className="mt-2 text-xs text-muted-foreground">
-                        {t("history:status")}
-                      </div>
-                      <div className="text-sm">{t(historyStatusKey(tx))}</div>
-                      <div className="mt-2 text-xs text-muted-foreground">
-                        {tx.InOut === 1 ? t("history:fromLabel") : t("history:toLabel")}
-                      </div>
-                      <QrlAddress
-                        address={tx.InOut === 1 ? tx.From : tx.To}
-                        mode="compact"
-                      />
-                    </td>
-                    <td className="block py-2 px-4 font-numeric text-sm sm:table-cell sm:border-b sm:text-base">
-                      <button
-                        type="button"
-                        className="block text-xs text-muted-foreground sm:hidden"
-                        onClick={() => {
-                          requestSort("Amount");
-                        }}
-                        aria-label={t("history:sortAmount")}
-                      >
-                        {t("history:amountUnit", { unit: tx.asset ?? "Quanta" })}
-                      </button>
-                      {formatBalance(tx.Amount)}
-                      {tx.asset && tx.asset !== "Quanta" && (
-                        <div className="text-xs text-muted-foreground">
-                          {tx.asset}
-                        </div>
-                      )}
-                    </td>
-                    <td className="block py-2 px-4 text-sm sm:table-cell sm:border-b sm:text-base">
-                      <button
-                        type="button"
-                        className="block text-xs text-muted-foreground sm:hidden"
-                        onClick={() => {
-                          requestSort("TimeStamp");
-                        }}
-                        aria-label={t("history:sortDate")}
-                      >
-                        {t("history:date")}
-                      </button>
-                      {/* Short date for mobile */}
-                      <span className="block sm:hidden">
-                        {new Date(
-                          parseInt(tx.TimeStamp, 16) * 1000,
-                        ).toLocaleDateString()}
-                      </span>
-                      {/* Full date/time for larger screens */}
-                      <span className="hidden sm:block">
-                        {new Date(
-                          parseInt(tx.TimeStamp, 16) * 1000,
-                        ).toLocaleString()}
-                      </span>
-                    </td>
-                    <td className="block py-2 px-4 text-sm sm:table-cell sm:border-b sm:text-base">
-                      <DetailsModal transaction={tx} />
-                    </td>
-                  </tr>
+      }
+    >
+      <div hidden={showsCard}>
+        {storageUnavailable && (
+          <p role="alert" className="mb-4 text-sm text-red-400">
+            {t("history:storageError")}
+          </p>
+        )}
+        {explorer.error && (
+          <p role="alert" className="mb-4 text-sm text-red-400">
+            {t(explorer.error)}
+          </p>
+        )}
+        {accountPending === "unreachable" && (
+          <AccountPending state={accountPending} />
+        )}
+        {/* Without a row, a failure has its message and no empty list. */}
+        {(transactions.length > 0 ||
+          !(explorer.error || accountPending === "unreachable")) && (
+          <Card
+            className="px-3 py-4 max-[359px]:px-2 sm:px-4"
+            aria-busy={loading}
+          >
+            {transactions.length > 0 ? (
+              <div className="space-y-5">
+                {historyDays(transactions).map(({ day, rows }) => (
+                  <section key={day ?? "unknown"}>
+                    <h2 className="px-2 pb-1 text-sm text-muted-foreground">
+                      {day ?? t("history:unknownTime")}
+                    </h2>
+                    <ul>
+                      {rows.map((tx) => {
+                        const key = historyRowKey(tx);
+                        return (
+                          <HistoryRowLink
+                            key={key}
+                            tx={tx}
+                            search={`?${new URLSearchParams({ [TX_PARAM]: key }).toString()}`}
+                            onOpen={(link) => {
+                              leftAt.current = {
+                                link,
+                                top:
+                                  document.getElementById("root")?.scrollTop ??
+                                  0,
+                              };
+                            }}
+                          />
+                        );
+                      })}
+                    </ul>
+                  </section>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="mt-4 flex justify-center">
-            <button
-              onClick={handleLoadMore}
-              className="px-4 py-2 rounded-md border border-foreground/10 bg-foreground/[0.06] text-sm sm:text-base cursor-pointer transition-colors hover:bg-foreground/10 disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={loading || !hasMore}
+              </div>
+            ) : loading ? (
+              <>
+                <p role="status" className="sr-only">
+                  {t("common:loading")}
+                </p>
+                <LoadingRows />
+              </>
+            ) : (
+              <p className="py-10 text-center text-muted-foreground">
+                {t("history:empty")}
+              </p>
+            )}
+          </Card>
+        )}
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {explorer.hasMore && (transactions.length > 0 || explorer.error) && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={explorer.loading}
+              onClick={loadMore}
             >
-              {loading
-                ? t("common:loading")
-                : hasMore
-                  ? error
-                    ? t("history:retry")
-                    : t("history:loadMore")
-                  : t("history:noMore")}
-            </button>
-          </div>
-        </>
-      )}
-    </Card>
+              {t(
+                explorer.loading
+                  ? "common:loading"
+                  : explorer.error
+                    ? "history:retry"
+                    : "history:loadMore",
+              )}
+            </Button>
+          )}
+          {explorerUrl && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                openExternalUrl(explorerUrl);
+              }}
+            >
+              {t("history:viewAll")}
+            </Button>
+          )}
+        </div>
+      </div>
+      {card && <TransactionCard tx={card} blockchain={blockchain} />}
     </PageShell>
   );
 });
-
-type DetailsModalProps = {
-  transaction: HistoryRow;
-};
-
-const DetailsModal = ({ transaction }: DetailsModalProps) => {
-  const { t } = useTranslation(["history", "common"]);
-  const [isOpen, setIsOpen] = useState(false);
-  // Android's back button closes this the same way its Close button does.
-  useBackDismiss(isOpen, () => {
-    setIsOpen(false);
-  });
-  return (
-    <>
-      <button
-        onClick={() => {
-          setIsOpen(true);
-        }}
-        className="text-secondary underline text-sm sm:text-base"
-      >
-        {t("history:viewDetails")}
-      </button>
-      {isOpen &&
-        createPortal(
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={t("history:detailsTitle")}
-              className="bg-card p-4 rounded shadow-lg w-full sm:w-1/2 max-h-[calc(100dvh-2rem)] overflow-y-auto"
-            >
-              <h2 className="text-xl sm:text-2xl font-bold mb-2">
-                {t("history:detailsTitle")}
-              </h2>
-              <div className="space-y-2">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div className="text-muted-foreground font-medium">{t("history:idDetail")}</div>
-                  <div className="sm:col-span-2 break-all">
-                    {transaction.ID}
-                  </div>
-
-                  <div className="text-muted-foreground font-medium">
-                    {t("history:statusDetail")}
-                  </div>
-                  <div className="sm:col-span-2">
-                    {t(historyStatusKey(transaction))}
-                  </div>
-
-                  <div className="text-muted-foreground font-medium">{t("history:typeDetail")}</div>
-                  <div className="sm:col-span-2">
-                    {transaction.InOut} ({transaction.TxType})
-                  </div>
-
-                  <div className="text-muted-foreground font-medium">
-                    {t("history:addressDetail")}
-                  </div>
-                  <QrlAddress
-                    address={transaction.Address}
-                    mode="full"
-                    className="sm:col-span-2"
-                  />
-
-                  <div className="text-muted-foreground font-medium">{t("history:fromDetail")}</div>
-                  <QrlAddress
-                    address={transaction.From}
-                    mode="full"
-                    className="sm:col-span-2"
-                  />
-
-                  <div className="text-muted-foreground font-medium">{t("history:toDetail")}</div>
-                  <QrlAddress
-                    address={transaction.To}
-                    mode="full"
-                    className="sm:col-span-2"
-                  />
-
-                  <div className="text-muted-foreground font-medium">
-                    {t("history:hashDetail")}
-                  </div>
-                  <div className="sm:col-span-2 break-all">
-                    {transaction.TxHash}
-                  </div>
-
-                  <div className="text-muted-foreground font-medium">{t("history:timeDetail")}</div>
-                  <div className="sm:col-span-2">
-                    {new Date(
-                      parseInt(transaction.TimeStamp, 16) * 1000,
-                    ).toLocaleString()}
-                  </div>
-
-                  <div className="text-muted-foreground font-medium">
-                    {t("history:amountDetail")}
-                  </div>
-                  <div className="font-numeric sm:col-span-2">
-                    {transaction.Amount} {transaction.asset ?? "Quanta"}
-                  </div>
-
-                  <div className="text-muted-foreground font-medium">{t("history:feesDetail")}</div>
-                  <div className="font-numeric sm:col-span-2">
-                    {transaction.PaidFees ?? t("history:unknown")}
-                  </div>
-
-                  <div className="text-muted-foreground font-medium">
-                    {t("history:blockDetail")}
-                  </div>
-                  <div className="font-numeric sm:col-span-2">
-                    {transaction.BlockNumber || t("history:unknown")}
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  setIsOpen(false);
-                }}
-                className="mt-4 px-3 py-1 rounded-md border border-foreground/10 bg-foreground/[0.06] text-sm sm:text-base transition-colors hover:bg-foreground/10"
-              >
-                {t("common:close")}
-              </button>
-            </div>
-          </div>,
-          document.body,
-        )}
-    </>
-  );
-};
 
 export default TransactionHistory;

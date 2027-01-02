@@ -8,6 +8,7 @@ import type { ComponentType, ReactNode } from "react";
 import AccountList from "@/components/Core/Body/AccountList/AccountList";
 import CreateToken from "@/components/Core/Body/CreateToken/CreateToken";
 import Home from "@/components/Core/Body/Home/Home";
+import TransactionHistory from "@/components/Core/Body/TransactionHistory/TransactionHistory";
 import Transfer from "@/components/Core/Body/Transfer/Transfer";
 import type { AccountPendingState } from "@/stores/qrlStore";
 
@@ -130,23 +131,24 @@ jest.mock("@/components/Core/Body/Home/ConnectionBadge/ConnectionBadge", () =>
 const mockRetry = jest.fn(() => Promise.resolve());
 let mockPending: AccountPendingState | null = null;
 let mockConnection = { isConnected: true, isLoading: false };
-jest.mock("@/stores/store", () => ({
-  useStore: () => ({
-    qrlStore: {
-      activeAccount: { accountAddress: "" },
-      activeAccountSource: "seed",
-      accountPending: mockPending,
-      qrlConnection: { blockchain: "TEST_NET", ...mockConnection },
-      qrlInstance: undefined,
-      transactionStatus: { state: "idle" },
-      getAccountBalance: () => "0",
-      resetTransactionStatus: jest.fn(),
-      fetchQrlConnection: mockRetry,
-      estimateNativeTransferFee: jest.fn(() => Promise.resolve("0")),
-    },
-    tokenStore: { visibleTokenList: [], createToken: jest.fn() },
-  }),
-}));
+const createStore = () => ({
+  qrlStore: {
+    activeAccount: { accountAddress: "" },
+    activeAccountSource: "seed",
+    accountPending: mockPending,
+    qrlConnection: { blockchain: "TEST_NET", ...mockConnection },
+    qrlInstance: undefined,
+    transactionStatus: { state: "idle" },
+    getAccountBalance: () => "0",
+    resetTransactionStatus: jest.fn(),
+    fetchQrlConnection: mockRetry,
+    estimateNativeTransferFee: jest.fn(() => Promise.resolve("0")),
+  },
+  tokenStore: { visibleTokenList: [], createToken: jest.fn() },
+});
+/** One store for the whole life of a page, as in the wallet. */
+let mockStore = createStore();
+jest.mock("@/stores/store", () => ({ useStore: () => mockStore }));
 
 const START = "Let's start";
 const PAGES: readonly {
@@ -176,9 +178,16 @@ const PAGES: readonly {
     title: "Create a token",
     noAccount: "You need to import an account before creating tokens.",
   },
+  {
+    page: TransactionHistory,
+    path: "/tx-history",
+    title: "Transaction History",
+    noAccount: "No transactions found",
+  },
 ];
 
 async function show(Page: ComponentType, path: string): Promise<void> {
+  mockStore = createStore();
   fakeHistory.load([path]);
   await act(async () => {
     render(<Page />);

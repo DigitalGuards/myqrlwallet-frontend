@@ -18,9 +18,7 @@ import { observer } from "mobx-react-lite";
 import { Link } from "react-router";
 import { AccountId } from "../AccountId/AccountId";
 import { AccountBalance } from "../AccountBalance/AccountBalance";
-import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { TransactionHistoryPopup } from "./TransactionHistoryPopup";
 import { ExtensionBadge } from "../ExtensionBadge/ExtensionBadge";
 import { MobileBadge } from "../MobileBadge/MobileBadge";
 import { CopyAddressButton } from "../CopyAddressButton/CopyAddressButton";
@@ -36,7 +34,6 @@ export const ActiveAccount = observer(() => {
   } = qrlStore;
 
   const activeAccountLabel = t("accounts:active");
-  const [txHistoryOpen, setTxHistoryOpen] = useState(false);
 
   // Empty on a network without an explorer, which hides the explorer button
   // and its QR code.
@@ -114,14 +111,17 @@ export const ActiveAccount = observer(() => {
                 <Tooltip delayDuration={0}>
                   <TooltipTrigger asChild>
                     <Button
+                      asChild
                       className="hover:text-secondary"
                       variant="outline"
                       size="icon"
-                      onClick={() => {
-                        setTxHistoryOpen(true);
-                      }}
                     >
-                      <History size={18} />
+                      <Link
+                        to={ROUTES.TRANSACTION_HISTORY}
+                        aria-label={t("home:history")}
+                      >
+                        <History size={18} />
+                      </Link>
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">
@@ -175,14 +175,6 @@ export const ActiveAccount = observer(() => {
             )}
           </div>
         </Card>
-        <TransactionHistoryPopup
-          accountAddress={accountAddress}
-          blockchain={blockchain}
-          isOpen={txHistoryOpen}
-          onClose={() => {
-            setTxHistoryOpen(false);
-          }}
-        />
       </>
     )
   );

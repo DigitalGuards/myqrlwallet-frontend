@@ -259,7 +259,10 @@ try {
               if (
                 !node.textContent?.trim() ||
                 !parent ||
-                parent.closest('[aria-hidden="true"], [hidden], .sr-only') ||
+                // An address gives way on purpose where its row is narrow.
+                parent.closest(
+                  '[aria-hidden="true"], [hidden], .sr-only, [data-shortened]',
+                ) ||
                 getComputedStyle(parent).visibility === "hidden"
               )
                 continue;
@@ -372,13 +375,19 @@ try {
       .getByRole("button", { name: catalogs.common.close, exact: true })
       .click();
     await page
-      .getByRole("button", { name: catalogs.home.history, exact: true })
+      .getByRole("link", { name: catalogs.home.history, exact: true })
       .click();
-    await page.getByRole("heading", { name: catalogs.history.title }).waitFor();
+    await page
+      .getByRole("heading", { name: catalogs.history.pageTitle, exact: true })
+      .waitFor();
+    await page.getByText(catalogs.history.empty, { exact: true }).waitFor();
     await snapshot("history");
     await page
-      .getByRole("button", { name: catalogs.common.close, exact: true })
+      .getByRole("button", { name: catalogs.common.back, exact: true })
       .click();
+    await page
+      .getByRole("heading", { name: catalogs.home.activeAccount, exact: true })
+      .waitFor();
     await page
       .getByRole("button", { name: catalogs.common.tools, exact: true })
       .click();

@@ -1,10 +1,14 @@
 /** @jest-environment jsdom */
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  fakeHistory,
+  fakeRouterModule as mockRouterModule,
+} from "@/test-utils/fakeRouterHistory";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import axios from "axios";
 import { OtherAccounts } from "../OtherAccounts/OtherAccounts";
 import { ActiveAccount } from "../ActiveAccount/ActiveAccount";
-import { TransactionHistoryPopup } from "../ActiveAccount/TransactionHistoryPopup";
+import TransactionHistory from "../../TransactionHistory/TransactionHistory";
 import QRView from "../../QRView/QRView";
 import AccountImportSuccess from "../../ImportAccount/AccountImportSuccess/AccountImportSuccess";
 import { FooterLinks } from "@/components/Core/Layout/Footer";
@@ -44,6 +48,8 @@ jest.mock("@/config", () => ({
     mockExplorer ? `${mockExplorer}/address/${address}` : "",
   getExplorerTxUrl: (hash: string) =>
     mockExplorer ? `${mockExplorer}/tx/${hash}` : "",
+  getExplorerBlockUrl: (block: string) =>
+    mockExplorer ? `${mockExplorer}/block/${block}` : "",
 }));
 jest.mock("@/router/router", () => ({
   ROUTES: {
@@ -52,19 +58,15 @@ jest.mock("@/router/router", () => ({
     PRIVACY: "/privacy",
     TERMS: "/terms",
     LEGAL: "/legal",
+    TRANSACTION_HISTORY: "/tx-history",
   },
 }));
-jest.mock("react-router", () => ({
-  Link: ({ children, to }: { children: ReactNode; to: string }) => (
-    <a href={to}>{children}</a>
-  ),
-}));
+jest.mock("react-router", () => mockRouterModule());
 jest.mock("@/components/Core/Layout/PageShell", () => ({
   PageShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 jest.mock("@/components/UI/QrlAddress", () => ({
   QrlAddress: () => null,
-  CompactAddressText: ({ address }: { address: string }) => address,
 }));
 jest.mock("@/utils/nativeApp", () => ({
   openExternalUrl: jest.fn(),
@@ -92,13 +94,15 @@ const historyRow = {
   Address: mockAddress,
   From: mockOther,
   To: mockAddress,
-  TxHash: "0xabc",
+  TxHash: `0x${"ab".repeat(64)}`,
   TimeStamp: "0x1",
   Amount: "1",
-  BlockNumber: "0x1",
+  BlockNumber: "0x7739",
 };
 
 beforeEach(() => {
+  jest.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+  fakeHistory.reset("/");
   mockExplorer = "";
   mockActiveNetwork = undefined;
   mockStore.qrlStore.qrlConnection.blockchain = "TEST_NET";
@@ -148,25 +152,31 @@ describe.each([
     ).toBe(shown);
   });
 
-  it("links history rows and View All only with a URL, and keeps the rows", async () => {
+  it("links a transaction, its block and View All only with a URL, and keeps the values", async () => {
     post.mockResolvedValueOnce({ data: { transactions: [historyRow] } });
-    render(
-      <TransactionHistoryPopup
-        accountAddress={mockAddress}
-        blockchain="TEST_NET"
-        isOpen
-        onClose={jest.fn()}
-      />,
-    );
-    await waitFor(() => {
-      expect(screen.getByText("0xabc")).toBeTruthy();
-    });
-    // The row keeps its content either way; only the link goes.
-    expect(screen.getByText("0xabc").closest("button") !== null).toBe(shown);
+    render(<TransactionHistory />);
+    const row = await screen.findByRole("link", { name: /^Received/ });
     expect(
       screen.queryByRole("button", { name: "View All in Explorer" }) !== null,
     ).toBe(shown);
+    fireEvent.click(row);
+    // The card keeps its content either way; only the links go.
+    expect(screen.getByText(historyRow.TxHash)).toBeTruthy();
+    expect(screen.getByText("30521")).toBeTruthy();
+    expect(
+      screen.queryAllByRole("link").map((link) => link.getAttribute("href")),
+    ).toEqual(
+      shown
+        ? [`${explorer}/tx/${historyRow.TxHash}`, `${explorer}/block/30521`]
+        : [],
+    );
   });
+});
+
+it("leads from the active account to its history", () => {
+  render(<ActiveAccount />);
+  fireEvent.click(screen.getByRole("link", { name: "History" }));
+  expect(fakeHistory.current().pathname).toBe("/tx-history");
 });
 
 describe("footer explorer link", () => {

@@ -403,6 +403,101 @@ it("shows no 32-byte entry from the previous test network in History", () => {
   expect(mergeHistory([], entries).map((row) => row.TxHash)).toEqual([hash]);
 });
 
+it.each([
+  [`0x${"B".repeat(128)}`, `0x${"b".repeat(128)}`],
+  [`0x${"b".repeat(64)}`, null],
+  [undefined, null],
+])(
+  "settles a payment whose receipt names the block hash %j",
+  async (blockHash, saved) => {
+    const store = new TransactionHistoryStore();
+    store.record(details);
+    await store.reconcile(
+      details.blockchain,
+      from,
+      { request: request().mockResolvedValue({ ...receipt, blockHash }) },
+      stillCurrent,
+    );
+    const entries = new TransactionHistoryStore().getSnapshot().entries;
+    expect(entries[0]).toMatchObject({ state: "confirmed", blockHash: saved });
+    const shown = mergeHistory([], entries)[0];
+    expect(shown?.blockHash).toBe(saved ?? undefined);
+  },
+);
+
+// Releases before the history showed the block hash saved none.
+it.each([{}, { blockHash: "0xbad" }, { blockHash: 7 }])(
+  "keeps a payment that was saved without a usable block hash (%j)",
+  (patch) => {
+    const saved = {
+      blockchain: details.blockchain,
+      from,
+      to,
+      hash,
+      amount: "1.5",
+      asset: "Quanta",
+      submittedAt: 1_800_000_000_000,
+      nonce: "7",
+      state: "confirmed",
+      blockNumber: "66",
+      paidFees: "0.000021",
+    };
+    localStorage.setItem(
+      `qrl:transaction-history:v1:${details.blockchain}:${from.toLowerCase()}:${hash}`,
+      JSON.stringify({ ...saved, ...patch }),
+    );
+    const { entries } = new TransactionHistoryStore().getSnapshot();
+    expect(entries).toEqual([{ ...saved, blockHash: null }]);
+    expect(mergeHistory([], entries)).toMatchObject([
+      { TxHash: hash, state: "confirmed", Amount: "1.5" },
+    ]);
+  },
+);
+
+describe("the saved payments beside a part of the explorer's rows", () => {
+  const listed = parseHistoryResponse({
+    transactions: [
+      { ...row, ID: "new", TxHash: `0x${"1".repeat(128)}`, TimeStamp: "0x64" },
+      { ...row, ID: "old", TxHash: `0x${"2".repeat(128)}`, TimeStamp: "0x32" },
+    ],
+  });
+  const shown = (seconds: number, settled: boolean, more: boolean) => {
+    jest.spyOn(Date, "now").mockReturnValue(seconds * 1000);
+    const store = new TransactionHistoryStore();
+    store.record(details);
+    if (settled) store.settle(details.blockchain, from, hash, receipt);
+    return mergeHistory(listed, store.getSnapshot().entries, more).map(
+      ({ ID }) => ID,
+    );
+  };
+
+  it.each([
+    ["newer than the rows", 120, true, true, [hash, "new", "old"]],
+    ["between the rows", 75, true, true, ["new", hash, "old"]],
+    ["as old as the last row", 50, true, true, ["new", "old", hash]],
+    ["older, and its page is not listed yet", 20, true, true, ["new", "old"]],
+    [
+      "older, and the explorer has no more",
+      20,
+      true,
+      false,
+      ["new", "old", hash],
+    ],
+    ["older, and still pending", 20, false, true, ["new", "old", hash]],
+  ])("shows a payment that is %s", (_name, seconds, settled, more, ids) => {
+    expect(shown(seconds, settled, more)).toEqual(ids);
+  });
+
+  it("shows all of them while the explorer has listed nothing", () => {
+    const store = new TransactionHistoryStore();
+    store.record(details);
+    store.settle(details.blockchain, from, hash, receipt);
+    expect(
+      mergeHistory([], store.getSnapshot().entries, true).map(({ ID }) => ID),
+    ).toEqual([hash]);
+  });
+});
+
 it("discards a receipt after its polling scope is cancelled", async () => {
   const store = new TransactionHistoryStore();
   store.record(details);
@@ -651,6 +746,20 @@ it("limits reconciliation to 20 entries per pass and eventually checks every ent
   expect(
     store.getSnapshot().entries.every((tx) => tx.state === "dropped"),
   ).toBe(true);
+});
+
+it.each([
+  ["T".repeat(150), `${"T".repeat(99)}…`],
+  // Two UTF-16 units each: cut between characters, never inside one.
+  ["\u{1F4B0}".repeat(60), `${"\u{1F4B0}".repeat(49)}…`],
+  ["T".repeat(100), "T".repeat(100)],
+])("keeps a payment whose token has a very long symbol (%#)", (asset, kept) => {
+  const store = new TransactionHistoryStore();
+  expect(store.record({ ...details, asset })?.asset).toBe(kept);
+  expect(kept.length).toBeLessThanOrEqual(100);
+  expect(new TransactionHistoryStore().getSnapshot().entries[0]?.asset).toBe(
+    kept,
+  );
 });
 
 it.each(["TOKEN", "Quanta"])(

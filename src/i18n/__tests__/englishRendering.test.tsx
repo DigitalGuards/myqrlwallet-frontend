@@ -13,7 +13,6 @@ import type { ReactElement, ReactNode, AnchorHTMLAttributes } from "react";
 import { HelmetProvider } from "react-helmet-async";
 import { groupNftsByCollection } from "@/utils/web3/nftCollections";
 import type { NFTInterface, TokenInterface } from "@/constants";
-import type { HistoryRow } from "@/utils/transactionHistory";
 import Home from "@/components/Core/Body/Home/Home";
 import AddAccount from "@/components/Core/Body/AddAccount/AddAccount";
 import AccountList from "@/components/Core/Body/AccountList/AccountList";
@@ -26,7 +25,6 @@ import BackgroundVideo from "@/components/Core/Body/Home/BackgroundVideo/Backgro
 import ConnectionBadge from "@/components/Core/Body/Home/ConnectionBadge/ConnectionBadge";
 import ConnectionFailed from "@/components/Core/Body/Home/ConnectionFailed/ConnectionFailed";
 import { ReceivePopup } from "@/components/Core/Body/Home/ReceivePopup";
-import { TransactionHistoryPopup } from "@/components/Core/Body/AccountList/ActiveAccount/TransactionHistoryPopup";
 import DAppSessionsList from "@/components/Core/Body/DAppConnect/DAppSessionsList";
 import Settings from "@/components/Core/Body/Settings/Settings";
 import { ExportWalletFile } from "@/components/Core/Body/Settings/ExportWalletFile";
@@ -164,18 +162,8 @@ jest.mock("@/utils/mobileConnect/mobileConnection", () => ({
 jest.mock("@/services/dappConnect/DAppConnectService", () => ({
   DAppConnectService: {},
 }));
-let mockHistoryRows: HistoryRow[] = [];
 // jsdom has no matchMedia.
 jest.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-jest.mock("@/hooks/useTransactionHistory", () => ({
-  useTransactionHistory: () => ({
-    transactions: mockHistoryRows,
-    storageUnavailable: false,
-  }),
-}));
-jest.mock("axios", () => ({
-  post: () => Promise.resolve({ data: { transactions: [] } }),
-}));
 jest.mock("@/utils/storage", () => ({
   StorageUtil: {
     getMaxWallets: () => 10,
@@ -203,7 +191,6 @@ jest.mock("@/components/Core/Body/Nfts/AddNftModal", () => ({
 jest.mock("@/config/runtimeProfile", () => ({
   IS_V3_PROFILE: false,
   profileStorageKey: (key: string) => key,
-  historyNetwork: () => "testnet",
 }));
 jest.mock("@/config", () => ({
   IS_V3_PROFILE: false,
@@ -227,6 +214,7 @@ jest.mock("@/router/router", () => ({
     CREATE_TOKEN: "/create-token",
     ADDRESS_BOOK: "/contacts",
     ACCOUNT_LIST: "/accounts",
+    TRANSACTION_HISTORY: "/tx-history",
     NFT_DETAIL: "/nft/:contractAddress/:tokenId",
     DAPP_SESSIONS: "/dapps",
     PRIVACY: "/privacy",
@@ -252,7 +240,6 @@ jest.mock("@/components/UI/sidebar", () => {
 
 beforeEach(() => {
   jest.mocked(isInNativeApp).mockReturnValue(false);
-  mockHistoryRows = [];
   mockStore.qrlStore.activeAccount.accountAddress = mockAddress;
 });
 afterEach(() => {
@@ -335,15 +322,6 @@ it.each([
     "ReceivePopup",
     <ReceivePopup accountAddress={mockAddress} isOpen onClose={jest.fn()} />,
   ],
-  [
-    "TransactionHistoryPopup",
-    <TransactionHistoryPopup
-      accountAddress={mockAddress}
-      blockchain="TEST_NET"
-      isOpen
-      onClose={jest.fn()}
-    />,
-  ],
   ["DAppSessionsList", <DAppSessionsList />],
   ["Settings", <Settings />],
   ["NetworkSettings", <NetworkSettings />],
@@ -424,45 +402,17 @@ it("translates all session status keys on /dapp-sessions", async () => {
   expectNoCatalogKeys();
 });
 
+// The words of the history itself are in the rendering test of its own slice.
 it.each([
   ["/", <Home />],
   ["/account-list", <AccountList />],
 ] satisfies [string, ReactElement][])(
-  "translates every history status in the popup opened from %s",
+  "names the way to the history on %s",
   async (_route, element) => {
-    const states = [
-      "confirmed",
-      "pending",
-      "failed",
-      "dropped",
-      undefined,
-    ] as const;
-    mockHistoryRows = states.map((state, index) => ({
-      ID: String(index),
-      InOut: 0,
-      TxType: "0x2",
-      Address: mockAddress,
-      From: mockAddress,
-      To: `Q${"2".repeat(128)}`,
-      TxHash: `0x${String(index).repeat(64)}`,
-      TimeStamp: "0x42",
-      Amount: "1.25",
-      BlockNumber: "0x42",
-      state,
-    }));
     await show(element);
-    const trigger = document.querySelector("button:has(.lucide-history)");
-    if (!(trigger instanceof HTMLElement))
-      throw new Error("Missing history button");
-    fireEvent.click(trigger);
-    for (const status of [
-      "Confirmed",
-      "Pending",
-      "Failed",
-      "Failed (dropped or replaced)",
-      "Unavailable",
-    ])
-      expect((await screen.findByText(status)).textContent).toBe(status);
+    expect(
+      screen.getByRole("link", { name: "History" }).getAttribute("href"),
+    ).toBe("/tx-history");
     expectNoCatalogKeys();
   },
 );

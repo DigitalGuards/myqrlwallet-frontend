@@ -2,12 +2,9 @@
 
 import "@testing-library/jest-dom";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
-import { runInAction } from "mobx";
-import QrlStore from "@/stores/qrlStore";
+import type QrlStore from "@/stores/qrlStore";
 import { useLocation, useSearchParams } from "react-router";
-import type TokenStore from "@/stores/tokenStore";
 import type { TokenInterface } from "@/constants";
-import { createQrlRpc } from "@/test-utils/web3";
 import { useNetworkQrnsRecipient } from "@/hooks/useNetworkQrnsRecipient";
 import type { UseQrnsRecipientResult } from "@/hooks/useQrnsRecipient";
 import Transfer from "../Transfer";
@@ -18,9 +15,7 @@ jest.mock("react-router", () => ({
   useNavigate: jest.fn(() => jest.fn()),
   useSearchParams: jest.fn(),
 }));
-let mockStore:
-  | ReturnType<typeof nativeQuoteStore>
-  | { qrlStore: QrlStore; tokenStore: Pick<TokenStore, "visibleTokenList"> };
+let mockStore: ReturnType<typeof nativeQuoteStore>;
 jest.mock("@/stores/store", () => ({ useStore: () => mockStore }));
 jest.mock("@/utils", () => ({
   log: jest.fn(),
@@ -104,9 +99,6 @@ jest.mock("../GasFeeNotice/GasFeeNotice", () => ({
 }));
 jest.mock("../../AddressBook/AddressBookPicker", () => ({
   AddressBookPicker: () => null,
-}));
-jest.mock("../TransactionSuccessful/TransactionSuccessful", () => ({
-  TransactionSuccessful: () => null,
 }));
 jest.mock("@/components/SEO/SEO", () => ({ SEO: () => null }));
 
@@ -292,51 +284,6 @@ describe("native Max fee composition", () => {
       return Promise.resolve();
     });
     expect(view.getByPlaceholderText("Enter amount")).toHaveValue("99.9");
-  });
-
-  it("shows the real store's reverted receipt as a failed transfer", async () => {
-    nativeQuoteStore(jest.fn(() => Promise.resolve("0")));
-    jest.useFakeTimers();
-    const initialize = jest.spyOn(QrlStore.prototype, "initializeBlockchain").mockResolvedValue(undefined);
-    const refresh = jest.spyOn(QrlStore.prototype, "fetchAccounts").mockResolvedValue(undefined);
-    const store = new QrlStore();
-    const rpc = createQrlRpc();
-    const getReceipt = jest.spyOn(rpc, "getTransactionReceipt").mockResolvedValue({
-      transactionHash: `0x${"a".repeat(128)}`,
-      status: 0n,
-      blockHash: `0x${"b".repeat(128)}`,
-      blockNumber: 42n,
-      gasUsed: 21000n,
-      transactionIndex: 0n,
-      from: ACCOUNT,
-      to: RESOLVED_RECIPIENT,
-      cumulativeGasUsed: 21000n,
-      logs: [],
-      logsBloom: "0x",
-    });
-    runInAction(() => {
-      store.qrlConnection.blockchain = "TEST_NET";
-      store.activeAccount.accountAddress = ACCOUNT;
-      store.qrlInstance = rpc;
-      store.transactionStatus = { state: "pending", txHash: `0x${"a".repeat(128)}`, receipt: null, error: null };
-    });
-    mockStore = { qrlStore: store, tokenStore: { visibleTokenList: [] } };
-    try {
-      const view = render(<Transfer />);
-      await act(async () => {
-        await store.pollForReceipt(`0x${"a".repeat(128)}`);
-        await jest.advanceTimersByTimeAsync(5000);
-      });
-      expect(getReceipt).toHaveBeenCalledTimes(1);
-      expect(getReceipt).toHaveBeenCalledWith(`0x${"a".repeat(128)}`);
-      expect(view.getByText("Transaction failed")).toBeTruthy();
-      expect(view.getByText(/transfer was reverted/)).toBeTruthy();
-    } finally {
-      store.cancelReceiptPoller();
-      refresh.mockRestore();
-      initialize.mockRestore();
-      jest.useRealTimers();
-    }
   });
 });
 

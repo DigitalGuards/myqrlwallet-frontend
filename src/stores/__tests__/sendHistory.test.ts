@@ -278,3 +278,197 @@ it("records NFT sends using the recipient and token identifier", async () => {
     state: "pending",
   });
 });
+
+describe("the status a collectible transfer shares with payments", () => {
+  const nft = {
+    contractAddress: contract,
+    tokenId: "7",
+    standard: "ERC721",
+  } satisfies NFTInterface;
+  const paymentHash = `0x${"e".repeat(128)}`;
+  const receipt = { transactionHash: hash, status: 1n, blockNumber: 8n };
+
+  function setup() {
+    // Kept from before the stores exist: MobX wraps the methods of an instance.
+    const refreshNfts = jest
+      .spyOn(NftStore.prototype, "refreshNftBalances")
+      .mockResolvedValue(undefined);
+    const fetchAccounts = jest.spyOn(QrlStore.prototype, "fetchAccounts");
+    const pollForReceipt = jest.spyOn(QrlStore.prototype, "pollForReceipt");
+    const ownsSeed = jest.spyOn(QrlStore.prototype, "assertLocalSeedAccount");
+    const wallet = store();
+    const nfts = new NftStore(wallet, new TokenStore(wallet));
+    const transfer = () =>
+      nfts.transferNft(nft, to, "test-seed", 1n, "medium", FEE_NOT_SHOWN);
+    const pay = () =>
+      wallet.beginSend({
+        from,
+        to,
+        amount: "2",
+        asset: "Quanta",
+        signer: "seed",
+      });
+    return {
+      wallet,
+      transfer,
+      pay,
+      refreshNfts,
+      fetchAccounts,
+      pollForReceipt,
+      ownsSeed,
+    };
+  }
+
+  it("follows the transfer while it is the newest send", async () => {
+    const { wallet, transfer } = setup();
+    expect(await transfer()).toBe(true);
+    mockEvents.emit("transactionHash", hash);
+    expect(wallet.transactionStatus).toMatchObject({
+      state: "pending",
+      txHash: hash,
+    });
+    mockEvents.emit("receipt", receipt);
+    expect(wallet.transactionStatus).toMatchObject({
+      state: "confirmed",
+      txHash: hash,
+      receipt,
+    });
+  });
+
+  it("shows a failure of the newest send", async () => {
+    const { wallet, transfer } = setup();
+    await transfer();
+    mockEvents.emit("transactionHash", hash);
+    mockEvents.emit("error", new Error("reverted"));
+    expect(wallet.transactionStatus).toMatchObject({
+      state: "failed",
+      txHash: hash,
+      error: "reverted",
+    });
+  });
+
+  it("stays idle after the collectible's page is left, and the lists refresh", async () => {
+    const { wallet, transfer, refreshNfts, fetchAccounts } = setup();
+    await transfer();
+    mockEvents.emit("transactionHash", hash);
+    wallet.resetTransactionStatus(); // What leaving the page does.
+    mockEvents.emit("receipt", receipt);
+    expect(wallet.transactionStatus).toEqual({
+      state: "idle",
+      txHash: null,
+      receipt: null,
+      error: null,
+    });
+    expect(refreshNfts).toHaveBeenCalledTimes(1);
+    expect(fetchAccounts).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["hash", "transactionHash", hash],
+    ["receipt", "receipt", receipt],
+    ["error", "error", new Error("late")],
+  ])(
+    "leaves a payment alone when its %s comes late",
+    async (_name, event, value) => {
+      const { wallet, transfer, pay } = setup();
+      await transfer();
+      const payment = pay();
+      mockEvents.emit(event, value);
+      expect(wallet.transactionStatus).toMatchObject({
+        state: "preparing",
+        txHash: null,
+        receipt: null,
+        error: null,
+        details: { amount: "2" },
+      });
+      wallet.recordSendBroadcast(payment, paymentHash);
+      expect(wallet.transactionStatus).toMatchObject({
+        state: "pending",
+        txHash: paymentHash,
+        details: { amount: "2" },
+      });
+    },
+  );
+
+  it("leaves a payment alone when the transfer fails before its broadcast", async () => {
+    const { wallet, transfer, pay, ownsSeed } = setup();
+    let refuse: (reason: Error) => void = () => undefined;
+    ownsSeed.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        refuse = reject;
+      }),
+    );
+    const transferring = transfer();
+    pay();
+    refuse(new Error("not stored here"));
+    expect(await transferring).toBe(false);
+    expect(wallet.transactionStatus).toMatchObject({
+      state: "preparing",
+      error: null,
+      details: { amount: "2" },
+    });
+  });
+
+  describe("on the desktop", () => {
+    beforeEach(() => {
+      mockDesktop = true;
+    });
+
+    it("follows the transfer while it is the newest send", async () => {
+      const { wallet, transfer, pollForReceipt } = setup();
+      expect(await transfer()).toBe(true);
+      expect(wallet.transactionStatus).toMatchObject({
+        state: "pending",
+        txHash: hash,
+      });
+      expect(pollForReceipt).toHaveBeenCalledWith(hash);
+    });
+
+    it("leaves a payment and its wait alone when the signer answers late", async () => {
+      const { wallet, transfer, pay, pollForReceipt } = setup();
+      let answer: (value: unknown) => void = () => undefined;
+      mockDesktopSend.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      const transferring = transfer();
+      await jest.advanceTimersByTimeAsync(0);
+      pay();
+      answer({ transactionHash: hash });
+      expect(await transferring).toBe(true);
+      expect(wallet.transactionStatus).toMatchObject({
+        state: "preparing",
+        txHash: null,
+        details: { amount: "2" },
+      });
+      // A new wait would end the one of the payment.
+      expect(pollForReceipt).not.toHaveBeenCalled();
+      expect(transactionHistoryStore.getSnapshot().entries[0]).toMatchObject({
+        hash,
+        asset: "NFT #7",
+        state: "pending",
+      });
+    });
+
+    it("leaves a payment alone when the signer refuses late", async () => {
+      const { wallet, transfer, pay } = setup();
+      let refuse: (reason: Error) => void = () => undefined;
+      mockDesktopSend.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        }),
+      );
+      const transferring = transfer();
+      await jest.advanceTimersByTimeAsync(0);
+      pay();
+      refuse(new Error("refused"));
+      expect(await transferring).toBe(false);
+      expect(wallet.transactionStatus).toMatchObject({
+        state: "preparing",
+        error: null,
+        details: { amount: "2" },
+      });
+    });
+  });
+});
