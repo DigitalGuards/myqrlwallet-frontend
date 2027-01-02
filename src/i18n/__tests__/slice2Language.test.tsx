@@ -1,5 +1,9 @@
 /** @jest-environment jsdom */
 import {
+  fakeHistory,
+  fakeRouterModule as mockRouterModule,
+} from "@/test-utils/fakeRouterHistory";
+import {
   act,
   cleanup,
   fireEvent,
@@ -12,11 +16,15 @@ import { applyLanguage, i18n } from "../index";
 import { transferMessage } from "../transferMessage";
 import { transferError } from "../transferError";
 import AddressBook from "@/components/Core/Body/AddressBook/AddressBook";
-import { TransactionHistoryRow } from "@/components/Core/Body/AccountList/ActiveAccount/TransactionHistoryRow";
+import { HistoryRowLink } from "@/components/Core/Body/TransactionHistory/HistoryRowLink";
+import {
+  TransactionCard,
+  TransactionCardTitle,
+} from "@/components/Core/Body/TransactionHistory/TransactionCard";
 import { SendStatus } from "@/components/Core/Body/Transfer/SendStatus";
 import { GasFeeNotice } from "@/components/Core/Body/Transfer/GasFeeNotice/GasFeeNotice";
 import { deferred } from "@/test-utils/deferred";
-import { openExternalUrl } from "@/utils/nativeApp";
+import type { HistoryRow } from "@/utils/transactionHistory";
 
 const mockEstimate = jest.fn<Promise<bigint>, []>();
 const mockProvider = { estimateGas: mockEstimate };
@@ -36,14 +44,12 @@ jest.mock("@/config/runtimeProfile", () => ({
 }));
 jest.mock("@/config", () => ({
   getExplorerTxUrl: (hash: string) => `https://explorer.example/tx/${hash}`,
+  getExplorerBlockUrl: () => "https://explorer.example/block",
 }));
 jest.mock("@/utils", () =>
   jest.requireActual<typeof import("@/utils/cn")>("@/utils/cn"),
 );
-jest.mock("react-router", () => ({
-  useNavigate: () => jest.fn(),
-  useLocation: () => ({ pathname: "/address-book", search: "" }),
-}));
+jest.mock("react-router", () => mockRouterModule());
 jest.mock("@/router/router", () => ({
   ROUTES: { ADDRESS_BOOK: "/address-book", TRANSFER: "/transfer" },
 }));
@@ -54,6 +60,7 @@ jest.mock("@/utils/nativeApp", () => ({
 }));
 
 beforeEach(async () => {
+  fakeHistory.reset("/address-book");
   localStorage.clear();
   jest.clearAllMocks();
   await applyLanguage("en");
@@ -109,43 +116,54 @@ it("updates an existing send outcome", async () => {
   ).toBeTruthy();
 });
 
-it("updates an opened history row and preserves the hash, the amount and the explorer target", async () => {
+it("updates a history row and its card, and preserves the hash, the amount and the explorer target", async () => {
   const hash = `0x${"a".repeat(128)}`;
+  const tx: HistoryRow = {
+    ID: hash,
+    InOut: 0,
+    TxType: "0x2",
+    Address: "sender",
+    From: "sender",
+    To: `Q${"2".repeat(128)}`,
+    TxHash: hash,
+    TimeStamp: "0x68000000",
+    Amount: "1234.5678",
+    BlockNumber: "",
+    state: "pending",
+  };
   render(
-    <ul>
-      <TransactionHistoryRow
-        tx={{
-          ID: hash,
-          InOut: 0,
-          TxType: "0x2",
-          Address: "sender",
-          From: "sender",
-          To: `Q${"2".repeat(128)}`,
-          TxHash: hash,
-          TimeStamp: "0x68000000",
-          Amount: "1234.5678",
-          BlockNumber: "",
-          state: "pending",
-        }}
-        blockchain="TEST_NET"
-        open
-        onToggle={jest.fn()}
-      />
-    </ul>,
+    <>
+      <ul>
+        <HistoryRowLink tx={tx} search="?tx=row" onOpen={jest.fn()} />
+      </ul>
+      <h1>
+        <TransactionCardTitle tx={tx} />
+      </h1>
+      <TransactionCard tx={tx} blockchain="TEST_NET" />
+    </>,
   );
   await act(() => applyLanguage("de"));
-  const row = screen.getByRole("button", { expanded: true });
-  expect(row.textContent).toContain("Gesendet-1,234.56 Quanta");
-  expect(screen.getByText("1,234.5678 Quanta")).toBeTruthy();
+  const row = screen.getByRole("link", { name: /^Gesendet/ });
+  expect(row.textContent).toMatch(
+    /^Gesendet-1,234\.56 QuantaAn Q22222222.*Ausstehend$/,
+  );
   expect(screen.getByRole("status").textContent).toBe("Ausstehend");
-  expect(screen.getByText("Wartet auf den nächsten")).toBeTruthy();
-  expect(screen.getByTitle(hash)).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Transaktion im Explorer anzeigen" }),
-  );
-  expect(openExternalUrl).toHaveBeenCalledWith(
-    `https://explorer.example/tx/${hash}`,
-  );
+  expect(screen.getByRole("heading").textContent).toBe("Signiert und gesendet");
+  expect(
+    screen.getByText(/wartet auf die Aufnahme in einen Block/),
+  ).toBeTruthy();
+  expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual([
+    "Betrag",
+    "Empfänger",
+    "Transaktionshash",
+  ]);
+  expect(screen.getByText("1,234.5678 Quanta")).toBeTruthy();
+  expect(screen.getByText(hash)).toBeTruthy();
+  expect(
+    screen
+      .getByRole("link", { name: `Transaktion ${hash} im Explorer ansehen` })
+      .getAttribute("href"),
+  ).toBe(`https://explorer.example/tx/${hash}`);
 });
 
 it("keeps the existing fee quote when changing language", async () => {

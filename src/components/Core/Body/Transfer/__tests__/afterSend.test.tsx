@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 
 // A payment from the Send page to its entry in the history, with the real
-// store, the real history and the real pages. Only the signer, the node and
-// the router are stand-ins.
+// store, the real pages and the real Back. Only the signer, the node and the
+// router are stand-ins.
 import {
   act,
   cleanup,
@@ -10,39 +10,42 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react";
 import axios from "axios";
 import { configure } from "mobx";
-import type { ReactNode } from "react";
 import {
   fakeHistory,
   fakeRouterModule as mockRouterModule,
   useFakeLocation,
 } from "@/test-utils/fakeRouterHistory";
+import RouteMonitor from "@/components/Core/RouteMonitor/RouteMonitor";
 import QrlStore from "@/stores/qrlStore";
 import { transactionHistoryStore } from "@/stores/transactionHistoryStore";
 import { createQrlRpc } from "@/test-utils/web3";
+import { resetNativeBackForTests } from "@/utils/nativeBack";
 import Home from "../../Home/Home";
+import TransactionHistory from "../../TransactionHistory/TransactionHistory";
 import Transfer from "../Transfer";
 
 const FROM = `Q${"1".repeat(128)}`;
 const mockTo = `Q${"2".repeat(128)}`;
 const FIRST = `0x${"a".repeat(128)}`;
 const SECOND = `0x${"c".repeat(128)}`;
+const BLOCK = `0x${"b".repeat(128)}`;
 const mockTokens = {
   visibleTokenList: [],
   refreshTokenBalances: () => Promise.resolve(),
 };
 let mockStore: { qrlStore: QrlStore; tokenStore: typeof mockTokens };
+/** The page a reload comes back to, as the wallet remembers it. */
+let mockActivePage: string;
 
 jest.mock("axios");
-jest.mock("react-router", () => ({
-  ...mockRouterModule(),
-  Link: ({ children }: { children: ReactNode }) => children,
-}));
+jest.mock("react-router", () => mockRouterModule());
 jest.mock("@/router/router", () => ({
-  ROUTES: { HOME: "/", TRANSFER: "/transfer", IMPORT_ACCOUNT: "/import" },
+  ROUTES:
+    jest.requireActual<typeof import("@/router/routes")>("@/router/routes")
+      .ROUTES,
 }));
 jest.mock("@/stores/store", () => ({ useStore: () => mockStore }));
 jest.mock("@/config/runtimeProfile", () => ({
@@ -57,6 +60,7 @@ jest.mock("@/config", () => ({
   QRL_PROVIDER: { TEST_NET: { url: "https://rpc.example", explorer: "" } },
   getExplorerAddressUrl: () => "",
   getExplorerTxUrl: (hash: string) => `https://explorer.example/tx/${hash}`,
+  getExplorerBlockUrl: () => "https://explorer.example/block",
 }));
 jest.mock("@/utils", () => ({
   log: jest.fn(),
@@ -82,6 +86,11 @@ jest.mock("@/utils/nativeApp", () => ({
 }));
 jest.mock("@/utils/storage", () => ({
   StorageUtil: {
+    getActivePage: () => Promise.resolve(mockActivePage),
+    setActivePage: (page: string) => {
+      mockActivePage = page;
+      return Promise.resolve();
+    },
     getBlockChain: () => Promise.resolve("TEST_NET"),
     getWalletSettings: () => Promise.resolve({}),
   },
@@ -115,7 +124,18 @@ jest.mock("../../Home/ReceivePopup", () => ({ ReceivePopup: () => null }));
 
 function Wallet() {
   const { pathname } = useFakeLocation();
-  return pathname === "/transfer" ? <Transfer /> : <Home />;
+  return (
+    <>
+      <RouteMonitor />
+      {pathname === "/transfer" ? (
+        <Transfer />
+      ) : pathname === "/tx-history" ? (
+        <TransactionHistory />
+      ) : (
+        <Home />
+      )}
+    </>
+  );
 }
 
 const getReceipt = jest.fn<Promise<unknown>, [string]>();
@@ -130,6 +150,7 @@ class MockResizeObserver {
 beforeEach(() => {
   configure({ enforceActions: "never" });
   jest.useFakeTimers();
+  resetNativeBackForTests();
   localStorage.clear();
   transactionHistoryStore.reload();
   Object.defineProperty(globalThis, "ResizeObserver", {
@@ -146,9 +167,7 @@ beforeEach(() => {
     .spyOn(QrlStore.prototype, "initializeBlockchain")
     .mockResolvedValue(undefined);
   fetchAccounts.mockResolvedValue(undefined);
-  jest
-    .spyOn(QrlStore.prototype, "fetchQrlPrice")
-    .mockResolvedValue(undefined);
+  jest.spyOn(QrlStore.prototype, "fetchQrlPrice").mockResolvedValue(undefined);
   jest
     .spyOn(QrlStore.prototype, "getAccountBalance")
     .mockReturnValue("10.0 Quanta");
@@ -176,8 +195,8 @@ beforeEach(() => {
     source: "mobile",
   };
   mockStore = { qrlStore, tokenStore: mockTokens };
+  mockActivePage = "/";
   fakeHistory.reset("/");
-  fakeHistory.navigate("/transfer");
 });
 afterEach(() => {
   cleanup();
@@ -190,7 +209,7 @@ afterEach(() => {
 function receiptOf(hash: string, status: bigint) {
   return {
     transactionHash: hash,
-    blockHash: `0x${"b".repeat(128)}`,
+    blockHash: BLOCK,
     blockNumber: 30521n,
     gasUsed: 21000n,
     effectiveGasPrice: 15000000007n,
@@ -223,79 +242,113 @@ async function nextLook() {
   await act(() => jest.advanceTimersByTimeAsync(5000));
 }
 
-function openRow() {
-  const row = within(screen.getByRole("dialog"))
-    .getByRole("button", { expanded: true })
-    .closest("li");
-  if (!row) throw new Error("No open row");
-  return within(row);
+/** Home, and from there the Send page. */
+async function openSend() {
+  const view = render(<Wallet />);
+  await settle();
+  fireEvent.click(screen.getByRole("link", { name: "Send" }));
+  return view;
+}
+
+const title = () => screen.getByRole("heading", { level: 1 }).textContent;
+const rows = () => screen.getAllByRole("link", { name: /^Sent/ });
+const texts = () => rows().map((row) => row.textContent);
+function openRow(position: number) {
+  const row = rows()[position];
+  if (!row) throw new Error(`No row at ${position}`);
+  fireEvent.click(row);
+}
+/** The fields of the open card, in order. */
+function fields() {
+  const values = screen.getAllByRole("definition");
+  return screen
+    .getAllByRole("term")
+    .map((term, index) => [term.textContent, values[index]?.textContent]);
+}
+function pressBack() {
+  fireEvent.click(screen.getByRole("button", { name: "Back" }));
 }
 
 it.each([
-  [1n, "Confirmed"],
-  [0n, "Failed"],
+  [1n, "Transaction Completed", "Confirmed"],
+  [0n, "Transaction failed", "Failed"],
 ])(
   "opens the history with the payment and follows it to its receipt (status %s)",
-  async (status, label) => {
-    const view = render(<Wallet />);
-    await settle();
+  async (status, outcome, label) => {
+    const view = await openSend();
     await pay("1.987654");
 
-    expect(fakeHistory.current()).toMatchObject({ pathname: "/", state: null });
+    // The history took the place of the form, and Home is right behind it.
+    expect(fakeHistory.current()).toMatchObject({
+      pathname: "/tx-history",
+      search: "",
+      state: null,
+    });
     expect(fakeHistory.length()).toBe(2);
-    expect(
-      screen.getByRole("heading", { name: "Recent Transactions" }),
-    ).toBeTruthy();
-    expect(openRow().getByRole("status").textContent).toBe("Pending");
-    expect(openRow().getByText("Waiting for the next one")).toBeTruthy();
-    expect(openRow().getByText("1.987654 Quanta")).toBeTruthy();
-    expect(openRow().getByTitle(FIRST)).toBeTruthy();
-    expect(openRow().queryByText("Network fee")).toBeNull();
+    expect(title()).toBe("Transaction History");
+    expect(texts()).toEqual([
+      expect.stringMatching(/^Sent-1\.9876 QuantaTo Q.*Pending$/),
+    ]);
+
+    openRow(0);
+    expect(title()).toBe("Signed and sent");
+    const sent = [
+      ["Amount", "1.987654 Quanta"],
+      ["Recipient", mockTo],
+      ["Transaction Hash", FIRST],
+    ];
+    expect(fields()).toEqual(sent);
 
     const refreshes = fetchAccounts.mock.calls.length;
     getReceipt.mockResolvedValue(receiptOf(FIRST, status));
     await nextLook();
-    expect(openRow().getByRole("status").textContent).toBe(label);
-    expect(openRow().getByText("30,521")).toBeTruthy();
-    expect(openRow().getByText("0.000315 Quanta")).toBeTruthy();
+    expect(title()).toBe(outcome);
+    expect(fields()).toEqual([
+      ...sent,
+      ["Block hash", BLOCK],
+      ["Block number", "30521"],
+      ["Network fee", "0.000315 Quanta"],
+    ]);
     expect(fetchAccounts.mock.calls.length).toBe(refreshes + 1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(screen.queryByRole("button", { expanded: true })).toBeNull();
+    pressBack();
+    expect(title()).toBe("Transaction History");
+    expect(texts()).toEqual([expect.stringMatching(new RegExp(`${label}$`))]);
 
-    // A reload shows Home with the state the browser kept: none.
+    // A reload shows the history again, with the payment in it.
     view.unmount();
+    resetNativeBackForTests();
     render(<Wallet />);
     await settle();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(texts()).toEqual([expect.stringMatching(/^Sent-1\.9876 /)]);
   },
 );
 
-it.each([null, "sent", { sentHash: 7 }, { receiverAddress: mockTo }])(
-  "opens Home without the history for any other state of the page (%j)",
-  async (state) => {
-    fakeHistory.navigate("/", { state });
-    render(<Wallet />);
-    await settle();
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(fakeHistory.current().state).toBe(state);
-  },
-);
+it("leads back from the payment to the list, and from the list to Home", async () => {
+  await openSend();
+  await pay("1");
+  openRow(0);
+  pressBack();
+  expect(title()).toBe("Transaction History");
+  pressBack();
+  // The form is not in between: the payment cannot be sent twice by Back.
+  expect(fakeHistory.current().pathname).toBe("/");
+  expect(fakeHistory.index()).toBe(0);
+  await settle();
+  fireEvent.click(screen.getByRole("link", { name: "History" }));
+  await settle();
+  expect(title()).toBe("Transaction History");
+  expect(rows()).toHaveLength(1);
+});
 
 it("goes on waiting for the receipt while the next form is opened and cancelled", async () => {
-  render(<Wallet />);
-  await settle();
+  await openSend();
   await pay("1");
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
   fakeHistory.navigate("/transfer");
   expect(screen.getByPlaceholderText("Enter amount")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await settle();
   expect(fakeHistory.current().pathname).toBe("/");
-  expect(screen.queryByRole("dialog")).toBeNull();
   expect(transactionHistoryStore.getSnapshot().entries[0]?.state).toBe(
     "pending",
   );
@@ -309,19 +362,22 @@ it("goes on waiting for the receipt while the next form is opened and cancelled"
   expect(fetchAccounts.mock.calls.length).toBe(refreshes + 1);
 });
 
-it("opens the second of two payments in a row and leaves the first one folded", async () => {
-  render(<Wallet />);
-  await settle();
+it("lists the second of two payments in a row above the first", async () => {
+  await openSend();
   await pay("1");
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
   act(() => {
     jest.advanceTimersByTime(1000);
   });
   fakeHistory.navigate("/transfer");
   await pay("2");
-  expect(within(screen.getByRole("dialog")).getAllByRole("listitem")).toHaveLength(
-    2,
-  );
-  expect(openRow().getByTitle(SECOND)).toBeTruthy();
-  expect(screen.queryByTitle(FIRST)).toBeNull();
+  expect(title()).toBe("Transaction History");
+  expect(texts()).toEqual([
+    expect.stringMatching(/^Sent-2 .*Pending$/),
+    expect.stringMatching(/^Sent-1 .*Pending$/),
+  ]);
+  openRow(0);
+  expect(fields()).toContainEqual(["Transaction Hash", SECOND]);
+  pressBack();
+  openRow(1);
+  expect(fields()).toContainEqual(["Transaction Hash", FIRST]);
 });

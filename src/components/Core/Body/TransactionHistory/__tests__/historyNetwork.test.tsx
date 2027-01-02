@@ -1,11 +1,10 @@
 /** @jest-environment jsdom */
 
-// The page Back has its own tests; this one renders the page without a router.
-jest.mock("@/components/Core/Layout/PageBack", () => ({
-  PageBack: () => null,
-  RouteBack: () => null,
-}));
-jest.mock("@/components/SEO/SEO", () => ({ SEO: () => null }));
+// What the page asks the explorer for, and what it makes of the answers.
+import {
+  fakeHistory,
+  fakeRouterModule as mockRouterModule,
+} from "@/test-utils/fakeRouterHistory";
 
 import {
   act,
@@ -18,7 +17,6 @@ import {
 import axios from "axios";
 import { deferred } from "@/test-utils/deferred";
 import TransactionHistory from "../TransactionHistory";
-import { TransactionHistoryPopup } from "../../AccountList/ActiveAccount/TransactionHistoryPopup";
 
 const mockStore = {
   qrlStore: {
@@ -28,6 +26,13 @@ const mockStore = {
 };
 
 jest.mock("axios");
+jest.mock("react-router", () => mockRouterModule());
+// Back has its own tests.
+jest.mock("@/components/Core/Layout/PageBack", () => ({
+  PageBack: () => null,
+  RouteBack: () => null,
+}));
+jest.mock("@/components/SEO/SEO", () => ({ SEO: () => null }));
 jest.mock("@/stores/store", () => ({ useStore: () => mockStore }));
 jest.mock("mobx-react-lite", () => ({
   observer: (component: unknown) => component,
@@ -36,13 +41,10 @@ jest.mock("@/config", () => ({
   SERVER_URL: "https://wallet.example/api",
   getExplorerAddressUrl: () => "https://explorer.example/address",
   getExplorerTxUrl: () => "https://explorer.example/tx",
-}));
-jest.mock("@/utils/formatting", () => ({
-  formatBalance: (value: string) => value,
+  getExplorerBlockUrl: () => "https://explorer.example/block",
 }));
 jest.mock("@/components/UI/QrlAddress", () => ({
   QrlAddress: () => null,
-  CompactAddressText: ({ address }: { address: string }) => address,
 }));
 jest.mock("@/utils/nativeApp", () => ({ openExternalUrl: jest.fn() }));
 jest.mock("@/utils", () => ({
@@ -50,183 +52,182 @@ jest.mock("@/utils", () => ({
 }));
 
 const post = jest.spyOn(axios, "post");
+/** A received row, which the list names by its sender. */
 const row = (id: string) => ({
   ID: id,
   InOut: 1,
   TxType: "0x2",
   Address: "Q1",
-  From: "Q2",
+  From: id,
   To: "Q1",
   TxHash: id,
   TimeStamp: "0x1",
   Amount: "1",
   BlockNumber: "0x1",
 });
+const page = (name: string, length = 20) =>
+  Array.from({ length }, (_, index) => row(`${name}-${index}`));
+const answer = (transactions: unknown) => ({ data: { transactions } });
+const shown = () =>
+  screen.queryAllByRole("listitem").map((item) => item.textContent);
+/** The request with this number, counted from one. */
+const request = (number: number) => {
+  const [, body, options] = post.mock.calls[number - 1] ?? [];
+  return { body, signal: options?.signal };
+};
 
 beforeEach(() => {
   jest.resetAllMocks();
+  jest.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+  fakeHistory.reset("/tx-history");
   mockStore.qrlStore.qrlConnection.blockchain = "TEST_NET";
   mockStore.qrlStore.activeAccount.accountAddress = "Q" + "1".repeat(128);
 });
 afterEach(cleanup);
 
-it("sorts loaded amounts numerically and labels unverified historical fees unavailable", async () => {
-  post.mockResolvedValueOnce({
-    data: {
-      transactions: [
-        { ...row("larger"), Amount: "10" },
-        { ...row("smaller"), Amount: "2" },
-      ],
-    },
-  });
-  render(<TransactionHistory />);
-  await screen.findByRole("button", { name: "No more transactions" });
-  fireEvent.click(
-    screen.getByRole("columnheader", { name: "Amount (Quanta)" }),
-  );
-  expect(screen.getAllByRole("row")[1]?.textContent).toContain("smaller");
-  const firstView = screen.getAllByRole("button", { name: "View" })[0];
-  if (!firstView) throw new Error("Expected a transaction details control");
-  fireEvent.click(firstView);
-  expect(screen.getByText("Fees:").nextElementSibling?.textContent).toBe(
-    "Unavailable",
-  );
-  expect(post).toHaveBeenCalledTimes(1);
-});
-
 it("resets network pagination and prevents an old network response replacing new history", async () => {
   const oldResponse = deferred<unknown>();
   post.mockReturnValueOnce(oldResponse.promise);
-  post.mockResolvedValueOnce({
-    data: { transactions: [row("mainnet-history")] },
-  });
+  post.mockResolvedValueOnce(answer([row("mainnet-history")]));
   const view = render(<TransactionHistory />);
-  expect(post.mock.calls[0]?.[1]).toMatchObject({
-    network: "testnet",
-    page: 1,
-  });
-  const oldOptions = post.mock.calls[0]?.[2];
+  expect(request(1).body).toMatchObject({ network: "testnet", page: 1 });
   mockStore.qrlStore.qrlConnection.blockchain = "MAIN_NET";
   view.rerender(<TransactionHistory />);
-  await waitFor(() => {
-    expect(screen.getAllByText("mainnet-history").length).toBeGreaterThan(0);
-  });
-  expect(post.mock.calls[1]?.[1]).toMatchObject({
-    network: "mainnet",
-    page: 1,
-  });
-  expect(oldOptions?.signal?.aborted).toBe(true);
+  await screen.findByText(/mainnet-history/);
+  expect(request(2).body).toMatchObject({ network: "mainnet", page: 1 });
+  expect(request(1).signal?.aborted).toBe(true);
   await act(() => {
-    oldResponse.resolve({ data: { transactions: [row("obsolete-history")] } });
+    oldResponse.resolve(answer([row("obsolete-history")]));
     return oldResponse.promise;
   });
-  expect(screen.queryByText("obsolete-history")).toBeNull();
+  expect(screen.queryByText(/obsolete-history/)).toBeNull();
+  expect(shown()).toHaveLength(1);
+});
+
+it("stops its request when the page is left", async () => {
+  post.mockReturnValueOnce(new Promise(() => undefined));
+  const view = render(<TransactionHistory />);
+  await screen.findByText("Loading...");
+  expect(request(1).signal?.aborted).toBe(false);
+  view.unmount();
+  expect(request(1).signal?.aborted).toBe(true);
 });
 
 it("resets exhausted pagination for a different account and retries the failed page", async () => {
-  post.mockResolvedValueOnce({ data: { transactions: [] } });
+  post.mockResolvedValueOnce(answer([]));
   const view = render(<TransactionHistory />);
-  await waitFor(() => {
-    expect(
-      screen.getByRole("button", { name: "No more transactions" }),
-    ).toHaveProperty("disabled", true);
-  });
-  post.mockResolvedValueOnce({
-    data: {
-      transactions: Array.from({ length: 5 }, (_, i) => row(`new-${i}`)),
-    },
-  });
-  mockStore.qrlStore.activeAccount.accountAddress = "Q" + "2".repeat(128);
+  await screen.findByText("No transactions found");
+  expect(screen.queryByRole("button", { name: "Load More" })).toBeNull();
+
+  post.mockResolvedValueOnce(answer(page("new")));
+  const other = "Q" + "2".repeat(128);
+  mockStore.qrlStore.activeAccount.accountAddress = other;
   view.rerender(<TransactionHistory />);
+  const more = await screen.findByRole("button", { name: "Load More" });
+  expect(more).toHaveProperty("disabled", false);
+  expect(request(2).body).toMatchObject({ address: other, page: 1 });
+  expect(shown()).toHaveLength(20);
+
+  post.mockRejectedValueOnce(new Error("temporary failure"));
+  fireEvent.click(more);
+  const retry = await screen.findByRole("button", { name: "Retry" });
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Unable to load transaction history. Please try again.",
+  );
+  // What was listed stays.
+  expect(shown()).toHaveLength(20);
+
+  post.mockResolvedValueOnce(answer([row("retried-page")]));
+  fireEvent.click(retry);
+  await screen.findByText(/retried-page/);
+  expect(request(3).body).toMatchObject({ page: 2 });
+  expect(request(4).body).toMatchObject({ page: 2 });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(shown()).toHaveLength(21);
+});
+
+it("loads one page after the other, and lists a row that moved along once", async () => {
+  const first = page("first");
+  // A payment that came in meanwhile moved the last row to the next page.
+  const second = [...first.slice(-1), ...page("second", 19)];
+  post.mockResolvedValueOnce(answer(first));
+  post.mockResolvedValueOnce(answer(second));
+  post.mockResolvedValueOnce(answer(page("third", 3)));
+  render(<TransactionHistory />);
+  fireEvent.click(await screen.findByRole("button", { name: "Load More" }));
+  await screen.findByText(/second-18/);
+  fireEvent.click(screen.getByRole("button", { name: "Load More" }));
+  await screen.findByText(/third-2/);
+
+  expect([1, 2, 3].map((number) => request(number).body)).toEqual([
+    expect.objectContaining({ page: 1, limit: 20 }),
+    expect.objectContaining({ page: 2, limit: 20 }),
+    expect.objectContaining({ page: 3, limit: 20 }),
+  ]);
+  const rows = shown();
+  expect(rows).toHaveLength(20 + 19 + 3);
+  expect(new Set(rows).size).toBe(rows.length);
+  // The last page was not full, so there is no more to load.
+  expect(screen.queryByRole("button", { name: "Load More" })).toBeNull();
+});
+
+it("says that it is loading, and holds the button meanwhile", async () => {
+  post.mockResolvedValueOnce(answer(page("first")));
+  render(<TransactionHistory />);
+  expect(screen.getByRole("status").textContent).toBe("Loading...");
+  expect(screen.queryByRole("button", { name: /Load/ })).toBeNull();
+  const more = await screen.findByRole("button", { name: "Load More" });
+  post.mockReturnValueOnce(new Promise(() => undefined));
+  fireEvent.click(more);
   await waitFor(() => {
-    expect(screen.getByRole("button", { name: "Load More" })).toHaveProperty(
+    expect(screen.getByRole("button", { name: "Loading..." })).toHaveProperty(
       "disabled",
-      false,
+      true,
     );
   });
-  post.mockRejectedValueOnce(new Error("temporary failure"));
-  fireEvent.click(screen.getByRole("button", { name: "Load More" }));
-  await screen.findByRole("button", { name: "Retry" });
-  post.mockResolvedValueOnce({ data: { transactions: [row("retried-page")] } });
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  await waitFor(() => {
-    expect(screen.getAllByText("retried-page").length).toBeGreaterThan(0);
-  });
-  expect(post.mock.calls[2]?.[1]).toMatchObject({ page: 2 });
-  expect(post.mock.calls[3]?.[1]).toMatchObject({ page: 2 });
+  expect(shown()).toHaveLength(20);
 });
 
 it("shows unavailable history explicitly and does not relabel it as empty", async () => {
+  mockStore.qrlStore.qrlConnection.blockchain = "MAIN_NET";
   jest.mocked(axios.isAxiosError).mockReturnValue(true);
   post.mockRejectedValueOnce({ response: { status: 501 } });
-  render(
-    <TransactionHistoryPopup
-      accountAddress="Q1"
-      blockchain="MAIN_NET"
-      isOpen
-      onClose={() => undefined}
-    />,
-  );
-  expect(await screen.findByRole("alert")).toHaveProperty(
-    "textContent",
+  render(<TransactionHistory />);
+  expect((await screen.findByRole("alert")).textContent).toBe(
     "Transaction history is unavailable for this network.",
   );
   expect(screen.queryByText("No transactions found")).toBeNull();
-  expect(post.mock.calls[0]?.[1]).toMatchObject({ network: "mainnet" });
+  // Asking again would not help.
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  expect(request(1).body).toMatchObject({ network: "mainnet" });
 });
 
-it("cancels popup history when the network changes or the popup closes", async () => {
-  const oldResponse = deferred<unknown>();
-  post.mockReturnValueOnce(oldResponse.promise);
-  post.mockResolvedValueOnce({ data: { transactions: [] } });
-  const props = {
-    accountAddress: "Q1",
-    isOpen: true,
-    onClose: () => undefined,
-  };
-  const view = render(
-    <TransactionHistoryPopup {...props} blockchain="TEST_NET" />,
-  );
-  const oldOptions = post.mock.calls[0]?.[2];
-  view.rerender(<TransactionHistoryPopup {...props} blockchain="MAIN_NET" />);
+it("offers another try when the first load fails, and calls nothing empty", async () => {
+  post.mockRejectedValueOnce(new Error("offline"));
+  render(<TransactionHistory />);
+  const retry = await screen.findByRole("button", { name: "Retry" });
+  expect(screen.queryByText("No transactions found")).toBeNull();
+  post.mockResolvedValueOnce(answer([]));
+  fireEvent.click(retry);
   await screen.findByText("No transactions found");
-  expect(oldOptions?.signal?.aborted).toBe(true);
-  await act(() => {
-    oldResponse.resolve({ data: { transactions: [row("old-popup")] } });
-    return oldResponse.promise;
-  });
-  expect(screen.queryByText("Received")).toBeNull();
-  view.rerender(
-    <TransactionHistoryPopup {...props} blockchain="MAIN_NET" isOpen={false} />,
-  );
-  expect(post.mock.calls[1]?.[2]?.signal?.aborted).toBe(true);
+  expect(request(2).body).toMatchObject({ page: 1 });
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
-it("labels popup counterparties by direction, with contract creation only for outgoing", async () => {
-  post.mockResolvedValueOnce({
-    data: {
-      transactions: [
-        { ...row("in"), From: "Qsender" },
-        { ...row("out"), InOut: 0, To: "Qrecipient" },
-        { ...row("in-no-from"), From: "" },
-        { ...row("out-create"), InOut: 0, To: "" },
-      ],
-    },
-  });
-  render(
-    <TransactionHistoryPopup
-      accountAddress="Q1"
-      blockchain="TEST_NET"
-      isOpen
-      onClose={() => undefined}
-    />,
+it("labels counterparties by direction, with contract creation only for outgoing", async () => {
+  post.mockResolvedValueOnce(
+    answer([
+      { ...row("in"), From: "Qsender" },
+      { ...row("out"), InOut: 0, To: "Qrecipient" },
+      { ...row("in-no-from"), From: "" },
+      { ...row("out-create"), InOut: 0, To: "" },
+    ]),
   );
+  render(<TransactionHistory />);
   await screen.findAllByText("Received");
-  const rows = screen
-    .getAllByRole("button", { name: /^(Received|Sent)/ })
-    .map((button) => button.textContent);
-  expect(rows[0]).toContain("From Qsender");
-  expect(rows[1]).toContain("To Qrecipient");
+  const rows = shown();
+  expect(rows[0]).toMatch(/Received.*From Qsender/);
+  expect(rows[1]).toMatch(/Sent.*To Qrecipient/);
   expect(rows[2]).toContain("Unknown sender");
   expect(rows[2]).not.toContain("From");
   expect(rows[3]).toContain("Contract creation");

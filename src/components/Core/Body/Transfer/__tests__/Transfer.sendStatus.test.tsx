@@ -43,7 +43,11 @@ jest.mock("@/utils", () => ({
   cn: (...values: unknown[]) => values.filter(Boolean).join(" "),
 }));
 jest.mock("@/router/router", () => ({
-  ROUTES: { HOME: "/", IMPORT_ACCOUNT: "/import" },
+  ROUTES: {
+    HOME: "/",
+    IMPORT_ACCOUNT: "/import",
+    TRANSACTION_HISTORY: "/tx-history",
+  },
 }));
 jest.mock("@/config", () => ({
   QRL_PROVIDER: {
@@ -335,10 +339,7 @@ it("hands a payment over to the history once, as soon as it has its hash", () =>
   expect(mockNavigate).not.toHaveBeenCalled();
   setStatus({ state: "pending", txHash: HASH });
   expect(mockNavigate).toHaveBeenCalledTimes(1);
-  expect(mockNavigate).toHaveBeenCalledWith("/", {
-    replace: true,
-    state: { sentHash: HASH },
-  });
+  expect(mockNavigate).toHaveBeenCalledWith("/tx-history", { replace: true });
   expect(screen.getByRole("heading").textContent).toBe("Signed and sent");
   setStatus({ state: "confirmed", txHash: HASH });
   expect(mockNavigate).toHaveBeenCalledTimes(1);
@@ -353,9 +354,8 @@ it.each(["pending", "confirmed", "failed", "timeout"] as const)(
     expect(mockNavigate).not.toHaveBeenCalled();
     setStatus({ state: "pending", txHash: NEXT_HASH });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).toHaveBeenCalledWith("/", {
+    expect(mockNavigate).toHaveBeenCalledWith("/tx-history", {
       replace: true,
-      state: { sentHash: NEXT_HASH },
     });
   },
 );
@@ -374,13 +374,16 @@ it("cancels the form without ending the wait for an earlier payment", () => {
   expect(mockStore.qrlStore.transactionStatus).toBe(waiting);
 });
 
-it("reports a hand-over that could not open Home", async () => {
+it("reports a hand-over that could not open the history", async () => {
   const error = new Error("Navigation failed");
   mockNavigate.mockRejectedValueOnce(error);
   render(<Transfer />);
   setStatus({ state: "pending", txHash: HASH });
   await waitFor(() => {
-    expect(reportError).toHaveBeenCalledWith("Failed to open home:", error);
+    expect(reportError).toHaveBeenCalledWith(
+      "Failed to open the history:",
+      error,
+    );
   });
   expect(screen.getByRole("heading").textContent).toBe("Signed and sent");
 });

@@ -64,15 +64,16 @@ const TransactionHistory = observer(function TransactionHistory() {
 
   // The card opens at its top, and the list comes back where it was left. It
   // stays on the page meanwhile, so its rows and its length are the same.
+  // This runs as the effect and not as its cleanup: while React changes the
+  // page, it gives the focus back to the element that had it, here Back.
   const leftAt = useRef<{ link: HTMLElement; top: number } | null>(null);
   useLayoutEffect(() => {
-    if (!showsCard) return;
     scrollToTop();
-    return () => {
-      const root = document.getElementById("root");
-      if (root) root.scrollTop = leftAt.current?.top ?? 0;
-      leftAt.current?.link.focus({ preventScroll: true });
-    };
+    if (showsCard || !leftAt.current?.link.isConnected) return;
+    const { link, top } = leftAt.current;
+    const root = document.getElementById("root");
+    if (root) root.scrollTop = top;
+    link.focus({ preventScroll: true });
   }, [showsCard]);
 
   // Empty on a network without an explorer, which hides "view all".
@@ -114,49 +115,53 @@ const TransactionHistory = observer(function TransactionHistory() {
             {t(explorer.error)}
           </p>
         )}
-        <Card className="px-3 py-4 sm:px-4" aria-busy={explorer.loading}>
-          {transactions.length > 0 ? (
-            <div className="space-y-5">
-              {historyDays(transactions).map(({ day, rows }) => (
-                <section key={day ?? "unknown"}>
-                  <h2 className="px-2 pb-1 text-sm text-muted-foreground">
-                    {day ?? t("history:unknownTime")}
-                  </h2>
-                  <ul>
-                    {rows.map((tx) => {
-                      const key = historyRowKey(tx);
-                      return (
-                        <HistoryRowLink
-                          key={key}
-                          tx={tx}
-                          search={`?${new URLSearchParams({ [TX_PARAM]: key }).toString()}`}
-                          onOpen={(link) => {
-                            leftAt.current = {
-                              link,
-                              top:
-                                document.getElementById("root")?.scrollTop ?? 0,
-                            };
-                          }}
-                        />
-                      );
-                    })}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          ) : explorer.loading ? (
-            <>
-              <p role="status" className="sr-only">
-                {t("common:loading")}
+        {/* Without a row, a failed request has its message and no empty list. */}
+        {(transactions.length > 0 || !explorer.error) && (
+          <Card className="px-3 py-4 sm:px-4" aria-busy={explorer.loading}>
+            {transactions.length > 0 ? (
+              <div className="space-y-5">
+                {historyDays(transactions).map(({ day, rows }) => (
+                  <section key={day ?? "unknown"}>
+                    <h2 className="px-2 pb-1 text-sm text-muted-foreground">
+                      {day ?? t("history:unknownTime")}
+                    </h2>
+                    <ul>
+                      {rows.map((tx) => {
+                        const key = historyRowKey(tx);
+                        return (
+                          <HistoryRowLink
+                            key={key}
+                            tx={tx}
+                            search={`?${new URLSearchParams({ [TX_PARAM]: key }).toString()}`}
+                            onOpen={(link) => {
+                              leftAt.current = {
+                                link,
+                                top:
+                                  document.getElementById("root")?.scrollTop ??
+                                  0,
+                              };
+                            }}
+                          />
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            ) : explorer.loading ? (
+              <>
+                <p role="status" className="sr-only">
+                  {t("common:loading")}
+                </p>
+                <LoadingRows />
+              </>
+            ) : (
+              <p className="py-10 text-center text-muted-foreground">
+                {t("history:empty")}
               </p>
-              <LoadingRows />
-            </>
-          ) : (
-            <p className="py-10 text-center text-muted-foreground">
-              {t("history:empty")}
-            </p>
-          )}
-        </Card>
+            )}
+          </Card>
+        )}
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {explorer.hasMore && (transactions.length > 0 || explorer.error) && (
             <Button

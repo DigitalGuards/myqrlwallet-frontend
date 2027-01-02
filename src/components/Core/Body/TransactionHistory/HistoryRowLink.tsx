@@ -2,9 +2,9 @@ import { useState, type MouseEvent } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Check, Loader } from "lucide-react";
-import { CompactAddressText } from "@/components/UI/QrlAddress";
 import { historyStatusKey } from "@/i18n/historyStatusKey";
 import { cn } from "@/utils/cn";
+import { addressEndSegments } from "@/utils/formatting/address";
 import { historyRowView } from "@/utils/historyRow";
 import type { HistoryTone } from "@/utils/historyRow";
 import type { HistoryRow } from "@/utils/transactionHistory";
@@ -17,6 +17,30 @@ const TONE_CLASS: Record<HistoryTone, string> = {
   warning: "text-amber-400",
   muted: "text-muted-foreground",
 };
+
+/**
+ * The address on one line. Where the line is narrow, its start gives way by
+ * whole characters (they wrap out of sight) and its end stays. The mark says
+ * so to the browser check for cut text; the card has the whole address.
+ */
+function RowAddress({ address }: { address: string }) {
+  const [start, ...rest] = addressEndSegments(address);
+  return (
+    <span className="flex min-w-0 font-data" dir="ltr">
+      <span
+        data-shortened
+        className="h-5 min-w-[3ch] overflow-hidden break-all text-right"
+      >
+        {start}
+      </span>
+      {rest.map((end) => (
+        <span key={end} className="shrink-0">
+          ...{end}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 /** One transaction of the list. It opens the transaction's card. */
 export function HistoryRowLink({
@@ -48,38 +72,34 @@ export function HistoryRowLink({
       >
         <AssetCoin view={view} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="shrink-0 font-medium">
+          {/* An amount that does not fit beside the word goes below it, and a
+              token's long name gives way before its number does. */}
+          <span className="flex flex-wrap items-baseline gap-x-3">
+            <span className="font-medium">
               {t(received ? "history:received" : "history:sent")}
             </span>
-            {/* A long name of a token gives way before the number does. */}
             <span
               className={cn(
-                "flex min-w-0 justify-end gap-1 text-right font-numeric font-medium",
+                "ml-auto flex min-w-0 max-w-full gap-1 text-right font-numeric font-medium",
                 TONE_CLASS[view.amountTone],
               )}
             >
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 {view.amount}
               </span>{" "}
-              <span className="min-w-[3ch] shrink-[9999] truncate">
+              <span className="min-w-[3ch] max-w-[12ch] shrink-[9999] truncate">
                 {view.unit}
               </span>
             </span>
           </span>
-          <span className="mt-0.5 flex items-center justify-between gap-3 text-sm text-muted-foreground">
-            <span className="min-w-0">
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+            <span className="flex grow basis-28 gap-1">
               {view.counterparty ? (
                 <Trans
                   t={t}
                   i18nKey={received ? "history:from" : "history:to"}
                   components={{
-                    address: (
-                      <CompactAddressText
-                        address={view.counterparty}
-                        compactFormat="short"
-                      />
-                    ),
+                    address: <RowAddress address={view.counterparty} />,
                   }}
                 />
               ) : (
@@ -92,17 +112,17 @@ export function HistoryRowLink({
             </span>
             <span
               className={cn(
-                "flex shrink-0 items-center gap-1.5",
+                "ml-auto flex min-w-0 items-center gap-1.5 text-right",
                 (unfinished || waited) && TONE_CLASS[view.statusTone],
               )}
             >
               {tx.state === "pending" ? (
                 <Loader
-                  className="h-3.5 w-3.5 animate-spin"
+                  className="h-3.5 w-3.5 shrink-0 animate-spin"
                   aria-hidden="true"
                 />
               ) : waited && tx.state === "confirmed" ? (
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               ) : null}
               {unfinished || waited
                 ? t(

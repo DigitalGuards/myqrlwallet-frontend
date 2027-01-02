@@ -39,7 +39,7 @@ export interface HistoryRowView {
   fee: string | null;
 }
 
-/** One canonical casing for every address the popup shows. */
+/** One canonical casing for every address the history shows. */
 export function displayAddress(address: string): string {
   return normalizeQrlAddress(address) ?? address;
 }
