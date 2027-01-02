@@ -70,9 +70,6 @@ jest.mock(
   "../AccountCreateImport/ActiveAccountDisplay/ActiveAccountDisplay",
   () => ({ ActiveAccountDisplay: () => null }),
 );
-jest.mock("../../AccountList/ActiveAccount/TransactionHistoryPopup", () => ({
-  TransactionHistoryPopup: () => null,
-}));
 jest.mock("../ReceivePopup", () => ({ ReceivePopup: () => null }));
 
 beforeEach(() => {

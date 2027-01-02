@@ -9,7 +9,7 @@
  *
  * This file is a shared helper: jest collects `*.test.*` files only.
  */
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type AnchorHTMLAttributes } from "react";
 import { act } from "@testing-library/react";
 
 export interface FakeEntry {
@@ -179,6 +179,7 @@ function useFakeParams(): Record<string, string> {
 
 type SearchParamsInit =
   | URLSearchParams
+  | Record<string, string>
   | ((previous: URLSearchParams) => URLSearchParams);
 
 function useFakeSearchParams(): [
@@ -194,19 +195,45 @@ function useFakeSearchParams(): [
     const next =
       typeof init === "function"
         ? init(new URLSearchParams(location.search))
-        : init;
+        : new URLSearchParams(init);
     const search = next.toString();
-    navigate(
-      `${location.pathname}${search ? `?${search}` : ""}`,
-      options,
-    );
+    navigate(`${location.pathname}${search ? `?${search}` : ""}`, options);
   };
   return [params, setSearchParams];
 }
 
-/** The subset of react-router the NFT views, Back and RouteMonitor use. */
+interface FakeLinkProps extends Omit<
+  AnchorHTMLAttributes<HTMLAnchorElement>,
+  "href"
+> {
+  /** Without a path, a target stays on the page shown, as react-router's does. */
+  to: string | { pathname?: string; search?: string };
+  state?: unknown;
+}
+
+/** The subset of react-router the history, the NFT views, Back and RouteMonitor use. */
 export function fakeRouterModule() {
   return {
+    /** A link of the wallet. A click moves the fake history and loads no page. */
+    Link: function Link({ to, state, onClick, ...rest }: FakeLinkProps) {
+      const { pathname } = useFakeLocation();
+      const href =
+        typeof to === "string"
+          ? to
+          : `${to.pathname ?? pathname}${to.search ?? ""}`;
+      return (
+        <a
+          {...rest}
+          href={href}
+          onClick={(event) => {
+            onClick?.(event);
+            if (event.defaultPrevented) return;
+            event.preventDefault();
+            navigate(href, { state });
+          }}
+        />
+      );
+    },
     useNavigate: useFakeNavigate,
     useLocation: useFakeLocation,
     useNavigationType: useFakeNavigationType,

@@ -1,6 +1,12 @@
 /** @jest-environment jsdom */
 
-// The page Back has its own tests; this one renders the page without a router.
+import {
+  fakeHistory,
+  fakeRouterModule as mockRouterModule,
+} from "@/test-utils/fakeRouterHistory";
+
+jest.mock("react-router", () => mockRouterModule());
+// Back has its own tests.
 jest.mock("@/components/Core/Layout/PageBack", () => ({
   PageBack: () => null,
   RouteBack: () => null,
@@ -11,7 +17,6 @@ import axios from "axios";
 import type { AxiosRequestConfig } from "axios";
 import { historyNetwork, setV3TestnetChain } from "@/config/runtimeProfile";
 import TransactionHistory from "../TransactionHistory";
-import { TransactionHistoryPopup } from "../../AccountList/ActiveAccount/TransactionHistoryPopup";
 
 jest.mock("@/config/runtimeProfile", () => {
   Object.defineProperty(globalThis, "__QRL_WALLET_PROFILE__", {
@@ -37,13 +42,10 @@ jest.mock("@/config", () => ({
   SERVER_URL: "https://v3-wallet.example/api",
   getExplorerAddressUrl: () => "https://v3-explorer.example/address",
   getExplorerTxUrl: () => "https://v3-explorer.example/tx",
-}));
-jest.mock("@/utils/formatting", () => ({
-  formatBalance: (value: string) => value,
+  getExplorerBlockUrl: () => "https://v3-explorer.example/block",
 }));
 jest.mock("@/components/UI/QrlAddress", () => ({
   QrlAddress: () => null,
-  CompactAddressText: ({ address }: { address: string }) => address,
 }));
 jest.mock("@/utils/nativeApp", () => ({ openExternalUrl: jest.fn() }));
 jest.mock("@/utils", () => ({
@@ -63,25 +65,14 @@ function expectV3HistoryRequest() {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  jest.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+  fakeHistory.reset("/tx-history");
   jest.mocked(axios).post.mockResolvedValue({ data: { transactions: [] } });
 });
 afterEach(cleanup);
 
 it("routes the v3 history page through the configured dev backend testnet route", async () => {
   render(<TransactionHistory />);
-  await screen.findByRole("button", { name: "No more transactions" });
-  expectV3HistoryRequest();
-});
-
-it("routes the v3 account popup through the same dev backend route", async () => {
-  render(
-    <TransactionHistoryPopup
-      accountAddress={`Q${"1".repeat(128)}`}
-      blockchain="TEST_NET_V3"
-      isOpen
-      onClose={() => undefined}
-    />,
-  );
   await screen.findByText("No transactions found");
   expectV3HistoryRequest();
 });
@@ -118,7 +109,7 @@ describe("v3 request assertion correlation", () => {
     },
   ];
 
-  // Both rendered views use this assertion, so these fixtures protect both.
+  // The rendered page uses this assertion, so these fixtures protect it.
   it.each(incompleteCalls)(
     "rejects $name even when other calls supply the missing fields",
     ({ call }) => {
@@ -167,7 +158,7 @@ it("routes the history of a build pinned to the RC1 test network through the rc1
   try {
     expect(historyNetwork("TEST_NET_V3")).toBe("rc1");
     render(<TransactionHistory />);
-    await screen.findByRole("button", { name: "No more transactions" });
+    await screen.findByText("No transactions found");
     expect(post).toHaveBeenCalledWith(
       "https://v3-wallet.example/api/tx-history",
       expect.objectContaining({ network: "rc1", page: 1 }),

@@ -6,6 +6,9 @@ import { formatUnits } from "@/utils/web3/units";
 import { QRL_ADDRESS_PATTERN } from "@/utils/web3/address";
 import { normalizeChainHash } from "@/utils/web3/chainHash";
 
+/** The longest asset name an entry holds, in UTF-16 units. */
+export const MAX_ASSET_LENGTH = 100;
+
 const text = z.string().superRefine(maxUtf16Length(512));
 const decimal = z
   .string()
@@ -25,6 +28,8 @@ const quantity = z
  */
 const STORED_HASH_PATTERN = /^0x(?:[0-9a-f]{64}|[0-9a-f]{128})$/i;
 
+const isBlockHash = (value: string) => historyHash(value) === value;
+
 export const localTransactionSchema = z
   .object({
     blockchain: z.enum(["TEST_NET", "TEST_NET_V3", "MAIN_NET", "MAIN_NET_V3"]),
@@ -35,11 +40,13 @@ export const localTransactionSchema = z
       .regex(STORED_HASH_PATTERN)
       .transform((hash) => hash.toLowerCase()),
     amount: decimal,
-    asset: z.string().min(1).superRefine(maxUtf16Length(100)),
+    asset: z.string().min(1).superRefine(maxUtf16Length(MAX_ASSET_LENGTH)),
     submittedAt: z.number().int().nonnegative().max(8640000000000000),
     nonce: quantity.nullable(),
     state: z.enum(["pending", "confirmed", "failed", "dropped"]),
     blockNumber: z.union([quantity, z.literal("")]),
+    // Saved since the history shows it. Without one the entry still counts.
+    blockHash: z.string().refine(isBlockHash).nullable().catch(null),
     paidFees: decimal.nullable(),
   })
   .refine((tx) =>
@@ -69,6 +76,7 @@ const historyRowSchema = z.object({
 export type HistoryRow = z.infer<typeof historyRowSchema> & {
   state?: LocalTransaction["state"];
   asset?: string;
+  blockHash?: string;
 };
 
 export function parseHistoryResponse(value: unknown): HistoryRow[] {
@@ -104,7 +112,10 @@ export function historyHash(value: unknown): string | null {
 export function receiptUpdate(
   value: unknown,
   hash: string,
-): Pick<LocalTransaction, "state" | "blockNumber" | "paidFees"> | null {
+): Pick<
+  LocalTransaction,
+  "state" | "blockNumber" | "blockHash" | "paidFees"
+> | null {
   if (
     !isRecord(value) ||
     historyHash(value["transactionHash"]) !== hash.toLowerCase()
@@ -118,16 +129,31 @@ export function receiptUpdate(
   return {
     state: succeeded ? "confirmed" : "failed",
     blockNumber: block.toString(),
+    blockHash: historyHash(value["blockHash"]),
     paidFees: gas === null || price === null ? null : formatUnits(gas * price),
   };
 }
 
-/** Preserve indexed row identities and match local broadcasts by hash. */
+/**
+ * Preserve indexed row identities and match local broadcasts by hash.
+ *
+ * With `more`, the explorer has older rows that are not listed yet. A settled
+ * payment of that time waits for its page: shown before, it would stand there
+ * without what came in between. Without any row of the explorer, the saved
+ * payments are all there is, and all of them show.
+ */
 export function mergeHistory(
   backend: HistoryRow[],
   local: LocalTransaction[],
+  more = false,
 ): HistoryRow[] {
   const rows = new Map(backend.map((row) => [`backend:${row.ID}`, row]));
+  const listedSince = more
+    ? backend.reduce<bigint | null>((oldest, row) => {
+        const time = BigInt(row.TimeStamp);
+        return oldest === null || time < oldest ? time : oldest;
+      }, null)
+    : null;
   for (const tx of local) {
     // A 32-byte hash was saved on the previous test network. It stays in
     // storage but is not shown: that network is gone, so the entry can never
@@ -151,8 +177,15 @@ export function mergeHistory(
       To: tx.to,
       state: tx.state,
       asset: tx.asset,
+      ...(tx.blockHash === null ? {} : { blockHash: tx.blockHash }),
     };
-    if (matches.length === 0) rows.set(`local:${tx.hash}`, localRow);
+    if (
+      matches.length === 0 &&
+      (tx.state === "pending" ||
+        listedSince === null ||
+        BigInt(localRow.TimeStamp) >= listedSince)
+    )
+      rows.set(`local:${tx.hash}`, localRow);
     for (const [key, indexed] of matches) {
       rows.set(key, {
         ...localRow,

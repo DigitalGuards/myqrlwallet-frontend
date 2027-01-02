@@ -16,7 +16,6 @@ import { Button } from "@/components/UI/Button";
 import { ROUTES } from "@/router/router";
 import { ActiveAccountDisplay } from "./AccountCreateImport/ActiveAccountDisplay/ActiveAccountDisplay";
 import { Link } from "react-router";
-import { TransactionHistoryPopup } from "../AccountList/ActiveAccount/TransactionHistoryPopup";
 import { ReceivePopup } from "./ReceivePopup";
 import { isInNativeApp, requestQRScan } from "@/utils/nativeApp";
 import ConnectionBadge from "./ConnectionBadge/ConnectionBadge";
@@ -37,9 +36,8 @@ const Home = observer(() => {
   const { t } = useTranslation(["home", "common"]);
   const { qrlStore, tokenStore } = useStore();
   const { qrlConnection, activeAccount, accountPending } = qrlStore;
-  const { isLoading, isConnected, blockchain } = qrlConnection;
+  const { isLoading, isConnected } = qrlConnection;
   const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const [txHistoryOpen, setTxHistoryOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [showTokensCard, setShowTokensCard] = useState<unknown>(true);
   const [showNftsCard, setShowNftsCard] = useState<unknown>(true);
@@ -175,15 +173,14 @@ const Home = observer(() => {
                         </Button>
                       </Link>
                       <Button
+                        asChild
                         className="flex-1 px-3 sm:px-4"
-                        type="button"
                         variant="outline"
-                        onClick={() => {
-                          setTxHistoryOpen(true);
-                        }}
                       >
-                        <History className="mr-2 h-4 w-4" />
-                        {t("home:history")}
+                        <Link to={ROUTES.TRANSACTION_HISTORY}>
+                          <History className="mr-2 h-4 w-4" />
+                          {t("home:history")}
+                        </Link>
                       </Button>
                       <Button
                         className="flex-1 px-3 sm:px-4"
@@ -226,23 +223,13 @@ const Home = observer(() => {
         )}
       </PageShell>
       {activeAccount.accountAddress && (
-        <>
-          <TransactionHistoryPopup
-            accountAddress={activeAccount.accountAddress}
-            blockchain={blockchain}
-            isOpen={txHistoryOpen}
-            onClose={() => {
-              setTxHistoryOpen(false);
-            }}
-          />
-          <ReceivePopup
-            accountAddress={activeAccount.accountAddress}
-            isOpen={receiveOpen}
-            onClose={() => {
-              setReceiveOpen(false);
-            }}
-          />
-        </>
+        <ReceivePopup
+          accountAddress={activeAccount.accountAddress}
+          isOpen={receiveOpen}
+          onClose={() => {
+            setReceiveOpen(false);
+          }}
+        />
       )}
     </>
   );

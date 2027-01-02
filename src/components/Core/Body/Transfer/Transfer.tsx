@@ -60,7 +60,6 @@ import { AccountPending } from "../AccountPending/AccountPending";
 import { AddressBookPicker } from "../AddressBook/AddressBookPicker";
 import { SendStatus } from "./SendStatus";
 import { isRecord } from "@/utils/guards";
-import { TransactionSuccessful } from "./TransactionSuccessful/TransactionSuccessful";
 import {
   getExplorerAddressUrl,
   QRL_PROVIDER,
@@ -206,9 +205,23 @@ const Transfer = observer(() => {
   // Address book picker state
   const [addressBookOpen, setAddressBookOpen] = useState(false);
 
-  // Preserved across resetForm so the success screen can show the amount sent.
-  const [submittedAmount, setSubmittedAmount] = useState<string>("");
-  const [submittedAssetSymbol, setSubmittedAssetSymbol] = useState<unknown>("");
+  // A payment that had its hash when this page opened is an earlier one. The
+  // history follows it, and this page is a form for the next payment.
+  const { txHash } = transactionStatus;
+  const [earlierHash] = useState(txHash);
+  const isEarlierPayment = txHash !== null && txHash === earlierHash;
+  const sentHash = isEarlierPayment ? null : txHash;
+
+  // With its hash the payment is out. From here on the history follows it,
+  // and the store goes on waiting for the block.
+  useEffect(() => {
+    if (sentHash === null) return;
+    Promise.resolve(
+      navigate(ROUTES.TRANSACTION_HISTORY, { replace: true }),
+    ).catch((error: unknown) => {
+      reportError("Failed to open the history:", error);
+    });
+  }, [navigate, sentHash]);
 
   const form = useForm({
     resolver: zodResolver(FormSchema),
@@ -484,10 +497,6 @@ const Transfer = observer(() => {
       return;
     }
 
-    setSubmittedAmount(formData.amount);
-    setSubmittedAssetSymbol(
-      isNativeTransfer ? NATIVE_TOKEN.symbol : selectedToken?.symbol || "",
-    );
     if (isNativeTransfer) {
       await handleNativeTransfer(formData, recipientSubmission);
     } else {
@@ -780,9 +789,10 @@ const Transfer = observer(() => {
     });
   };
 
-  const cancelTransaction = () => {
+  // Leaves the shared status alone: an earlier payment may still wait for its
+  // block there.
+  const cancelForm = () => {
     resetForm();
-    qrlStore.resetTransactionStatus();
     Promise.resolve(navigate(ROUTES.HOME)).catch((error: unknown) => {
       reportError("Failed to open home:", error);
     });
@@ -833,33 +843,8 @@ const Transfer = observer(() => {
     ? NATIVE_TOKEN.symbol
     : selectedToken?.symbol || "";
 
-  // Transaction States
-  if (transactionStatus.state === "confirmed" && transactionStatus.receipt) {
-    return (
-      <TransactionSuccessful
-        transactionReceipt={transactionStatus.receipt}
-        amount={transactionStatus.details?.amount ?? submittedAmount}
-        assetSymbol={transactionStatus.details?.asset ?? submittedAssetSymbol}
-        blockchain={transactionStatus.details?.blockchain}
-        onDone={() => {
-          resetForm();
-          qrlStore.resetTransactionStatus();
-          Promise.resolve(navigate(ROUTES.HOME)).catch((error: unknown) => {
-            reportError("Failed to open home:", error);
-          });
-        }}
-      />
-    );
-  }
-
-  if (transactionStatus.state !== "idle") {
-    return (
-      <SendStatus
-        status={transactionStatus}
-        blockchain={blockchain}
-        onBack={transactionStatus.state === "timeout" ? cancelTransaction : backToForm}
-      />
-    );
+  if (transactionStatus.state !== "idle" && !isEarlierPayment) {
+    return <SendStatus status={transactionStatus} onBack={backToForm} />;
   }
 
   // Main Form
@@ -1214,7 +1199,7 @@ const Transfer = observer(() => {
                   <Button
                     variant="outline"
                     type="button"
-                    onClick={cancelTransaction}
+                    onClick={cancelForm}
                   >
                     <X className="mr-2 h-4 w-4" />
                     {t("common:cancel")}

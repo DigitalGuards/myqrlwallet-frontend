@@ -1,7 +1,12 @@
 /** @jest-environment jsdom */
 // English oracle: run this unchanged harness against origin/dev
 // 13d7254e460b1685d1d3fb02b9bd23ec91dad141 before copying its snapshots here.
+// The history came later as one page with cards: that page is its own oracle.
 import { TextEncoder } from "node:util";
+import {
+  fakeHistory,
+  fakeRouterModule as mockRouterModule,
+} from "@/test-utils/fakeRouterHistory";
 import {
   act,
   cleanup,
@@ -10,17 +15,16 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import type { AnchorHTMLAttributes, ReactElement } from "react";
+import type { ReactElement } from "react";
 import { HelmetProvider } from "react-helmet-async";
 import type { HistoryRow } from "@/utils/transactionHistory";
-import type { SendReceipt, SendSigner } from "@/utils/sendStatus";
+import type { SendSigner } from "@/utils/sendStatus";
 import type { TransactionStatus } from "@/stores/qrlStore";
 import type { QrnsRecipientState } from "@/hooks/useQrnsRecipient";
 import type { NativeMessage } from "@/utils/nativeApp";
 import Transfer from "@/components/Core/Body/Transfer/Transfer";
 import { SendStatus } from "@/components/Core/Body/Transfer/SendStatus";
 import { GasFeeNotice } from "@/components/Core/Body/Transfer/GasFeeNotice/GasFeeNotice";
-import { TransactionSuccessful } from "@/components/Core/Body/Transfer/TransactionSuccessful/TransactionSuccessful";
 import TransactionHistory from "@/components/Core/Body/TransactionHistory/TransactionHistory";
 import AccountList from "@/components/Core/Body/AccountList/AccountList";
 import { ActiveAccount } from "@/components/Core/Body/AccountList/ActiveAccount/ActiveAccount";
@@ -41,17 +45,9 @@ const FROM = `Q${"1".repeat(128)}`;
 const mockTo = `Q${"2".repeat(128)}`;
 const CONTRACT = `Q${"3".repeat(128)}`;
 const HASH = `0x${"a".repeat(64)}`;
-const receipt: SendReceipt = {
-  transactionHash: HASH,
-  blockHash: `0x${"b".repeat(64)}`,
-  blockNumber: 42n,
-  gasUsed: 21000n,
-  effectiveGasPrice: 100n,
-  status: 1n,
-};
 let mockNative = false;
 let mockDesktop = false;
-let mockAsset = "native";
+let asset = "native";
 let mockWalletLimit = false;
 let mockHistoryNetwork: string | null = "testnet";
 let mockRows: HistoryRow[] | null = null;
@@ -133,17 +129,7 @@ jest.mock("@/stores/qrlStore", () => ({
 jest.mock("mobx-react-lite", () => ({
   observer: (component: unknown) => component,
 }));
-jest.mock("react-router", () => ({
-  useLocation: () => ({ pathname: "/transfer", state: null }),
-  useNavigate: () => jest.fn(),
-  useSearchParams: () => [new URLSearchParams({ asset: mockAsset }), jest.fn()],
-  Link: ({
-    to,
-    ...props
-  }: AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
-    <a href={to} {...props} />
-  ),
-}));
+jest.mock("react-router", () => mockRouterModule());
 jest.mock("@/router/router", () => ({
   ROUTES: {
     HOME: "/",
@@ -151,6 +137,7 @@ jest.mock("@/router/router", () => ({
     IMPORT_ACCOUNT: "/import",
     CREATE_ACCOUNT: "/create",
     ADDRESS_BOOK: "/address-book",
+    TRANSACTION_HISTORY: "/tx-history",
   },
 }));
 jest.mock("@/utils", () =>
@@ -177,6 +164,8 @@ jest.mock("@/config", () => ({
   },
   getExplorerAddressUrl: () => "https://explorer.example/address",
   getExplorerTxUrl: (hash: string) => `https://explorer.example/tx/${hash}`,
+  getExplorerBlockUrl: (block: string) =>
+    `https://explorer.example/block/${block}`,
 }));
 jest.mock("@/utils/nativeApp", () => ({
   isInNativeApp: () => mockNative,
@@ -263,7 +252,7 @@ beforeEach(() => {
   localStorage.clear();
   mockNative = false;
   mockDesktop = false;
-  mockAsset = "native";
+  asset = "native";
   mockWalletLimit = false;
   mockHistoryNetwork = "testnet";
   mockRows = null;
@@ -306,6 +295,7 @@ afterEach(() => {
 });
 
 async function show(element: ReactElement) {
+  fakeHistory.reset(`/transfer?asset=${asset}`);
   await act(async () => {
     render(<HelmetProvider>{element}</HelmetProvider>);
     await Promise.resolve();
@@ -392,7 +382,7 @@ it("Transfer without an account", async () => {
   snapshot();
 });
 it("Transfer token form, contract and copied address", async () => {
-  mockAsset = CONTRACT;
+  asset = CONTRACT;
   await show(<Transfer />);
   await screen.findByText("10.0 EX");
   snapshot();
@@ -500,7 +490,7 @@ it.each([
 it.each(["seed", "mobile", "desktop"] satisfies SendSigner[])(
   "Transfer token failure: %s",
   async (signer) => {
-    mockAsset = CONTRACT;
+    asset = CONTRACT;
     mockDesktop = signer === "desktop";
     mockStore.qrlStore.activeAccountSource =
       signer === "desktop" ? "seed" : signer;
@@ -525,13 +515,12 @@ it("Transfer submitting", async () => {
   snapshot();
 });
 
-it.each(["preparing", "pending", "rejected", "failed", "timeout"] as const)(
+it.each(["preparing", "pending", "rejected", "failed"] as const)(
   "SendStatus: %s",
   async (state) => {
     await show(
       <SendStatus
         status={{ ...idle(), state, error: "Specific outcome" }}
-        blockchain="TEST_NET"
         onBack={jest.fn()}
       />,
     );
@@ -555,46 +544,17 @@ it.each(["mobile", "desktop", "extension"] satisfies SendSigner[])(
             blockchain: "TEST_NET",
           },
         }}
-        blockchain="TEST_NET"
         onBack={jest.fn()}
       />,
     );
     snapshot();
   },
 );
-it("SendStatus broadcast and hash copied", async () => {
+it("SendStatus broadcast", async () => {
   await show(
     <SendStatus
       status={{ ...idle(), state: "pending", txHash: HASH }}
-      blockchain="TEST_NET"
       onBack={jest.fn()}
-    />,
-  );
-  snapshot();
-  await click("Copy transaction hash");
-  snapshot();
-});
-it.each([true, false])("Receipt with amount: %s", async (amount) => {
-  await show(
-    <TransactionSuccessful
-      transactionReceipt={receipt}
-      amount={amount ? "1.234567" : undefined}
-      assetSymbol="EX"
-      onDone={jest.fn()}
-    />,
-  );
-  snapshot();
-  await click("Copy transaction hash");
-  snapshot();
-  await click("Copy block hash");
-  snapshot();
-});
-it("Receipt without effective gas price", async () => {
-  const { effectiveGasPrice: _price, ...withoutPrice } = receipt;
-  await show(
-    <TransactionSuccessful
-      transactionReceipt={withoutPrice}
-      onDone={jest.fn()}
     />,
   );
   snapshot();
@@ -661,52 +621,35 @@ it.each(["empty", "loading", "unavailable", "failure", "501", "storage"])(
     snapshot();
   },
 );
-it.each(["confirmed", "pending", "failed", "dropped", undefined] as const)(
-  "History row and details: %s",
-  async (state) => {
-    const tx = row(state);
-    if (state === "pending") {
-      tx.BlockNumber = "";
-      delete tx.PaidFees;
-      tx.asset = "EX";
-    }
-    mockRows = [tx];
+it.each([
+  ["pending", { state: "pending", BlockNumber: "", PaidFees: undefined }],
+  ["confirmed", { state: "confirmed", blockHash: `0x${"b".repeat(128)}` }],
+  ["failed", { state: "failed" }],
+  ["dropped", { state: "dropped", BlockNumber: "", PaidFees: undefined }],
+  ["unknown", {}],
+  ["received", { state: "confirmed", InOut: 1, From: mockTo, To: FROM }],
+  ["received from nobody", { state: "confirmed", InOut: 1, From: "" }],
+  ["contract creation", { state: "confirmed", Amount: "0", To: "" }],
+  ["token", { state: "confirmed", asset: "EX", Amount: "1234.5678" }],
+] satisfies [string, Partial<HistoryRow>][])(
+  "History list and card: %s",
+  async (_label, patch) => {
+    mockRows = [{ ...row(undefined), ...patch }];
     await show(<TransactionHistory />);
     snapshot();
-    await click("View");
-    snapshot();
-    await click("Close");
+    fireEvent.click(screen.getByRole("link", { name: /^(Sent|Received)/ }));
     snapshot();
   },
 );
-it("History incoming, sort directions, pagination, filter empty and loading more", async () => {
+it("History a full page, and loading more", async () => {
   mockPost.mockResolvedValue({
     data: {
-      transactions: Array.from({ length: 5 }, (_, index) =>
+      transactions: Array.from({ length: 20 }, (_, index) =>
         row("confirmed", index),
       ),
     },
   });
   await show(<TransactionHistory />);
-  snapshot();
-  for (const name of ["Sort by hash", "Sort by amount", "Sort by date"]) {
-    act(() => {
-      fireEvent.click(
-        screen.getAllByRole("button", { name })[0] ?? document.body,
-      );
-    });
-    snapshot();
-    act(() => {
-      fireEvent.click(
-        screen.getAllByRole("button", { name })[0] ?? document.body,
-      );
-    });
-    snapshot();
-  }
-  fireEvent.change(
-    screen.getByPlaceholderText("Search loaded transactions..."),
-    { target: { value: "missing" } },
-  );
   snapshot();
   mockPost.mockReturnValue(new Promise(() => undefined));
   await click("Load More");
@@ -891,8 +834,7 @@ it.each([
 ])("SendStatus service outcome: %s", async (error) => {
   await show(
     <SendStatus
-      status={{ ...idle(), state: "timeout", txHash: HASH, error }}
-      blockchain="TEST_NET"
+      status={{ ...idle(), state: "failed", error }}
       onBack={jest.fn()}
     />,
   );
@@ -935,7 +877,7 @@ it.each([
 it.each([false, true])(
   "Transfer disconnected provider (token=%s)",
   async (token) => {
-    if (token) mockAsset = CONTRACT;
+    if (token) asset = CONTRACT;
     Object.defineProperty(mockStore.qrlStore, "qrlInstance", { value: null });
     await show(<Transfer />);
     await fillTransfer();
@@ -949,7 +891,7 @@ it.each([false, true])(
   },
 );
 it("Transfer token seed mismatch", async () => {
-  mockAsset = CONTRACT;
+  asset = CONTRACT;
   mockSender = mockTo;
   await show(<Transfer />);
   await fillTransfer();
@@ -1017,10 +959,6 @@ it.each([
   ["Send", <Transfer />],
   ["Contacts", <AddressBook />],
   ["Transaction History", <TransactionHistory />],
-  [
-    "Transaction Completed",
-    <TransactionSuccessful transactionReceipt={receipt} onDone={jest.fn()} />,
-  ],
 ] satisfies [string, ReactElement][])(
   "SEO copy: %s",
   async (title, element) => {

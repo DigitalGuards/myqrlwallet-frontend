@@ -53,7 +53,7 @@ import { discoverNFTs } from "@/utils/web3";
 import { isValidQrlAddress } from "@/utils/web3/address";
 import type QrlStore from "./qrlStore";
 import type TokenStore from "./tokenStore";
-import { quoteFees, type FeeLevel } from "./qrlStore";
+import { quoteFees, type FeeLevel, type TransactionStatus } from "./qrlStore";
 import { walletMutations } from "@/utils/nativeWalletMutation";
 import { captureSigningContext } from "@/utils/signing/signingContext";
 import {
@@ -651,6 +651,15 @@ class NftStore {
       message: walletChanged,
     });
     this.qrlStore.resetTransactionStatus();
+    // Payments and seals share this status. Once the collectible's page is left
+    // or another send starts, this transfer no longer writes to it: a late
+    // receipt would replace the payment that is on its way. The history goes on
+    // following the transfer.
+    const attemptId = this.qrlStore._sendAttemptId;
+    const ownsStatus = (): boolean => this.qrlStore._sendAttemptId === attemptId;
+    const showStatus = (status: TransactionStatus): void => {
+      if (ownsStatus()) this.qrlStore.transactionStatus = status;
+    };
     const signingGeneration = walletMutations.captureGeneration();
     const assertSigningCurrent = (): void => {
       if (!walletMutations.isCurrent(signingGeneration)) {
@@ -664,7 +673,7 @@ class NftStore {
         assertSigningCurrent();
       }
       catch (error) {
-        this.qrlStore.transactionStatus = { ...this.qrlStore.transactionStatus, state: 'failed', error: getErrorMessage(error) };
+        showStatus({ ...this.qrlStore.transactionStatus, state: 'failed', error: getErrorMessage(error) });
         return false;
       }
     }
@@ -719,29 +728,30 @@ class NftStore {
           feeLevel,
         });
         runInAction(() => {
-          this.qrlStore.transactionStatus = {
+          showStatus({
             state: "pending",
             txHash: transactionHash,
             receipt: null,
             error: null,
-          };
+          });
         });
         transactionHistoryStore.record({
           ...historyDetails, blockchain: selectedBlockChain, from, hash: transactionHash,
         });
         log(`Desktop NFT transfer broadcast: ${transactionHash}`);
-        void this.qrlStore.pollForReceipt(transactionHash);
+        // It ends the wait of whichever send came before.
+        if (ownsStatus()) void this.qrlStore.pollForReceipt(transactionHash);
         void this.refreshNftBalances();
         return true;
       } catch (error) {
         const message = getErrorMessage(error);
         runInAction(() => {
-          this.qrlStore.transactionStatus = {
+          showStatus({
             state: "failed",
             txHash: null,
             receipt: null,
             error: `NFT transfer failed: ${message}`,
-          };
+          });
         });
         log(`Desktop NFT transfer preparation failed: ${message}`);
         return false;
@@ -855,24 +865,24 @@ class NftStore {
           runInAction(() => {
             const txHash =
               typeof hash === "string" ? hash : utils.bytesToHex(hash);
-            this.qrlStore.transactionStatus = {
+            showStatus({
               state: "pending",
               txHash,
               receipt: null,
               error: null,
-            };
+            });
             log(`NFT transfer pending: ${txHash}`);
           });
         })
         .on("receipt", (receipt: TransactionReceipt) => {
           runInAction(() => {
             const txHashString = utils.bytesToHex(receipt.transactionHash);
-            this.qrlStore.transactionStatus = {
+            showStatus({
               state: "confirmed",
               txHash: txHashString,
               receipt,
               error: null,
-            };
+            });
             log(`NFT transfer confirmed: ${txHashString}`);
             // Refresh ownership state so the transferred NFT drops out
             // of the gallery on its own.
@@ -883,12 +893,12 @@ class NftStore {
         .on("error", (error: Error) => {
           runInAction(() => {
             const txHash = this.qrlStore.transactionStatus.txHash;
-            this.qrlStore.transactionStatus = {
+            showStatus({
               state: "failed",
               txHash,
               receipt: null,
               error: error.message || "NFT transfer failed",
-            };
+            });
             log(`NFT transfer failed: ${error.message}`);
           });
         });
@@ -897,12 +907,12 @@ class NftStore {
     } catch (error) {
       const message = getErrorMessage(error);
       runInAction(() => {
-        this.qrlStore.transactionStatus = {
+        showStatus({
           state: "failed",
           txHash: null,
           receipt: null,
           error: `NFT transfer failed: ${message}`,
-        };
+        });
         log(`NFT transfer preparation failed: ${message}`);
       });
       return false;
