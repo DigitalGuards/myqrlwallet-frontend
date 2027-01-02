@@ -59,7 +59,11 @@ jest.mock("@/utils/nativeApp", () => ({
   requestQRScan: jest.fn(),
 }));
 jest.mock("@/router/router", () => ({ ROUTES: {} }));
-jest.mock("react-router", () => ({ Link: () => null }));
+jest.mock("react-router", () => ({
+  Link: () => null,
+  useLocation: () => ({ state: null }),
+  useNavigate: () => jest.fn(),
+}));
 jest.mock("@/components/SEO/SEO", () => ({ SEO: () => null }));
 jest.mock("../ConnectionFailed/ConnectionFailed", () => () => null);
 jest.mock("../ConnectionBadge/ConnectionBadge", () => () => (

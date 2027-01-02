@@ -1,4 +1,9 @@
-import { displayAddress, historyRowView } from "@/utils/historyRow";
+import {
+  displayAddress,
+  historyRowKey,
+  historyRowView,
+  sentRowKey,
+} from "@/utils/historyRow";
 import type { HistoryRow } from "@/utils/transactionHistory";
 
 const body = "599f6618".repeat(16);
@@ -72,5 +77,64 @@ describe("historyRowView", () => {
   it("uses the token symbol and handles a missing counterparty", () => {
     expect(historyRowView(row({ asset: "MQW" })).unit).toBe("MQW");
     expect(historyRowView(row({ To: "" })).counterparty).toBeNull();
+  });
+
+  it.each([
+    ["0.100000000000000000", "-0.10", null],
+    ["1234.5", "-1,234.50", null],
+    ["0", "0", null],
+    ["no number", "0", null],
+    ["1.987654", "-1.98", "1.987654"],
+    ["1234.567", "-1,234.56", "1,234.567"],
+    ["0.00000012", "<0.000001", "0.00000012"],
+  ])("gives every digit of %s only when some are left out", (...values) => {
+    const [amount, short, exact] = values;
+    expect(historyRowView(row({ Amount: amount }))).toMatchObject({
+      amount: short,
+      exactAmount: exact,
+    });
+  });
+
+  it.each([
+    ["0x7739", "30,521"],
+    ["30521", "30,521"],
+    ["", null],
+  ])("reads block %j as %j", (value, block) => {
+    expect(historyRowView(row({ BlockNumber: value })).block).toBe(block);
+  });
+
+  it.each([
+    ["0.000315000000147000", "0.000315"],
+    ["1234.5", "1,234.5"],
+    ["0.000000001", "<0.00000001"],
+    ["0", null],
+    [undefined, null],
+  ])("reads the fee %j as %j", (value, fee) => {
+    expect(historyRowView(row({ PaidFees: value })).fee).toBe(fee);
+  });
+
+  it("names a fee only on what this account sent itself", () => {
+    const PaidFees = "0.000315";
+    expect(historyRowView(row({ InOut: 1, PaidFees })).fee).toBeNull();
+    expect(historyRowView(row({ IsInternal: true, PaidFees })).fee).toBeNull();
+  });
+});
+
+describe("historyRowKey", () => {
+  it("keeps an own payment the same row when the explorer's entry replaces the local one", () => {
+    const local = row({ ID: hash, BlockNumber: "", state: "pending" });
+    const indexed = row({ ID: "17", TxHash: `0x${"C".repeat(64)}` });
+    expect(historyRowKey(local)).toBe(sentRowKey(hash));
+    expect(historyRowKey(indexed)).toBe(historyRowKey(local));
+  });
+
+  it("tells the other rows with the same hash apart", () => {
+    const keys = [
+      row({ ID: "17" }),
+      row({ ID: "18", InOut: 1 }),
+      row({ ID: "19", IsInternal: true }),
+      row({ ID: "20", IsInternal: true }),
+    ].map(historyRowKey);
+    expect(new Set(keys).size).toBe(4);
   });
 });

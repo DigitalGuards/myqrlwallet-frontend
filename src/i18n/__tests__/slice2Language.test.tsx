@@ -12,9 +12,11 @@ import { applyLanguage, i18n } from "../index";
 import { transferMessage } from "../transferMessage";
 import { transferError } from "../transferError";
 import AddressBook from "@/components/Core/Body/AddressBook/AddressBook";
+import { TransactionHistoryRow } from "@/components/Core/Body/AccountList/ActiveAccount/TransactionHistoryRow";
 import { SendStatus } from "@/components/Core/Body/Transfer/SendStatus";
 import { GasFeeNotice } from "@/components/Core/Body/Transfer/GasFeeNotice/GasFeeNotice";
 import { deferred } from "@/test-utils/deferred";
+import { openExternalUrl } from "@/utils/nativeApp";
 
 const mockEstimate = jest.fn<Promise<bigint>, []>();
 const mockProvider = { estimateGas: mockEstimate };
@@ -33,7 +35,7 @@ jest.mock("@/config/runtimeProfile", () => ({
   profileStorageKey: (key: string) => key,
 }));
 jest.mock("@/config", () => ({
-  getExplorerTxUrl: () => "https://explorer.example/tx",
+  getExplorerTxUrl: (hash: string) => `https://explorer.example/tx/${hash}`,
 }));
 jest.mock("@/utils", () =>
   jest.requireActual<typeof import("@/utils/cn")>("@/utils/cn"),
@@ -48,6 +50,7 @@ jest.mock("@/router/router", () => ({
 jest.mock("@/utils/nativeApp", () => ({
   isInNativeApp: () => false,
   copyToClipboard: () => Promise.resolve(true),
+  openExternalUrl: jest.fn(),
 }));
 
 beforeEach(async () => {
@@ -82,31 +85,67 @@ it("updates a visible contact validation error without closing the dialog or cha
   expect(screen.getByRole("dialog")).toBeTruthy();
 });
 
-it("updates an existing send outcome and preserves the hash and explorer target", async () => {
-  const hash = `0x${"a".repeat(64)}`;
+it("updates an existing send outcome", async () => {
   render(
     <HelmetProvider>
       <SendStatus
         status={{
-          state: "timeout",
-          txHash: hash,
+          state: "failed",
+          txHash: null,
           receipt: null,
-          error:
-            "Still waiting for confirmation after 5 minutes. Check History or the explorer before sending again.",
+          error: "Transaction failed. Please try again.",
         }}
-        blockchain="TEST_NET"
         onBack={jest.fn()}
       />
     </HelmetProvider>,
   );
-  const href = screen.getByRole("link").getAttribute("href");
   await act(() => applyLanguage("es"));
-  expect(screen.getByRole("heading").textContent).toBe(
-    "Firmada y enviada: aún esperando confirmación",
+  expect(screen.getByRole("heading").textContent).toBe("Transacción fallida");
+  expect(screen.getByRole("status").textContent).toBe(
+    "La transacción ha fallado. Inténtalo de nuevo.",
   );
-  expect(screen.getByRole("link").getAttribute("href")).toBe(href);
+  expect(
+    screen.getByRole("button", { name: "Volver al formulario" }),
+  ).toBeTruthy();
+});
+
+it("updates an opened history row and preserves the hash, the amount and the explorer target", async () => {
+  const hash = `0x${"a".repeat(128)}`;
+  render(
+    <ul>
+      <TransactionHistoryRow
+        tx={{
+          ID: hash,
+          InOut: 0,
+          TxType: "0x2",
+          Address: "sender",
+          From: "sender",
+          To: `Q${"2".repeat(128)}`,
+          TxHash: hash,
+          TimeStamp: "0x68000000",
+          Amount: "1234.5678",
+          BlockNumber: "",
+          state: "pending",
+        }}
+        blockchain="TEST_NET"
+        open
+        onToggle={jest.fn()}
+      />
+    </ul>,
+  );
+  await act(() => applyLanguage("de"));
+  const row = screen.getByRole("button", { expanded: true });
+  expect(row.textContent).toContain("Gesendet-1,234.56 Quanta");
+  expect(screen.getByText("1,234.5678 Quanta")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe("Ausstehend");
+  expect(screen.getByText("Wartet auf den nächsten")).toBeTruthy();
   expect(screen.getByTitle(hash)).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toContain("5 minutos");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Transaktion im Explorer anzeigen" }),
+  );
+  expect(openExternalUrl).toHaveBeenCalledWith(
+    `https://explorer.example/tx/${hash}`,
+  );
 });
 
 it("keeps the existing fee quote when changing language", async () => {

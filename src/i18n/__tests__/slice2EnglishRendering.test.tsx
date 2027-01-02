@@ -13,15 +13,15 @@ import {
 import type { AnchorHTMLAttributes, ReactElement } from "react";
 import { HelmetProvider } from "react-helmet-async";
 import type { HistoryRow } from "@/utils/transactionHistory";
-import type { SendReceipt, SendSigner } from "@/utils/sendStatus";
+import type { SendSigner } from "@/utils/sendStatus";
 import type { TransactionStatus } from "@/stores/qrlStore";
 import type { QrnsRecipientState } from "@/hooks/useQrnsRecipient";
 import type { NativeMessage } from "@/utils/nativeApp";
 import Transfer from "@/components/Core/Body/Transfer/Transfer";
 import { SendStatus } from "@/components/Core/Body/Transfer/SendStatus";
 import { GasFeeNotice } from "@/components/Core/Body/Transfer/GasFeeNotice/GasFeeNotice";
-import { TransactionSuccessful } from "@/components/Core/Body/Transfer/TransactionSuccessful/TransactionSuccessful";
 import TransactionHistory from "@/components/Core/Body/TransactionHistory/TransactionHistory";
+import { TransactionHistoryRow } from "@/components/Core/Body/AccountList/ActiveAccount/TransactionHistoryRow";
 import AccountList from "@/components/Core/Body/AccountList/AccountList";
 import { ActiveAccount } from "@/components/Core/Body/AccountList/ActiveAccount/ActiveAccount";
 import { OtherAccounts } from "@/components/Core/Body/AccountList/OtherAccounts/OtherAccounts";
@@ -41,14 +41,6 @@ const FROM = `Q${"1".repeat(128)}`;
 const mockTo = `Q${"2".repeat(128)}`;
 const CONTRACT = `Q${"3".repeat(128)}`;
 const HASH = `0x${"a".repeat(64)}`;
-const receipt: SendReceipt = {
-  transactionHash: HASH,
-  blockHash: `0x${"b".repeat(64)}`,
-  blockNumber: 42n,
-  gasUsed: 21000n,
-  effectiveGasPrice: 100n,
-  status: 1n,
-};
 let mockNative = false;
 let mockDesktop = false;
 let mockAsset = "native";
@@ -525,13 +517,12 @@ it("Transfer submitting", async () => {
   snapshot();
 });
 
-it.each(["preparing", "pending", "rejected", "failed", "timeout"] as const)(
+it.each(["preparing", "pending", "rejected", "failed"] as const)(
   "SendStatus: %s",
   async (state) => {
     await show(
       <SendStatus
         status={{ ...idle(), state, error: "Specific outcome" }}
-        blockchain="TEST_NET"
         onBack={jest.fn()}
       />,
     );
@@ -555,46 +546,52 @@ it.each(["mobile", "desktop", "extension"] satisfies SendSigner[])(
             blockchain: "TEST_NET",
           },
         }}
-        blockchain="TEST_NET"
         onBack={jest.fn()}
       />,
     );
     snapshot();
   },
 );
-it("SendStatus broadcast and hash copied", async () => {
+it.each([
+  ["pending", { state: "pending", BlockNumber: "" }],
+  ["confirmed", { state: "confirmed", PaidFees: "0.000315000000147" }],
+  ["failed", { state: "failed", PaidFees: "0.000315" }],
+  ["dropped", { state: "dropped", BlockNumber: "" }],
+  ["received", { InOut: 1, state: "confirmed", Amount: "2" }],
+] satisfies [string, Partial<HistoryRow>][])(
+  "TransactionHistoryRow opened: %s",
+  async (_label, patch) => {
+    await show(
+      <ul>
+        <TransactionHistoryRow
+          tx={{
+            ID: "row",
+            InOut: 0,
+            TxType: "0x2",
+            Address: FROM,
+            From: FROM,
+            To: mockTo,
+            TxHash: HASH,
+            // No date: its look depends on the computer.
+            TimeStamp: "",
+            Amount: "1.987654",
+            BlockNumber: "30521",
+            ...patch,
+          }}
+          blockchain="TEST_NET"
+          open
+          onToggle={jest.fn()}
+        />
+      </ul>,
+    );
+    snapshot();
+  },
+);
+it("SendStatus broadcast", async () => {
   await show(
     <SendStatus
       status={{ ...idle(), state: "pending", txHash: HASH }}
-      blockchain="TEST_NET"
       onBack={jest.fn()}
-    />,
-  );
-  snapshot();
-  await click("Copy transaction hash");
-  snapshot();
-});
-it.each([true, false])("Receipt with amount: %s", async (amount) => {
-  await show(
-    <TransactionSuccessful
-      transactionReceipt={receipt}
-      amount={amount ? "1.234567" : undefined}
-      assetSymbol="EX"
-      onDone={jest.fn()}
-    />,
-  );
-  snapshot();
-  await click("Copy transaction hash");
-  snapshot();
-  await click("Copy block hash");
-  snapshot();
-});
-it("Receipt without effective gas price", async () => {
-  const { effectiveGasPrice: _price, ...withoutPrice } = receipt;
-  await show(
-    <TransactionSuccessful
-      transactionReceipt={withoutPrice}
-      onDone={jest.fn()}
     />,
   );
   snapshot();
@@ -891,8 +888,7 @@ it.each([
 ])("SendStatus service outcome: %s", async (error) => {
   await show(
     <SendStatus
-      status={{ ...idle(), state: "timeout", txHash: HASH, error }}
-      blockchain="TEST_NET"
+      status={{ ...idle(), state: "failed", error }}
       onBack={jest.fn()}
     />,
   );
@@ -1017,10 +1013,6 @@ it.each([
   ["Send", <Transfer />],
   ["Contacts", <AddressBook />],
   ["Transaction History", <TransactionHistory />],
-  [
-    "Transaction Completed",
-    <TransactionSuccessful transactionReceipt={receipt} onDone={jest.fn()} />,
-  ],
 ] satisfies [string, ReactElement][])(
   "SEO copy: %s",
   async (title, element) => {

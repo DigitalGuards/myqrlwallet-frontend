@@ -6,6 +6,9 @@ import { formatUnits } from "@/utils/web3/units";
 import { QRL_ADDRESS_PATTERN } from "@/utils/web3/address";
 import { normalizeChainHash } from "@/utils/web3/chainHash";
 
+/** The longest asset name an entry holds, in UTF-16 units. */
+export const MAX_ASSET_LENGTH = 100;
+
 const text = z.string().superRefine(maxUtf16Length(512));
 const decimal = z
   .string()
@@ -35,7 +38,7 @@ export const localTransactionSchema = z
       .regex(STORED_HASH_PATTERN)
       .transform((hash) => hash.toLowerCase()),
     amount: decimal,
-    asset: z.string().min(1).superRefine(maxUtf16Length(100)),
+    asset: z.string().min(1).superRefine(maxUtf16Length(MAX_ASSET_LENGTH)),
     submittedAt: z.number().int().nonnegative().max(8640000000000000),
     nonce: quantity.nullable(),
     state: z.enum(["pending", "confirmed", "failed", "dropped"]),

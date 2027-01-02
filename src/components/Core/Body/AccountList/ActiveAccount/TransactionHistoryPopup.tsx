@@ -1,6 +1,5 @@
 import type { ParseKeys } from "i18next";
-import { historyStatusKey } from "@/i18n/historyStatusKey";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import type { BlockchainSelection } from "@/utils/storage/storage";
 import { useTransactionHistory } from "@/hooks/useTransactionHistory";
 import { parseHistoryResponse } from "@/utils/transactionHistory";
@@ -10,8 +9,7 @@ import { observer } from "mobx-react-lite";
 import axios from "axios";
 import { SERVER_URL } from "@/config";
 import { historyNetwork } from "@/config/runtimeProfile";
-import { historyRowView } from "@/utils/historyRow";
-import type { HistoryTone } from "@/utils/historyRow";
+import { historyRowKey, sentRowKey } from "@/utils/historyRow";
 import {
   Dialog,
   DialogContent,
@@ -19,32 +17,41 @@ import {
   DialogTitle,
 } from "../../../../UI/Dialog";
 import { Button } from "../../../../UI/Button";
-import { CompactAddressText } from "../../../../UI/QrlAddress";
-import { getExplorerAddressUrl, getExplorerTxUrl } from "@/config";
+import { getExplorerAddressUrl } from "@/config";
 import { openExternalUrl } from "@/utils/nativeApp";
+import { TransactionHistoryRow } from "./TransactionHistoryRow";
 
-const TONE_CLASS: Record<HistoryTone, string> = {
-  success: "text-success",
-  danger: "text-red-400",
-  warning: "text-amber-400",
-  muted: "text-muted-foreground",
-};
-
-interface TransactionHistoryPopupProps {
+interface HistoryWindowProps {
   accountAddress: string;
   blockchain: BlockchainSelection;
-  isOpen: boolean;
+  /** A payment that was just sent. The window opens with its details. */
+  sentHash?: string | null;
   onClose: () => void;
 }
 
-export const TransactionHistoryPopup = observer(
+interface TransactionHistoryPopupProps extends HistoryWindowProps {
+  isOpen: boolean;
+}
+
+/** Each opening is a new window, so nothing of the last one shows in it. */
+export function TransactionHistoryPopup({
+  isOpen,
+  ...props
+}: TransactionHistoryPopupProps) {
+  return isOpen ? <HistoryWindow {...props} /> : null;
+}
+
+const HistoryWindow = observer(
   ({
     accountAddress,
     blockchain,
-    isOpen,
+    sentHash = null,
     onClose,
-  }: TransactionHistoryPopupProps) => {
+  }: HistoryWindowProps) => {
     const { t } = useTranslation(["history", "common"]);
+    const [openRow, setOpenRow] = useState(
+      sentHash === null ? null : sentRowKey(sentHash),
+    );
     const [backendTransactions, setTransactions] = useState<HistoryRow[]>([]);
     const contentRef = useRef<HTMLDivElement>(null);
     const openerRef = useRef<HTMLElement | null>(null);
@@ -57,14 +64,13 @@ export const TransactionHistoryPopup = observer(
       blockchain,
       accountAddress,
       backendTransactions,
-      isOpen,
     );
 
     useEffect(() => {
       const controller = new AbortController();
       setTransactions([]);
       setError(null);
-      if (!isOpen || !accountAddress) {
+      if (!accountAddress) {
         setLoading(false);
         return () => {
           controller.abort();
@@ -104,7 +110,7 @@ export const TransactionHistoryPopup = observer(
       return () => {
         controller.abort();
       };
-    }, [isOpen, accountAddress, network]);
+    }, [accountAddress, network]);
 
     // Empty on a network without an explorer, which hides "view all".
     const explorerUrl = getExplorerAddressUrl(accountAddress, blockchain);
@@ -112,8 +118,6 @@ export const TransactionHistoryPopup = observer(
       openExternalUrl(explorerUrl);
       onClose();
     };
-
-    if (!isOpen) return null;
 
     return (
       <Dialog
@@ -169,88 +173,18 @@ export const TransactionHistoryPopup = observer(
           ) : (
             <ul className="mt-3 divide-y divide-border">
               {transactions.map((tx) => {
-                const view = historyRowView(tx);
-                // Empty on a network without an explorer: the row then shows
-                // the transaction without linking anywhere.
-                const txUrl = getExplorerTxUrl(tx.TxHash, blockchain);
-                const row = (
-                  <>
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium">
-                        {t(
-                          view.title === "Received"
-                            ? "history:received"
-                            : "history:sent",
-                        )}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {view.counterparty ? (
-                          <Trans
-                            t={t}
-                            i18nKey={
-                              view.title === "Received"
-                                ? "history:from"
-                                : "history:to"
-                            }
-                            components={{
-                              address: (
-                                <CompactAddressText
-                                  address={view.counterparty}
-                                />
-                              ),
-                            }}
-                          />
-                        ) : view.title === "Received" ? (
-                          t("history:unknownSender")
-                        ) : (
-                          t("history:contractCreation")
-                        )}
-                      </div>
-                      <div
-                        className={`mt-1 text-xs ${TONE_CLASS[view.statusTone]}`}
-                      >
-                        {t(historyStatusKey(tx))}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {view.time === "Unknown time"
-                          ? t("history:unknownTime")
-                          : view.time}
-                      </div>
-                      <div className="mt-1 break-all font-data text-[11px] text-muted-foreground">
-                        {view.hash}
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <div
-                        className={`text-sm font-numeric ${TONE_CLASS[view.amountTone]}`}
-                      >
-                        {view.amount}
-                      </div>
-                      <div className="text-xs font-numeric text-muted-foreground">
-                        {view.unit}
-                      </div>
-                    </div>
-                  </>
-                );
+                const key = historyRowKey(tx);
+                const open = key === openRow;
                 return (
-                  <li key={tx.ID}>
-                    {txUrl ? (
-                      <button
-                        type="button"
-                        title={t("history:view")}
-                        onClick={() => {
-                          openExternalUrl(txUrl);
-                        }}
-                        className="flex w-full items-start justify-between gap-3 rounded-md px-1 py-3 text-left transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {row}
-                      </button>
-                    ) : (
-                      <div className="flex w-full items-start justify-between gap-3 px-1 py-3 text-left">
-                        {row}
-                      </div>
-                    )}
-                  </li>
+                  <TransactionHistoryRow
+                    key={tx.ID}
+                    tx={tx}
+                    blockchain={blockchain}
+                    open={open}
+                    onToggle={() => {
+                      setOpenRow(open ? null : key);
+                    }}
+                  />
                 );
               })}
             </ul>

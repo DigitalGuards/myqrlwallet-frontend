@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import axios from "axios";
 import { OtherAccounts } from "../OtherAccounts/OtherAccounts";
@@ -92,7 +92,7 @@ const historyRow = {
   Address: mockAddress,
   From: mockOther,
   To: mockAddress,
-  TxHash: "0xabc",
+  TxHash: `0x${"ab".repeat(64)}`,
   TimeStamp: "0x1",
   Amount: "1",
   BlockNumber: "0x1",
@@ -148,7 +148,7 @@ describe.each([
     ).toBe(shown);
   });
 
-  it("links history rows and View All only with a URL, and keeps the rows", async () => {
+  it("links an opened history row and View All only with a URL, and keeps the rows", async () => {
     post.mockResolvedValueOnce({ data: { transactions: [historyRow] } });
     render(
       <TransactionHistoryPopup
@@ -158,11 +158,13 @@ describe.each([
         onClose={jest.fn()}
       />,
     );
-    await waitFor(() => {
-      expect(screen.getByText("0xabc")).toBeTruthy();
-    });
+    fireEvent.click(await screen.findByRole("button", { name: /^Received/ }));
     // The row keeps its content either way; only the link goes.
-    expect(screen.getByText("0xabc").closest("button") !== null).toBe(shown);
+    expect(screen.getByTitle(historyRow.TxHash)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "View transaction on Explorer" }) !==
+        null,
+    ).toBe(shown);
     expect(
       screen.queryByRole("button", { name: "View All in Explorer" }) !== null,
     ).toBe(shown);

@@ -223,7 +223,7 @@ it("labels popup counterparties by direction, with contract creation only for ou
   );
   await screen.findAllByText("Received");
   const rows = screen
-    .getAllByTitle("View transaction on Explorer")
+    .getAllByRole("button", { name: /^(Received|Sent)/ })
     .map((button) => button.textContent);
   expect(rows[0]).toContain("From Qsender");
   expect(rows[1]).toContain("To Qrecipient");

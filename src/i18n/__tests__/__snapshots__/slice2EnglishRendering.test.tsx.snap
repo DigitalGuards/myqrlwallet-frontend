@@ -2531,188 +2531,6 @@ exports[`OtherAccounts with active: true 1`] = `
 }
 `;
 
-exports[`Receipt with amount: false 1`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy block hash",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt with amount: false 2`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Transaction hash copied",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy block hash",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt with amount: false 3`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Block hash copied",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt with amount: true 1`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy block hash",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedAmount1.2345 EXTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt with amount: true 2`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Transaction hash copied",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy block hash",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedAmount1.2345 EXTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt with amount: true 3`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Block hash copied",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedAmount1.2345 EXTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt without effective gas price 1`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy block hash",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
 exports[`RecipientResolutionStatus diagnostic: Empty label in "alice..qrl" 1`] = `
 {
   "labels": [],
@@ -3245,111 +3063,6 @@ exports[`SEO copy: Send 1`] = `
 ]
 `;
 
-exports[`SEO copy: Transaction Completed 1`] = `
-[
-  {
-    "content": "Transaction Completed | MyQRLWallet",
-    "name": null,
-    "tag": "TITLE",
-  },
-  {
-    "content": "Transaction Completed | MyQRLWallet",
-    "name": "title",
-    "tag": "META",
-  },
-  {
-    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
-    "name": "description",
-    "tag": "META",
-  },
-  {
-    "content": "QRL, QRL 2.0, Quantum Resistant Ledger, post-quantum blockchain, QRL wallet, web wallet, cryptocurrency wallet",
-    "name": "keywords",
-    "tag": "META",
-  },
-  {
-    "content": "DigitalGuards",
-    "name": "author",
-    "tag": "META",
-  },
-  {
-    "content": "website",
-    "name": "og:type",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/",
-    "name": "og:url",
-    "tag": "META",
-  },
-  {
-    "content": "Transaction Completed | MyQRLWallet",
-    "name": "og:title",
-    "tag": "META",
-  },
-  {
-    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
-    "name": "og:description",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/og-image.png",
-    "name": "og:image",
-    "tag": "META",
-  },
-  {
-    "content": "MyQRLWallet: web wallet for QRL 2.0, the post-quantum blockchain",
-    "name": "og:image:alt",
-    "tag": "META",
-  },
-  {
-    "content": "MyQRLWallet",
-    "name": "og:site_name",
-    "tag": "META",
-  },
-  {
-    "content": "en_US",
-    "name": "og:locale",
-    "tag": "META",
-  },
-  {
-    "content": "summary_large_image",
-    "name": "twitter:card",
-    "tag": "META",
-  },
-  {
-    "content": "@DigitalGuards",
-    "name": "twitter:site",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/",
-    "name": "twitter:url",
-    "tag": "META",
-  },
-  {
-    "content": "Transaction Completed | MyQRLWallet",
-    "name": "twitter:title",
-    "tag": "META",
-  },
-  {
-    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
-    "name": "twitter:description",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/og-image.png",
-    "name": "twitter:image",
-    "tag": "META",
-  },
-  {
-    "content": "MyQRLWallet: web wallet for QRL 2.0, the post-quantum blockchain",
-    "name": "twitter:image:alt",
-    "tag": "META",
-  },
-]
-`;
-
 exports[`SEO copy: Transaction History 1`] = `
 [
   {
@@ -3515,243 +3228,66 @@ exports[`SendStatus approval: mobile 1`] = `
 }
 `;
 
-exports[`SendStatus broadcast and hash copied 1`] = `
+exports[`SendStatus broadcast 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sentYour transaction was signed and broadcast. It is waiting to be included in a block.Transaction hash0xaaaaaaaa...aaaaaaaaYou can follow confirmation in History.Back to form",
-}
-`;
-
-exports[`SendStatus broadcast and hash copied 2`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Transaction hash copied",
-      ],
-    ],
-  ],
-  "text": "Signed and sentYour transaction was signed and broadcast. It is waiting to be included in a block.Transaction hash0xaaaaaaaa...aaaaaaaaYou can follow confirmation in History.Back to form",
+  "labels": [],
+  "text": "Signed and sentYour transaction was signed and broadcast. It is waiting to be included in a block.",
 }
 `;
 
 exports[`SendStatus service outcome: Confirmation is unavailable: Node detail Check History or the explorer before sending again. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationConfirmation is unavailable: Node detail Check History or the explorer before sending again.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedConfirmation is unavailable: Node detail Check History or the explorer before sending again.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: Still waiting for confirmation after 5 minutes. Check History or the explorer before sending again. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationStill waiting for confirmation after 5 minutes. Check History or the explorer before sending again.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedStill waiting for confirmation after 5 minutes. Check History or the explorer before sending again.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: The approval request timed out. Check your signer and History before retrying. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationThe approval request timed out. Check your signer and History before retrying.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedThe approval request timed out. Check your signer and History before retrying.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: The approval request was cancelled. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationThe approval request was cancelled.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedThe approval request was cancelled.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: The transaction was declined or the approval request was closed in your signer. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationThe transaction was declined or the approval request was closed in your signer.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedThe transaction was declined or the approval request was closed in your signer.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: Transaction execution failed. The transfer was reverted. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationTransaction execution failed. The transfer was reverted.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedTransaction execution failed. The transfer was reverted.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: Transaction failed. Please try again. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationTransaction failed. Please try again.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedTransaction failed. Please try again.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: Transaction reverted: Execution detail <verbatim> 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationTransaction reverted: Execution detail <verbatim>Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedTransaction reverted: Execution detail <verbatim>Back to form",
 }
 `;
 
@@ -3783,10 +3319,103 @@ exports[`SendStatus: rejected 1`] = `
 }
 `;
 
-exports[`SendStatus: timeout 1`] = `
+exports[`TransactionHistoryRow opened: confirmed 1`] = `
 {
-  "labels": [],
-  "text": "Signed and sent: still waiting for confirmationSpecific outcomeDone",
+  "labels": [
+    [
+      [
+        "title",
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Copy transaction hash",
+      ],
+    ],
+  ],
+  "text": "Sent-1.98 QuantaTo Q22222222...22222222...22222222ConfirmedUnknown timeAmount1.987654 QuantaBlock30,521Network fee0.000315 QuantaHash0xaaaaaaaa...aaaaaaaaView transaction on Explorer",
+}
+`;
+
+exports[`TransactionHistoryRow opened: dropped 1`] = `
+{
+  "labels": [
+    [
+      [
+        "title",
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Copy transaction hash",
+      ],
+    ],
+  ],
+  "text": "Sent-1.98 QuantaTo Q22222222...22222222...22222222Failed (dropped or replaced)Unknown timeAmount1.987654 QuantaBlockUnavailableHash0xaaaaaaaa...aaaaaaaaView transaction on Explorer",
+}
+`;
+
+exports[`TransactionHistoryRow opened: failed 1`] = `
+{
+  "labels": [
+    [
+      [
+        "title",
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Copy transaction hash",
+      ],
+    ],
+  ],
+  "text": "Sent-1.98 QuantaTo Q22222222...22222222...22222222FailedUnknown timeAmount1.987654 QuantaBlock30,521Network fee0.000315 QuantaHash0xaaaaaaaa...aaaaaaaaView transaction on Explorer",
+}
+`;
+
+exports[`TransactionHistoryRow opened: pending 1`] = `
+{
+  "labels": [
+    [
+      [
+        "title",
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Copy transaction hash",
+      ],
+    ],
+  ],
+  "text": "Sent-1.98 QuantaTo Q22222222...22222222...22222222PendingUnknown timeAmount1.987654 QuantaBlockWaiting for the next oneHash0xaaaaaaaa...aaaaaaaaView transaction on Explorer",
+}
+`;
+
+exports[`TransactionHistoryRow opened: received 1`] = `
+{
+  "labels": [
+    [
+      [
+        "title",
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Copy transaction hash",
+      ],
+    ],
+  ],
+  "text": "Received+2.00 QuantaFrom Q11111111...11111111...11111111ConfirmedUnknown timeBlock30,521Hash0xaaaaaaaa...aaaaaaaaView transaction on Explorer",
 }
 `;
 

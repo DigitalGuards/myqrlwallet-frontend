@@ -22,6 +22,8 @@
   "pageTitle": "Transaktionsverlauf",
   "search": "Geladene Transaktionen suchen...",
   "hash": "Hash",
+  "block": "Block",
+  "nextBlock": "Wartet auf den nächsten",
   "amountUnit": "Betrag ({{unit}})",
   "amount": "Betrag",
   "date": "Datum",

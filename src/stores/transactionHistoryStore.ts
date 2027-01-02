@@ -3,6 +3,7 @@ import { isRecord, toTemplateString } from "@/utils/guards";
 import {
   historyHash,
   localTransactionSchema,
+  MAX_ASSET_LENGTH,
   receiptUpdate,
   unsignedQuantity,
 } from "@/utils/transactionHistory";
@@ -20,6 +21,22 @@ function scopeKey(blockchain: BlockchainSelection, from: string): string {
 
 function entryKey(tx: LocalTransaction): string {
   return `${STORAGE_PREFIX}${tx.blockchain}:${tx.from.toLowerCase()}:${tx.hash}`;
+}
+
+/**
+ * A token contract picks its symbol, at any length. A long one is cut, so the
+ * payment still gets its entry: a sent payment that is missing here invites a
+ * second one.
+ */
+function storedAsset(asset: unknown): unknown {
+  if (typeof asset !== "string" || asset.length <= MAX_ASSET_LENGTH)
+    return asset;
+  let cut = "";
+  for (const character of asset) {
+    if (cut.length + character.length >= MAX_ASSET_LENGTH) break;
+    cut += character;
+  }
+  return `${cut}…`;
 }
 
 export interface HistoryRpc {
@@ -208,7 +225,7 @@ export class TransactionHistoryStore {
           ? `0${input.amount}`
           : input.amount,
       hash: historyHash(input.hash),
-      asset: input.asset ?? "Quanta",
+      asset: storedAsset(input.asset ?? "Quanta"),
       nonce: nonce === null ? null : nonce.toString(),
       submittedAt: Date.now(),
       state: "pending",

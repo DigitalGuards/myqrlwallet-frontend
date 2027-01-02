@@ -22,6 +22,8 @@
   "pageTitle": "交易记录",
   "search": "搜索已加载的交易...",
   "hash": "哈希",
+  "block": "区块",
+  "nextBlock": "等待下一个区块",
   "amountUnit": "金额 ({{unit}})",
   "amount": "金额",
   "date": "日期",

@@ -653,6 +653,20 @@ it("limits reconciliation to 20 entries per pass and eventually checks every ent
   ).toBe(true);
 });
 
+it.each([
+  ["T".repeat(150), `${"T".repeat(99)}…`],
+  // Two UTF-16 units each: cut between characters, never inside one.
+  ["\u{1F4B0}".repeat(60), `${"\u{1F4B0}".repeat(49)}…`],
+  ["T".repeat(100), "T".repeat(100)],
+])("keeps a payment whose token has a very long symbol (%#)", (asset, kept) => {
+  const store = new TransactionHistoryStore();
+  expect(store.record({ ...details, asset })?.asset).toBe(kept);
+  expect(kept.length).toBeLessThanOrEqual(100);
+  expect(new TransactionHistoryStore().getSnapshot().entries[0]?.asset).toBe(
+    kept,
+  );
+});
+
 it.each(["TOKEN", "Quanta"])(
   "uses a verified backend failure and keeps reviewed %s metadata",
   (asset) => {

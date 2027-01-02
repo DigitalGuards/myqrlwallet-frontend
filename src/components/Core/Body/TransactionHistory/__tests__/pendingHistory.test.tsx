@@ -13,6 +13,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { useState } from "react";
 import axios from "axios";
@@ -21,6 +22,7 @@ import TransactionHistory from "../TransactionHistory";
 import { TransactionHistoryPopup } from "../../AccountList/ActiveAccount/TransactionHistoryPopup";
 import { transactionHistoryStore } from "@/stores/transactionHistoryStore";
 import { displayAddress } from "@/utils/historyRow";
+import { copyToClipboard, openExternalUrl } from "@/utils/nativeApp";
 
 const from = `Q${"a".repeat(128)}`;
 const to = `Q${"b".repeat(128)}`;
@@ -43,7 +45,7 @@ jest.mock("mobx-react-lite", () => ({
 jest.mock("@/config", () => ({
   SERVER_URL: "https://wallet.example/api",
   getExplorerAddressUrl: () => "https://explorer.example/address",
-  getExplorerTxUrl: () => "https://explorer.example/tx",
+  getExplorerTxUrl: (txHash: string) => `https://explorer.example/tx/${txHash}`,
 }));
 jest.mock("@/utils/formatting", () => ({
   formatBalance: (value: string) => value,
@@ -52,7 +54,10 @@ jest.mock("@/components/UI/QrlAddress", () => ({
   QrlAddress: ({ address }: { address: string }) => address,
   CompactAddressText: ({ address }: { address: string }) => address,
 }));
-jest.mock("@/utils/nativeApp", () => ({ openExternalUrl: jest.fn() }));
+jest.mock("@/utils/nativeApp", () => ({
+  copyToClipboard: jest.fn(),
+  openExternalUrl: jest.fn(),
+}));
 jest.mock("@/utils", () => ({
   cn: (...values: unknown[]) => values.filter(Boolean).join(" "),
 }));
@@ -154,12 +159,120 @@ it("keeps recent local transactions visible when the backend is unavailable", as
   );
   await screen.findByRole("alert");
   expect(screen.getByText("Pending")).toBeTruthy();
-  expect(screen.getByText(hash)).toBeTruthy();
   expect(screen.getByRole("dialog")).toBeTruthy();
   expect(screen.getByText("Sent")).toBeTruthy();
-  expect(screen.getByText("Quanta")).toBeTruthy();
+  expect(screen.getByText("-1.25 Quanta")).toBeTruthy();
   expect(screen.getByText(`To ${displayAddress(to)}`)).toBeTruthy();
   expect(screen.queryByText("No transactions found")).toBeNull();
+});
+
+describe("the rows of the history popup", () => {
+  const second = `0x${"d".repeat(128)}`;
+  const show = (sentHash?: string) =>
+    render(
+      <TransactionHistoryPopup
+        accountAddress={from}
+        blockchain="TEST_NET"
+        isOpen
+        sentHash={sentHash}
+        onClose={() => undefined}
+      />,
+    );
+  const rows = () =>
+    screen.getAllByRole("listitem").map((item) => within(item));
+  const states = () =>
+    rows().map((row) =>
+      row.getByRole("button", { name: /^Sent/ }).getAttribute("aria-expanded"),
+    );
+
+  beforeEach(() => {
+    jest.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    transactionHistoryStore.record(details);
+    jest.spyOn(Date, "now").mockReturnValue(1_800_000_060_000);
+    transactionHistoryStore.record({ ...details, hash: second });
+  });
+
+  it("starts folded and folds open one at a time", async () => {
+    show();
+    await screen.findAllByRole("listitem");
+    expect(states()).toEqual(["false", "false"]);
+    for (const [index, expected] of [
+      [0, ["true", "false"]],
+      [1, ["false", "true"]],
+      [1, ["false", "false"]],
+    ] as const) {
+      const row = rows()[index];
+      if (!row) throw new Error("Missing row");
+      fireEvent.click(row.getByRole("button", { name: /^Sent/ }));
+      expect(states()).toEqual(expected);
+    }
+  });
+
+  it("opens with the details of the payment that was just sent", async () => {
+    show(second);
+    await screen.findAllByRole("listitem");
+    expect(states()).toEqual(["true", "false"]);
+    const button = screen.getByRole("button", { expanded: true });
+    const region = button.getAttribute("aria-controls");
+    expect(region && document.getElementById(region)?.textContent).toContain(
+      "Waiting for the next one",
+    );
+  });
+
+  it("copies the whole hash and opens the explorer page of the transaction", async () => {
+    jest.mocked(copyToClipboard).mockResolvedValue(true);
+    show(second);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Copy transaction hash" }),
+    );
+    expect(copyToClipboard).toHaveBeenCalledWith(second);
+    expect(
+      await screen.findByRole("button", { name: "Transaction hash copied" }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "View transaction on Explorer" }),
+    );
+    expect(openExternalUrl).toHaveBeenCalledWith(
+      `https://explorer.example/tx/${second}`,
+    );
+  });
+
+  it("keeps the payment open when the explorer's entry replaces the local one", async () => {
+    const backend = deferred<unknown>();
+    jest.mocked(axios).post.mockReturnValue(backend.promise);
+    show(second);
+    await screen.findByText("Waiting for the next one");
+    await act(() => {
+      backend.resolve({
+        data: {
+          transactions: [
+            {
+              ID: "backend-id",
+              InOut: 0,
+              TxType: "0x2",
+              Address: from,
+              From: from,
+              To: to,
+              TxHash: second,
+              TimeStamp: "0x6b49d23c",
+              Amount: "1.25",
+              BlockNumber: "30521",
+              PaidFees: "0.000315",
+              Status: "0x1",
+            },
+          ],
+        },
+      });
+      return backend.promise;
+    });
+    const open = within(
+      screen.getByRole("dialog"),
+    ).getByRole("button", { expanded: true });
+    expect(open.textContent).toContain("Confirmed");
+    expect(screen.getByText("30,521")).toBeTruthy();
+    expect(screen.getByText("0.000315 Quanta")).toBeTruthy();
+    expect(screen.getByTitle(second)).toBeTruthy();
+  });
 });
 
 it("fails closed on malformed history and retains the local send", async () => {

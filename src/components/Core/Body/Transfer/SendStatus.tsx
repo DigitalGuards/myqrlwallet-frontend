@@ -1,34 +1,30 @@
 import { useTranslation } from "react-i18next";
 import { transferMessage } from "@/i18n/transferMessage";
-import type { BlockchainSelection } from "@/utils/storage/storage";
 import { renderValue } from "@/utils/guards";
 import { PageShell } from "@/components/Core/Layout/PageShell";
 import { Button } from "@/components/UI/Button";
 import { Card, CardContent, CardFooter } from "@/components/UI/Card";
 import { QrlAddress } from "@/components/UI/QrlAddress";
-import { getExplorerTxUrl } from "@/config";
-import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import type { TransactionStatus } from "@/stores/qrlStore";
-import { Check, Copy, ExternalLink, Loader, XCircle } from "lucide-react";
+import { Loader, XCircle } from "lucide-react";
 
+/**
+ * What happens to a payment until the network has it. With a hash it is out,
+ * whatever comes of it, and the history on Home takes over: that state shows
+ * only for the moment until Home stands.
+ */
 export function SendStatus({
   status,
-  blockchain,
   onBack,
 }: {
   status: TransactionStatus;
-  blockchain: BlockchainSelection;
   onBack: () => void;
 }) {
   const { t } = useTranslation(["transfer", "common", "settings"]);
-  const { copiedItem, copyToClipboard } = useCopyToClipboard<"hash">();
-  const { state, details, txHash } = status;
-  const failed = state === "failed";
-  const sent = state === "pending" && txHash !== null;
-  const busy =
-    state === "preparing" ||
-    state === "awaiting-approval" ||
-    state === "pending";
+  const { details } = status;
+  const stage = status.txHash === null ? status.state : "sent";
+  const waiting = stage === "awaiting-approval";
+  const stopped = stage === "rejected" || stage === "failed";
   const approval =
     details?.signer === "mobile"
       ? t("transfer:approveMobile")
@@ -36,39 +32,36 @@ export function SendStatus({
         ? t("transfer:approveDesktop")
         : t("transfer:approveExtension");
   const title =
-    state === "awaiting-approval"
-      ? t("transfer:waitingApproval")
-      : sent
-        ? t("transfer:signedSent")
-        : state === "timeout"
-          ? t("transfer:stillWaiting")
-          : state === "rejected"
-            ? t("transfer:rejected")
-            : failed
-              ? t("transfer:failed")
-              : t("transfer:preparingTitle");
+    stage === "sent"
+      ? t("transfer:signedSent")
+      : waiting
+        ? t("transfer:waitingApproval")
+        : stage === "rejected"
+          ? t("transfer:rejected")
+          : stage === "failed"
+            ? t("transfer:failed")
+            : t("transfer:preparingTitle");
   const message =
-    state === "awaiting-approval"
-      ? approval
-      : sent
-        ? t("transfer:broadcast")
-        : state === "preparing" || state === "pending"
-          ? t("transfer:preparing")
-          : transferMessage(status.error, t);
+    stage === "sent"
+      ? t("transfer:broadcast")
+      : waiting
+        ? approval
+        : stopped
+          ? transferMessage(status.error, t)
+          : t("transfer:preparing");
 
   return (
     <PageShell
       title={
         <span className="flex items-center gap-2" aria-live="polite">
-          {busy && (
-            <Loader
-              className="h-5 w-5 shrink-0 animate-spin text-primary"
-              aria-hidden="true"
-            />
-          )}
-          {(failed || state === "rejected") && (
+          {stopped ? (
             <XCircle
               className="h-5 w-5 shrink-0 text-destructive"
+              aria-hidden="true"
+            />
+          ) : (
+            <Loader
+              className="h-5 w-5 shrink-0 animate-spin text-primary"
               aria-hidden="true"
             />
           )}
@@ -80,7 +73,9 @@ export function SendStatus({
       <Card className="w-full">
         <CardContent className="space-y-6 pt-6">
           <p
-            className={failed ? "text-destructive" : "text-muted-foreground"}
+            className={
+              stage === "failed" ? "text-destructive" : "text-muted-foreground"
+            }
             role="status"
           >
             {message}
@@ -106,62 +101,12 @@ export function SendStatus({
               </div>
             </dl>
           )}
-          {txHash && (
-            <div className="space-y-2">
-              <div>{t("transfer:hash")}</div>
-              <div className="flex min-w-0 items-center gap-2">
-                <a
-                  href={
-                    getExplorerTxUrl(txHash, details?.blockchain ?? blockchain) ||
-                    undefined
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={txHash}
-                  aria-label={t("transfer:viewTransaction", { hash: txHash })}
-                  className="flex min-w-0 items-center gap-2 text-secondary hover:text-secondary/80"
-                >
-                  <span className="break-all font-mono text-sm">
-                    {txHash.slice(0, 10)}...{txHash.slice(-8)}
-                  </span>
-                  <ExternalLink
-                    className="h-4 w-4 shrink-0"
-                    aria-hidden="true"
-                  />
-                </a>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={
-                    copiedItem === "hash"
-                      ? t("transfer:hashCopied")
-                      : t("transfer:copyHash")
-                  }
-                  onClick={() => {
-                    void copyToClipboard(txHash, "hash");
-                  }}
-                >
-                  {copiedItem === "hash" ? (
-                    <Check className="h-4 w-4 text-success" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
-                </Button>
-              </div>
-            </div>
-          )}
         </CardContent>
-        {(state === "awaiting-approval" || sent || !busy) && (
+        {(waiting || stopped) && (
           <CardFooter className="flex-col gap-3">
-            {state === "awaiting-approval" && (
+            {waiting && (
               <p className="text-sm text-muted-foreground">
                 {t("transfer:checkSigner")}
-              </p>
-            )}
-            {sent && (
-              <p className="text-sm text-muted-foreground">
-                {t("transfer:followHistory")}
               </p>
             )}
             <Button
@@ -170,7 +115,7 @@ export function SendStatus({
               onClick={onBack}
               className="w-full"
             >
-              {state === "timeout" ? t("transfer:done") : t("transfer:back")}
+              {t("transfer:back")}
             </Button>
           </CardFooter>
         )}

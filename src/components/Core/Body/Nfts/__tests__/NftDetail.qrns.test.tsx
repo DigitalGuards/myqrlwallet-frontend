@@ -156,6 +156,69 @@ describe("NftDetail QRNS recipient flow", () => {
 });
 
 
+describe("the status an NFT transfer shares with payments", () => {
+  const nft: NFTInterface = {
+    contractAddress: CONTRACT,
+    tokenId: "7",
+    standard: "ERC721",
+    name: "Test NFT",
+  };
+  const payment = {
+    from: ACCOUNT,
+    to: RESOLVED_RECIPIENT,
+    amount: "1",
+    asset: "Quanta",
+    signer: "seed",
+    blockchain: "TEST_NET",
+  };
+
+  function show(state: string, details?: typeof payment) {
+    const resetTransactionStatus = jest.fn();
+    mockUseStore.mockReturnValue({
+      qrlStore: {
+        activeAccount: { accountAddress: ACCOUNT },
+        activeAccountSource: "seed",
+        qrlConnection: { blockchain: "TEST_NET" },
+        transactionStatus: {
+          state,
+          txHash: `0x${"a".repeat(128)}`,
+          receipt: null,
+          error: null,
+          ...(details && { details }),
+        },
+        resetTransactionStatus,
+      },
+      nftStore: { nftList: [nft], transferNft: jest.fn() },
+    });
+    jest
+      .mocked(useParams)
+      .mockReturnValue({ contractAddress: CONTRACT, tokenId: "7" });
+    jest.mocked(useNetworkQrnsRecipient).mockReturnValue(resolvedRecipient());
+    return { view: render(<NftDetail />), resetTransactionStatus };
+  }
+
+  it.each([
+    ["pending", "Broadcasting transaction…"],
+    ["confirmed", "Transfer confirmed"],
+  ])("shows its own %s transfer and clears it on leaving", (state, text) => {
+    const { view, resetTransactionStatus } = show(state);
+    expect(screen.getByText(text, { exact: false })).toBeTruthy();
+    view.unmount();
+    expect(resetTransactionStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["pending", "Broadcasting transaction…"],
+    ["confirmed", "Transfer confirmed"],
+  ])("says nothing about a %s payment and lets it go on", (state, text) => {
+    const { view, resetTransactionStatus } = show(state, payment);
+    expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
+    expect(screen.queryByText(text, { exact: false })).toBeNull();
+    view.unmount();
+    expect(resetTransactionStatus).not.toHaveBeenCalled();
+  });
+});
+
 it("counts wrong NFT transfer PINs and locks after five failures", async () => {
   mockDesktop = false;
   const transferNft = jest.fn();
