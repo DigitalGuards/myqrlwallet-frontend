@@ -9,7 +9,8 @@ export function useTransactionHistory(
   blockchain: BlockchainSelection,
   account: string,
   backend: HistoryRow[],
-  enabled = true,
+  /** The explorer has older rows than these. */
+  more: boolean,
 ) {
   const { qrlStore } = useStore();
   const provider = qrlStore.qrlInstance;
@@ -21,8 +22,7 @@ export function useTransactionHistory(
 
   useEffect(() => {
     transactionHistoryStore.reload();
-    if (!enabled || !provider || blockchain !== providerBlockchain || !account)
-      return;
+    if (!provider || blockchain !== providerBlockchain || !account) return;
     return transactionHistoryStore.watch(
       blockchain,
       account,
@@ -31,7 +31,7 @@ export function useTransactionHistory(
         provider !== qrlStore.qrlInstance ||
         blockchain !== qrlStore.qrlConnection.blockchain,
     );
-  }, [account, blockchain, enabled, provider, providerBlockchain, qrlStore]);
+  }, [account, blockchain, provider, providerBlockchain, qrlStore]);
 
   const local = snapshot.entries.filter(
     (tx) =>
@@ -39,7 +39,7 @@ export function useTransactionHistory(
       tx.from.toLowerCase() === account.toLowerCase(),
   );
   return {
-    transactions: mergeHistory(backend, local),
+    transactions: mergeHistory(backend, local, more),
     storageUnavailable: local.length > 0 && snapshot.storageUnavailable,
   };
 }

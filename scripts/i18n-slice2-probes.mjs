@@ -81,40 +81,23 @@ export async function slice2Screens({
     ["awaiting-approval", "mobile"],
     ["awaiting-approval", "extension"],
     ["awaiting-approval", "desktop"],
-    ["pending", "seed"],
-    ["timeout", "seed"],
     ["rejected", "seed"],
     ["failed", "seed"],
-    ["confirmed", "seed"],
   ]) {
     await page.evaluate(
-      ({ state, signer, address, recipient, hash }) => {
+      ({ state, signer, address, recipient }) => {
         const store = window.__APP_STORE__;
         if (!store) throw new Error("Missing fixture store");
         store.qrlStore.transactionStatus = {
           state,
-          txHash: ["pending", "timeout", "confirmed"].includes(state)
-            ? hash
-            : null,
-          receipt:
-            state === "confirmed"
-              ? {
-                  transactionHash: hash,
-                  blockHash: `0x${"b".repeat(128)}`,
-                  blockNumber: 42n,
-                  gasUsed: 21000n,
-                  effectiveGasPrice: 100n,
-                  status: 1n,
-                }
-              : null,
+          txHash: null,
+          receipt: null,
           error:
             state === "rejected"
               ? "The approval request was cancelled."
-              : state === "timeout"
-                ? "Still waiting for confirmation after 5 minutes. Check History or the explorer before sending again."
-                : state === "failed"
-                  ? "Transaction execution failed. The transfer was reverted."
-                  : null,
+              : state === "failed"
+                ? "Transaction failed. Please try again."
+                : null,
           details: {
             from: address,
             to: recipient,
@@ -125,13 +108,96 @@ export async function slice2Screens({
           },
         };
       },
-      { state, signer, address, recipient, hash },
+      { state, signer, address, recipient },
     );
     await snapshot(`transfer-${state}-${signer}`);
   }
-  await page.evaluate(() =>
-    window.__APP_STORE__.qrlStore.resetTransactionStatus(),
-  );
+
+  // With its hash a payment leaves that page: the history opens with it.
+  const saveEntry = (entry) =>
+    page.evaluate(
+      ({ entry, address, recipient, hash }) => {
+        const { blockchain } = window.__APP_STORE__.qrlStore.qrlConnection;
+        const key = `qrl:transaction-history:v1:${blockchain}:${address.toLowerCase()}:${hash}`;
+        const newValue = entry
+          ? JSON.stringify({
+              blockchain,
+              from: address,
+              to: recipient,
+              hash,
+              submittedAt: Date.now(),
+              nonce: null,
+              ...entry,
+            })
+          : null;
+        if (newValue === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, newValue);
+        // As another tab would report it.
+        window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+      },
+      { entry, address, recipient, hash },
+    );
+  await saveEntry({
+    amount: "1.987654",
+    asset: "Quanta",
+    state: "pending",
+    blockNumber: "",
+    paidFees: null,
+  });
+  await page.evaluate((txHash) => {
+    const { qrlStore } = window.__APP_STORE__;
+    qrlStore.transactionStatus = {
+      ...qrlStore.transactionStatus,
+      state: "pending",
+      txHash,
+      error: null,
+    };
+  }, hash);
+  await page.waitForURL(`${origin}/tx-history`);
+  const row = page
+    .getByRole("listitem")
+    .getByRole("link")
+    .filter({ hasText: catalogs.history.sent });
+  const title = (name) =>
+    page.getByRole("heading", { level: 1, name, exact: true });
+  await row.getByText(catalogs.history.pending, { exact: true }).waitFor();
+  await snapshot("history-sent-pending");
+  await row.click();
+  await title(catalogs.transfer.signedSent).waitFor();
+  await snapshot("history-card-pending");
+  // A token names its own unit. The longest texts of a card have to wrap.
+  const settled = {
+    state: "confirmed",
+    blockNumber: "30521",
+    blockHash: `0x${"b".repeat(128)}`,
+    paidFees: "0.000315000000147",
+  };
+  await saveEntry({
+    amount: "123456789.123456789012345678",
+    asset: "LONGSYMBOLWITHOUTANYSPACE",
+    ...settled,
+  });
+  await title(catalogs.transfer.completed).waitFor();
+  await page.getByText("30521", { exact: true }).waitFor();
+  await snapshot("history-card-confirmed");
+  await page
+    .getByText(catalogs.transfer.networkFee, { exact: true })
+    .scrollIntoViewIfNeeded();
+  await snapshot("history-card-bottom");
+  // The list cuts such a name short, which the check for clipped links would
+  // report. It gets the payment as it was.
+  await saveEntry({ amount: "1.987654", asset: "Quanta", ...settled });
+  await click(catalogs.common.back);
+  await title(catalogs.history.pageTitle).waitFor();
+  await row.getByText(catalogs.history.confirmed, { exact: true }).waitFor();
+  await snapshot("history-sent-confirmed");
+  if (catalogs.code === "en") {
+    // A reload stays with the history and the payment.
+    await page.reload({ waitUntil: "networkidle" });
+    await row.waitFor();
+    assert.equal(page.url(), `${origin}/tx-history`);
+  }
+  await saveEntry(null);
 
   let historyState = "rows";
   await page.route("**/tx-history", (route) => {
@@ -144,43 +210,36 @@ export async function slice2Screens({
         transactions:
           historyState === "rows"
             ? [
-                {
-                  ID: "1",
-                  InOut: 0,
-                  TxType: "0x2",
-                  Address: address,
-                  From: address,
-                  To: recipient,
-                  TxHash: hash,
-                  TimeStamp: "0x42",
-                  Amount: "1.234567",
-                  PaidFees: "0.000021",
-                  BlockNumber: "0x42",
-                  Status: "0x1",
-                },
-              ]
+                {},
+                { InOut: 1, From: recipient, To: address },
+                { InOut: 1, From: "", To: address, Amount: "0" },
+                { To: "", Status: "0x0" },
+              ].map((patch, index) => ({
+                ID: String(index),
+                InOut: 0,
+                TxType: "0x2",
+                Address: address,
+                From: address,
+                To: recipient,
+                TxHash: `0x${String(index).repeat(128)}`,
+                TimeStamp: "0x42",
+                Amount: "1.234567",
+                PaidFees: "0.000021",
+                BlockNumber: "0x42",
+                Status: "0x1",
+                ...patch,
+              }))
             : [],
       }),
     });
   });
   await go("/tx-history");
-  await page
-    .getByRole("button", { name: catalogs.history.viewDetails, exact: true })
-    .waitFor();
+  for (const text of ["unknownSender", "contractCreation", "failed"])
+    await page.getByText(catalogs.history[text], { exact: true }).waitFor();
   await snapshot("history-full");
-  await click(catalogs.history.viewDetails);
-  await snapshot("history-details");
-  await page
-    .getByRole("button", { name: catalogs.common.close, exact: true })
-    .scrollIntoViewIfNeeded();
-  await snapshot("history-details-bottom");
-  await click(catalogs.common.close);
-  await page
-    .getByPlaceholder(catalogs.history.search, { exact: true })
-    .fill("missing");
-  await snapshot("history-filter-empty");
   historyState = "empty";
   await go("/tx-history");
+  await page.getByText(catalogs.history.empty, { exact: true }).waitFor();
   await snapshot("history-full-empty");
   historyState = "error";
   await go("/tx-history");

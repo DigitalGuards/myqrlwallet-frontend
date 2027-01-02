@@ -256,6 +256,34 @@ describe.each(["ERC20", "ERC721", "ERC1155"] as const)(
         "genesis identity mismatch",
       );
     });
+
+    it("leaves a newer payment alone when initial identity verification fails late", async () => {
+      const { store, ready, send } = assetFixture(asset);
+      const enteredCheck = deferred();
+      let refuse: (reason: Error) => void = () => undefined;
+      ready.mockImplementationOnce(() => {
+        enteredCheck.resolve();
+        return new Promise((_resolve, reject) => {
+          refuse = reject;
+        });
+      });
+      const pending = send();
+      await enteredCheck.promise;
+      store.beginSend({
+        from: ACCOUNT,
+        to: RECIPIENT,
+        amount: "2",
+        asset: "Quanta",
+        signer: "seed",
+      });
+      refuse(new Error("Network genesis identity mismatch"));
+      expect(await pending).toBe(false);
+      expect(store.transactionStatus).toMatchObject({
+        state: "preparing",
+        error: null,
+        details: { amount: "2" },
+      });
+    });
   },
 );
 

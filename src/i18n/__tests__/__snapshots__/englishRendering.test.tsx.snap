@@ -687,10 +687,3 @@ exports[`preserves origin/dev English: TokenForm 1`] = `
   "text": "TokensNameSymbolToken AddressBalanceActionsExample tokenEXQ11111111...11111111Show fullCopy1.2345",
 }
 `;
-
-exports[`preserves origin/dev English: TransactionHistoryPopup 1`] = `
-{
-  "labels": [],
-  "text": "Recent TransactionsNo transactions foundView All in Explorer",
-}
-`;

@@ -138,12 +138,18 @@ const NftDetail = observer(() => {
     accountAddress,
   });
 
-  const txStatus = qrlStore.transactionStatus;
+  // Payments, token sends and seals share this status with NFT transfers, and
+  // only they carry `details`. One of them can still wait for its block while
+  // this page is open. The history follows it, so it is not shown here.
+  const sharedStatus = qrlStore.transactionStatus;
+  const txStatus = sharedStatus.details === undefined ? sharedStatus : null;
 
   useEffect(() => {
-    // Reset on unmount
+    // Reset on unmount, and only what belongs to this page: a reset ends the
+    // wait for the block.
     return () => {
-      qrlStore.resetTransactionStatus();
+      if (qrlStore.transactionStatus.details === undefined)
+        qrlStore.resetTransactionStatus();
     };
   }, [qrlStore]);
 
@@ -473,7 +479,7 @@ const NftDetail = observer(() => {
                 {assetMessage(sendError, t)}
               </div>
             )}
-            {txStatus.state === "confirmed" && txStatus.txHash && (
+            {txStatus?.state === "confirmed" && txStatus.txHash && (
               <div
                 role="status"
                 className="rounded-md bg-success/15 p-3 text-sm text-success"
@@ -489,7 +495,7 @@ const NftDetail = observer(() => {
                 </a>
               </div>
             )}
-            {txStatus.state === "pending" && (
+            {txStatus?.state === "pending" && (
               <div className="flex items-center gap-2 rounded-md bg-muted p-3 text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 {t("nfts:broadcasting")}

@@ -153,6 +153,12 @@ exports[`AccountList with all account cards 1`] = `
     [
       [
         "aria-label",
+        "History",
+      ],
+    ],
+    [
+      [
+        "aria-label",
         "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
       ],
     ],
@@ -210,6 +216,12 @@ exports[`Accounts at wallet limit 1`] = `
       [
         "aria-label",
         "Show address QR code",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "History",
       ],
     ],
     [
@@ -295,6 +307,12 @@ exports[`ActiveAccount: extension 1`] = `
         "Show address QR code",
       ],
     ],
+    [
+      [
+        "aria-label",
+        "History",
+      ],
+    ],
   ],
   "text": "Active accountQ11111111...11111111...11111111Show fullBalance: 123.45 QuantaExtensionScan to open in Explorer",
 }
@@ -321,6 +339,12 @@ exports[`ActiveAccount: mobile 1`] = `
         "Show address QR code",
       ],
     ],
+    [
+      [
+        "aria-label",
+        "History",
+      ],
+    ],
   ],
   "text": "Active accountQ11111111...11111111...11111111Show fullBalance: 123.45 QuantaMobile AppScan to open in Explorer",
 }
@@ -345,6 +369,12 @@ exports[`ActiveAccount: seed 1`] = `
       [
         "aria-label",
         "Show address QR code",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "History",
       ],
     ],
   ],
@@ -668,51 +698,46 @@ exports[`GasFeeNotice: success 1`] = `
 }
 `;
 
+exports[`History a full page, and loading more 1`] = `
+{
+  "labels": [],
+  "text": "Transaction HistoryJan 1, 1970Sent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMLoad MoreView All in Explorer",
+}
+`;
+
+exports[`History a full page, and loading more 2`] = `
+{
+  "labels": [],
+  "text": "Transaction HistoryJan 1, 1970Sent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMSent-1.2345 QuantaTo Q22222222...2222222212:01 AMReceived+1.2345 QuantaFrom Q11111111...1111111112:01 AMLoading...View All in Explorer",
+}
+`;
+
 exports[`History delayed error snapshot 1`] = `
 {
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryLoading...",
+  "labels": [],
+  "text": "Transaction HistoryView All in Explorer",
 }
 `;
 
 exports[`History delayed error snapshot 2`] = `
 {
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryUnable to load transaction history. Please try again.Hash Amount (Quanta) Amount Date DetailsRetry",
+  "labels": [],
+  "text": "Transaction HistoryUnable to load transaction history. Please try again.RetryView All in Explorer",
 }
 `;
 
-exports[`History incoming, sort directions, pagination, filter empty and loading more 1`] = `
+exports[`History list and card: confirmed 1`] = `
+{
+  "labels": [],
+  "text": "Transaction HistoryJan 1, 1970Sent-1.2345 QuantaTo Q22222222...2222222212:01 AMView All in Explorer",
+}
+`;
+
+exports[`History list and card: confirmed 2`] = `
 {
   "labels": [
     [
       [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
         "aria-label",
         "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
       ],
@@ -720,267 +745,71 @@ exports[`History incoming, sort directions, pagination, filter empty and loading
     [
       [
         "aria-label",
-        "Sort by amount",
+        "Copy address",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by date",
+        "View transaction 0x0000000000000000000000000000000000000000000000000000000000000000 on explorer",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by hash",
+        "Copy transaction hash",
       ],
     ],
     [
       [
         "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
+        "Copy block hash",
       ],
     ],
   ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x1111111111111111111111111111111111111111111111111111111111111111StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x2222222222222222222222222222222222222222222222222222222222222222StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x3333333333333333333333333333333333333333333333333333333333333333StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x4444444444444444444444444444444444444444444444444444444444444444StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewLoad More",
+  "text": "Transaction CompletedJan 1, 1970, 12:01 AMAmount1.234567 QuantaRecipientQ22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash0x0000000000000000000000000000000000000000000000000000000000000000Block hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number66Network fee0.001 Quanta",
 }
 `;
 
-exports[`History incoming, sort directions, pagination, filter empty and loading more 2`] = `
+exports[`History list and card: contract creation 1`] = `
+{
+  "labels": [],
+  "text": "Transaction HistoryJan 1, 1970Sent0 QuantaContract creation12:01 AMView All in Explorer",
+}
+`;
+
+exports[`History list and card: contract creation 2`] = `
 {
   "labels": [
     [
       [
-        "placeholder",
-        "Search loaded transactions...",
+        "aria-label",
+        "View transaction 0x0000000000000000000000000000000000000000000000000000000000000000 on explorer",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
+        "Copy transaction hash",
       ],
     ],
   ],
-  "text": "Transaction HistoryHash ↑Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x1111111111111111111111111111111111111111111111111111111111111111StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x2222222222222222222222222222222222222222222222222222222222222222StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x3333333333333333333333333333333333333333333333333333333333333333StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x4444444444444444444444444444444444444444444444444444444444444444StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewLoad More",
+  "text": "Transaction CompletedJan 1, 1970, 12:01 AMAmount0 QuantaRecipientContract creationTransaction Hash0x0000000000000000000000000000000000000000000000000000000000000000Block number66Network fee0.001 Quanta",
 }
 `;
 
-exports[`History incoming, sort directions, pagination, filter empty and loading more 3`] = `
+exports[`History list and card: dropped 1`] = `
+{
+  "labels": [],
+  "text": "Transaction HistoryJan 1, 1970Sent-1.2345 QuantaTo Q22222222...22222222FailedView All in Explorer",
+}
+`;
+
+exports[`History list and card: dropped 2`] = `
 {
   "labels": [
     [
       [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
         "aria-label",
         "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
       ],
@@ -988,133 +817,38 @@ exports[`History incoming, sort directions, pagination, filter empty and loading
     [
       [
         "aria-label",
-        "Sort by amount",
+        "Copy address",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by date",
+        "View transaction 0x0000000000000000000000000000000000000000000000000000000000000000 on explorer",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
+        "Copy transaction hash",
       ],
     ],
   ],
-  "text": "Transaction HistoryHash ↓Amount (Quanta) Amount Date DetailsHash0x4444444444444444444444444444444444444444444444444444444444444444StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x3333333333333333333333333333333333333333333333333333333333333333StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x2222222222222222222222222222222222222222222222222222222222222222StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x1111111111111111111111111111111111111111111111111111111111111111StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x0000000000000000000000000000000000000000000000000000000000000000StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewLoad More",
+  "text": "Failed (dropped or replaced)Jan 1, 1970, 12:01 AMAmount1.234567 QuantaRecipientQ22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash0x0000000000000000000000000000000000000000000000000000000000000000",
 }
 `;
 
-exports[`History incoming, sort directions, pagination, filter empty and loading more 4`] = `
+exports[`History list and card: failed 1`] = `
+{
+  "labels": [],
+  "text": "Transaction HistoryJan 1, 1970Sent-1.2345 QuantaTo Q22222222...22222222FailedView All in Explorer",
+}
+`;
+
+exports[`History list and card: failed 2`] = `
 {
   "labels": [
     [
       [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
         "aria-label",
         "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
       ],
@@ -1122,133 +856,38 @@ exports[`History incoming, sort directions, pagination, filter empty and loading
     [
       [
         "aria-label",
-        "Sort by amount",
+        "Copy address",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by date",
+        "View transaction 0x0000000000000000000000000000000000000000000000000000000000000000 on explorer",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
+        "Copy transaction hash",
       ],
     ],
   ],
-  "text": "Transaction HistoryHash Amount (Quanta) ↑Amount ↑Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x1111111111111111111111111111111111111111111111111111111111111111StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x2222222222222222222222222222222222222222222222222222222222222222StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x3333333333333333333333333333333333333333333333333333333333333333StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x4444444444444444444444444444444444444444444444444444444444444444StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewLoad More",
+  "text": "Transaction failedJan 1, 1970, 12:01 AMAmount1.234567 QuantaRecipientQ22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash0x0000000000000000000000000000000000000000000000000000000000000000Block number66Network fee0.001 Quanta",
 }
 `;
 
-exports[`History incoming, sort directions, pagination, filter empty and loading more 5`] = `
+exports[`History list and card: pending 1`] = `
+{
+  "labels": [],
+  "text": "Transaction HistoryJan 1, 1970Sent-1.2345 QuantaTo Q22222222...22222222PendingView All in Explorer",
+}
+`;
+
+exports[`History list and card: pending 2`] = `
 {
   "labels": [
     [
       [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
         "aria-label",
         "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
       ],
@@ -1256,133 +895,38 @@ exports[`History incoming, sort directions, pagination, filter empty and loading
     [
       [
         "aria-label",
-        "Sort by amount",
+        "Copy address",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by date",
+        "View transaction 0x0000000000000000000000000000000000000000000000000000000000000000 on explorer",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
+        "Copy transaction hash",
       ],
     ],
   ],
-  "text": "Transaction HistoryHash Amount (Quanta) ↓Amount ↓Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x1111111111111111111111111111111111111111111111111111111111111111StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x2222222222222222222222222222222222222222222222222222222222222222StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x3333333333333333333333333333333333333333333333333333333333333333StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x4444444444444444444444444444444444444444444444444444444444444444StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewLoad More",
+  "text": "Signed and sentJan 1, 1970, 12:01 AMYour transaction was signed and broadcast. It is waiting to be included in a block.Amount1.234567 QuantaRecipientQ22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash0x0000000000000000000000000000000000000000000000000000000000000000",
 }
 `;
 
-exports[`History incoming, sort directions, pagination, filter empty and loading more 6`] = `
+exports[`History list and card: received 1`] = `
+{
+  "labels": [],
+  "text": "Transaction HistoryJan 1, 1970Received+1.2345 QuantaFrom Q22222222...2222222212:01 AMView All in Explorer",
+}
+`;
+
+exports[`History list and card: received 2`] = `
 {
   "labels": [
     [
       [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
         "aria-label",
         "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
       ],
@@ -1390,1049 +934,170 @@ exports[`History incoming, sort directions, pagination, filter empty and loading
     [
       [
         "aria-label",
-        "Sort by amount",
+        "Copy address",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by date",
+        "View transaction 0x0000000000000000000000000000000000000000000000000000000000000000 on explorer",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
+        "Copy transaction hash",
       ],
     ],
   ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date ↑DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x1111111111111111111111111111111111111111111111111111111111111111StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x2222222222222222222222222222222222222222222222222222222222222222StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x3333333333333333333333333333333333333333333333333333333333333333StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x4444444444444444444444444444444444444444444444444444444444444444StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewLoad More",
+  "text": "Transaction CompletedJan 1, 1970, 12:01 AMAmount1.234567 QuantaFromQ22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash0x0000000000000000000000000000000000000000000000000000000000000000Block number66",
 }
 `;
 
-exports[`History incoming, sort directions, pagination, filter empty and loading more 7`] = `
+exports[`History list and card: received from nobody 1`] = `
+{
+  "labels": [],
+  "text": "Transaction HistoryJan 1, 1970Received+1.2345 QuantaUnknown sender12:01 AMView All in Explorer",
+}
+`;
+
+exports[`History list and card: received from nobody 2`] = `
 {
   "labels": [
     [
       [
-        "placeholder",
-        "Search loaded transactions...",
+        "aria-label",
+        "View transaction 0x0000000000000000000000000000000000000000000000000000000000000000 on explorer",
       ],
     ],
     [
       [
         "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
+        "Copy transaction hash",
       ],
     ],
   ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date ↓DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x1111111111111111111111111111111111111111111111111111111111111111StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x2222222222222222222222222222222222222222222222222222222222222222StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x3333333333333333333333333333333333333333333333333333333333333333StatusUnavailableFromQ11111111...11111111...11111111Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewHash0x4444444444444444444444444444444444444444444444444444444444444444StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewLoad More",
+  "text": "Transaction CompletedJan 1, 1970, 12:01 AMAmount1.234567 QuantaFromUnknown senderTransaction Hash0x0000000000000000000000000000000000000000000000000000000000000000Block number66",
 }
 `;
 
-exports[`History incoming, sort directions, pagination, filter empty and loading more 8`] = `
+exports[`History list and card: token 1`] = `
+{
+  "labels": [],
+  "text": "Transaction HistoryJan 1, 1970Sent-1,234.56 EXTo Q22222222...2222222212:01 AMView All in Explorer",
+}
+`;
+
+exports[`History list and card: token 2`] = `
 {
   "labels": [
     [
       [
-        "placeholder",
-        "Search loaded transactions...",
+        "aria-label",
+        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Copy address",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "View transaction 0x0000000000000000000000000000000000000000000000000000000000000000 on explorer",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Copy transaction hash",
       ],
     ],
   ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date ↓DetailsLoad More",
+  "text": "Transaction CompletedJan 1, 1970, 12:01 AMAmount1,234.5678 EXRecipientQ22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash0x0000000000000000000000000000000000000000000000000000000000000000Block number66Network fee0.001 Quanta",
 }
 `;
 
-exports[`History incoming, sort directions, pagination, filter empty and loading more 9`] = `
+exports[`History list and card: unknown 1`] = `
+{
+  "labels": [],
+  "text": "Transaction HistoryJan 1, 1970Sent-1.2345 QuantaTo Q22222222...2222222212:01 AMView All in Explorer",
+}
+`;
+
+exports[`History list and card: unknown 2`] = `
 {
   "labels": [
     [
       [
-        "placeholder",
-        "Search loaded transactions...",
+        "aria-label",
+        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Copy address",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "View transaction 0x0000000000000000000000000000000000000000000000000000000000000000 on explorer",
+      ],
+    ],
+    [
+      [
+        "aria-label",
+        "Copy transaction hash",
       ],
     ],
   ],
-  "text": "Transaction HistoryLoading...",
-}
-`;
-
-exports[`History row and details: confirmed 1`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusConfirmedToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactions",
-}
-`;
-
-exports[`History row and details: confirmed 2`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Transaction Details",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusConfirmedToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactionsTransaction DetailsID:0Status:ConfirmedType:0 (0x2)Address:Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111From:Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111To:Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash:0x0000000000000000000000000000000000000000000000000000000000000000Time:1/1/1970, 12:01:06 AMAmount:1.234567 QuantaFees:0.001Block:0x42Close",
-}
-`;
-
-exports[`History row and details: confirmed 3`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusConfirmedToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactions",
-}
-`;
-
-exports[`History row and details: dropped 1`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusFailed (dropped or replaced)ToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactions",
-}
-`;
-
-exports[`History row and details: dropped 2`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Transaction Details",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusFailed (dropped or replaced)ToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactionsTransaction DetailsID:0Status:Failed (dropped or replaced)Type:0 (0x2)Address:Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111From:Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111To:Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash:0x0000000000000000000000000000000000000000000000000000000000000000Time:1/1/1970, 12:01:06 AMAmount:1.234567 QuantaFees:0.001Block:0x42Close",
-}
-`;
-
-exports[`History row and details: dropped 3`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusFailed (dropped or replaced)ToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactions",
-}
-`;
-
-exports[`History row and details: failed 1`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusFailedToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactions",
-}
-`;
-
-exports[`History row and details: failed 2`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Transaction Details",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusFailedToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactionsTransaction DetailsID:0Status:FailedType:0 (0x2)Address:Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111From:Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111To:Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash:0x0000000000000000000000000000000000000000000000000000000000000000Time:1/1/1970, 12:01:06 AMAmount:1.234567 QuantaFees:0.001Block:0x42Close",
-}
-`;
-
-exports[`History row and details: failed 3`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusFailedToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactions",
-}
-`;
-
-exports[`History row and details: pending 1`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusPendingToQ22222222...22222222...22222222Amount (EX)1.23EXDate1/1/19701/1/1970, 12:01:06 AMViewNo more transactions",
-}
-`;
-
-exports[`History row and details: pending 2`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Transaction Details",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusPendingToQ22222222...22222222...22222222Amount (EX)1.23EXDate1/1/19701/1/1970, 12:01:06 AMViewNo more transactionsTransaction DetailsID:0Status:PendingType:0 (0x2)Address:Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111From:Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111To:Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash:0x0000000000000000000000000000000000000000000000000000000000000000Time:1/1/1970, 12:01:06 AMAmount:1.234567 EXFees:UnavailableBlock:UnavailableClose",
-}
-`;
-
-exports[`History row and details: pending 3`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusPendingToQ22222222...22222222...22222222Amount (EX)1.23EXDate1/1/19701/1/1970, 12:01:06 AMViewNo more transactions",
-}
-`;
-
-exports[`History row and details: undefined 1`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactions",
-}
-`;
-
-exports[`History row and details: undefined 2`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Transaction Details",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactionsTransaction DetailsID:0Status:UnavailableType:0 (0x2)Address:Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111From:Q11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111To:Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash:0x0000000000000000000000000000000000000000000000000000000000000000Time:1/1/1970, 12:01:06 AMAmount:1.234567 QuantaFees:0.001Block:0x42Close",
-}
-`;
-
-exports[`History row and details: undefined 3`] = `
-{
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "QRL address Q22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by amount",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Sort by date",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsHash0x0000000000000000000000000000000000000000000000000000000000000000StatusUnavailableToQ22222222...22222222...22222222Amount (Quanta)1.23Date1/1/19701/1/1970, 12:01:06 AMViewNo more transactions",
+  "text": "Transaction DetailsJan 1, 1970, 12:01 AMStatusUnavailableAmount1.234567 QuantaRecipientQ22222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222Transaction Hash0x0000000000000000000000000000000000000000000000000000000000000000Block number66Network fee0.001 Quanta",
 }
 `;
 
 exports[`History: 501 1`] = `
 {
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryTransaction history is unavailable for this network.Hash Amount (Quanta) Amount Date DetailsNo more transactions",
+  "labels": [],
+  "text": "Transaction HistoryTransaction history is unavailable for this network.View All in Explorer",
 }
 `;
 
 exports[`History: empty 1`] = `
 {
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryHash Amount (Quanta) Amount Date DetailsNo more transactions",
+  "labels": [],
+  "text": "Transaction HistoryNo transactions foundView All in Explorer",
 }
 `;
 
 exports[`History: failure 1`] = `
 {
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryUnable to load transaction history. Please try again.Hash Amount (Quanta) Amount Date DetailsRetry",
+  "labels": [],
+  "text": "Transaction HistoryUnable to load transaction history. Please try again.RetryView All in Explorer",
 }
 `;
 
 exports[`History: loading 1`] = `
 {
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryLoading...",
+  "labels": [],
+  "text": "Transaction HistoryView All in Explorer",
 }
 `;
 
 exports[`History: storage 1`] = `
 {
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryTransaction history could not be saved. Keep this page open until confirmation.Hash Amount (Quanta) Amount Date DetailsNo more transactions",
+  "labels": [],
+  "text": "Transaction HistoryTransaction history could not be saved. Keep this page open until confirmation.No transactions foundView All in Explorer",
 }
 `;
 
 exports[`History: unavailable 1`] = `
 {
-  "labels": [
-    [
-      [
-        "placeholder",
-        "Search loaded transactions...",
-      ],
-    ],
-  ],
-  "text": "Transaction HistoryTransaction history is unavailable for this network.Hash Amount (Quanta) Amount Date DetailsNo more transactions",
+  "labels": [],
+  "text": "Transaction HistoryTransaction history is unavailable for this network.View All in Explorer",
 }
 `;
 
@@ -2528,188 +1193,6 @@ exports[`OtherAccounts with active: true 1`] = `
     ],
   ],
   "text": "Other accountsQ22222222...22222222...22222222Show fullBalance: 123.45 QuantaExtensionQ33333333...33333333...33333333Show fullBalance: 123.45 QuantaMobile App",
-}
-`;
-
-exports[`Receipt with amount: false 1`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy block hash",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt with amount: false 2`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Transaction hash copied",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy block hash",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt with amount: false 3`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Block hash copied",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt with amount: true 1`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy block hash",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedAmount1.2345 EXTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt with amount: true 2`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Transaction hash copied",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy block hash",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedAmount1.2345 EXTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt with amount: true 3`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Block hash copied",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedAmount1.2345 EXTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
-}
-`;
-
-exports[`Receipt without effective gas price 1`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy block hash",
-      ],
-    ],
-  ],
-  "text": "Transaction CompletedTransaction Hash0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaBlock hash0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbBlock number42Network fee QuantaDone",
 }
 `;
 
@@ -3245,111 +1728,6 @@ exports[`SEO copy: Send 1`] = `
 ]
 `;
 
-exports[`SEO copy: Transaction Completed 1`] = `
-[
-  {
-    "content": "Transaction Completed | MyQRLWallet",
-    "name": null,
-    "tag": "TITLE",
-  },
-  {
-    "content": "Transaction Completed | MyQRLWallet",
-    "name": "title",
-    "tag": "META",
-  },
-  {
-    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
-    "name": "description",
-    "tag": "META",
-  },
-  {
-    "content": "QRL, QRL 2.0, Quantum Resistant Ledger, post-quantum blockchain, QRL wallet, web wallet, cryptocurrency wallet",
-    "name": "keywords",
-    "tag": "META",
-  },
-  {
-    "content": "DigitalGuards",
-    "name": "author",
-    "tag": "META",
-  },
-  {
-    "content": "website",
-    "name": "og:type",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/",
-    "name": "og:url",
-    "tag": "META",
-  },
-  {
-    "content": "Transaction Completed | MyQRLWallet",
-    "name": "og:title",
-    "tag": "META",
-  },
-  {
-    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
-    "name": "og:description",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/og-image.png",
-    "name": "og:image",
-    "tag": "META",
-  },
-  {
-    "content": "MyQRLWallet: web wallet for QRL 2.0, the post-quantum blockchain",
-    "name": "og:image:alt",
-    "tag": "META",
-  },
-  {
-    "content": "MyQRLWallet",
-    "name": "og:site_name",
-    "tag": "META",
-  },
-  {
-    "content": "en_US",
-    "name": "og:locale",
-    "tag": "META",
-  },
-  {
-    "content": "summary_large_image",
-    "name": "twitter:card",
-    "tag": "META",
-  },
-  {
-    "content": "@DigitalGuards",
-    "name": "twitter:site",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/",
-    "name": "twitter:url",
-    "tag": "META",
-  },
-  {
-    "content": "Transaction Completed | MyQRLWallet",
-    "name": "twitter:title",
-    "tag": "META",
-  },
-  {
-    "content": "Free web wallet for QRL 2.0, the post-quantum blockchain. Create quantum-resistant accounts, send Quanta, and manage tokens and NFTs securely in your browser.",
-    "name": "twitter:description",
-    "tag": "META",
-  },
-  {
-    "content": "https://qrlwallet.com/og-image.png",
-    "name": "twitter:image",
-    "tag": "META",
-  },
-  {
-    "content": "MyQRLWallet: web wallet for QRL 2.0, the post-quantum blockchain",
-    "name": "twitter:image:alt",
-    "tag": "META",
-  },
-]
-`;
-
 exports[`SEO copy: Transaction History 1`] = `
 [
   {
@@ -3515,243 +1893,66 @@ exports[`SendStatus approval: mobile 1`] = `
 }
 `;
 
-exports[`SendStatus broadcast and hash copied 1`] = `
+exports[`SendStatus broadcast 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sentYour transaction was signed and broadcast. It is waiting to be included in a block.Transaction hash0xaaaaaaaa...aaaaaaaaYou can follow confirmation in History.Back to form",
-}
-`;
-
-exports[`SendStatus broadcast and hash copied 2`] = `
-{
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Transaction hash copied",
-      ],
-    ],
-  ],
-  "text": "Signed and sentYour transaction was signed and broadcast. It is waiting to be included in a block.Transaction hash0xaaaaaaaa...aaaaaaaaYou can follow confirmation in History.Back to form",
+  "labels": [],
+  "text": "Signed and sentYour transaction was signed and broadcast. It is waiting to be included in a block.",
 }
 `;
 
 exports[`SendStatus service outcome: Confirmation is unavailable: Node detail Check History or the explorer before sending again. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationConfirmation is unavailable: Node detail Check History or the explorer before sending again.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedConfirmation is unavailable: Node detail Check History or the explorer before sending again.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: Still waiting for confirmation after 5 minutes. Check History or the explorer before sending again. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationStill waiting for confirmation after 5 minutes. Check History or the explorer before sending again.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedStill waiting for confirmation after 5 minutes. Check History or the explorer before sending again.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: The approval request timed out. Check your signer and History before retrying. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationThe approval request timed out. Check your signer and History before retrying.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedThe approval request timed out. Check your signer and History before retrying.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: The approval request was cancelled. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationThe approval request was cancelled.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedThe approval request was cancelled.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: The transaction was declined or the approval request was closed in your signer. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationThe transaction was declined or the approval request was closed in your signer.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedThe transaction was declined or the approval request was closed in your signer.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: Transaction execution failed. The transfer was reverted. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationTransaction execution failed. The transfer was reverted.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedTransaction execution failed. The transfer was reverted.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: Transaction failed. Please try again. 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationTransaction failed. Please try again.Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedTransaction failed. Please try again.Back to form",
 }
 `;
 
 exports[`SendStatus service outcome: Transaction reverted: Execution detail <verbatim> 1`] = `
 {
-  "labels": [
-    [
-      [
-        "aria-label",
-        "View transaction 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on explorer",
-      ],
-      [
-        "title",
-        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      ],
-    ],
-    [
-      [
-        "aria-label",
-        "Copy transaction hash",
-      ],
-    ],
-  ],
-  "text": "Signed and sent: still waiting for confirmationTransaction reverted: Execution detail <verbatim>Transaction hash0xaaaaaaaa...aaaaaaaaDone",
+  "labels": [],
+  "text": "Transaction failedTransaction reverted: Execution detail <verbatim>Back to form",
 }
 `;
 
@@ -3780,13 +1981,6 @@ exports[`SendStatus: rejected 1`] = `
 {
   "labels": [],
   "text": "Transaction rejectedSpecific outcomeBack to form",
-}
-`;
-
-exports[`SendStatus: timeout 1`] = `
-{
-  "labels": [],
-  "text": "Signed and sent: still waiting for confirmationSpecific outcomeDone",
 }
 `;
 

@@ -172,6 +172,11 @@ export const getExplorerTxUrl = (txHash: string, blockchain: BlockchainSelection
   return provider.explorer ? `${provider.explorer}/tx/${txHash}` : "";
 };
 
+export const getExplorerBlockUrl = (block: string, blockchain: BlockchainSelection) => {
+  const provider = requireNetworkConfig(blockchain);
+  return provider.explorer ? `${provider.explorer}/block/${block}` : "";
+};
+
 // Get API endpoint for token discovery by address. Phase 3b on zondscan
 // added a `?standard=` filter; we scope to ERC-20 so this endpoint only
 // returns fungibles. Without the filter the response also includes one
