@@ -117,7 +117,10 @@ const TransactionHistory = observer(function TransactionHistory() {
         )}
         {/* Without a row, a failed request has its message and no empty list. */}
         {(transactions.length > 0 || !explorer.error) && (
-          <Card className="px-3 py-4 sm:px-4" aria-busy={explorer.loading}>
+          <Card
+            className="px-3 py-4 max-[359px]:px-2 sm:px-4"
+            aria-busy={explorer.loading}
+          >
             {transactions.length > 0 ? (
               <div className="space-y-5">
                 {historyDays(transactions).map(({ day, rows }) => (
