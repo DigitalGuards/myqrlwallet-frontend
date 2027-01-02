@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { observer } from "mobx-react-lite";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
+import { AccountPending } from "@/components/Core/Body/AccountPending/AccountPending";
 import { RouteBack } from "@/components/Core/Layout/PageBack";
 import { PageShell } from "@/components/Core/Layout/PageShell";
 import { Button } from "@/components/UI/Button";
@@ -41,6 +42,7 @@ function LoadingRows() {
 const TransactionHistory = observer(function TransactionHistory() {
   const { t } = useTranslation(["history", "common"]);
   const { qrlStore } = useStore();
+  const { accountPending } = qrlStore;
   const { accountAddress } = qrlStore.activeAccount;
   const { blockchain } = qrlStore.qrlConnection;
   const explorer = useExplorerHistory(
@@ -53,6 +55,8 @@ const TransactionHistory = observer(function TransactionHistory() {
     explorer.rows,
     explorer.hasMore,
   );
+
+  const loading = explorer.loading || accountPending === "loading";
 
   const [searchParams, setSearchParams] = useSearchParams();
   const openKey = searchParams.get(TX_PARAM);
@@ -115,11 +119,15 @@ const TransactionHistory = observer(function TransactionHistory() {
             {t(explorer.error)}
           </p>
         )}
-        {/* Without a row, a failed request has its message and no empty list. */}
-        {(transactions.length > 0 || !explorer.error) && (
+        {accountPending === "unreachable" && (
+          <AccountPending state={accountPending} />
+        )}
+        {/* Without a row, a failure has its message and no empty list. */}
+        {(transactions.length > 0 ||
+          !(explorer.error || accountPending === "unreachable")) && (
           <Card
             className="px-3 py-4 max-[359px]:px-2 sm:px-4"
-            aria-busy={explorer.loading}
+            aria-busy={loading}
           >
             {transactions.length > 0 ? (
               <div className="space-y-5">
@@ -151,7 +159,7 @@ const TransactionHistory = observer(function TransactionHistory() {
                   </section>
                 ))}
               </div>
-            ) : explorer.loading ? (
+            ) : loading ? (
               <>
                 <p role="status" className="sr-only">
                   {t("common:loading")}

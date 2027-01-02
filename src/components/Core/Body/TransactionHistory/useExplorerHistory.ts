@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import axios from "axios";
 import { SERVER_URL } from "@/config";
 import { parseHistoryResponse } from "@/utils/transactionHistory";
@@ -47,13 +47,9 @@ export function useExplorerHistory(network: string | null, account: string) {
         const found = parseHistoryResponse(response.data);
         setHasMore(found.length === PAGE_SIZE);
         setLastPage(page);
-        setRows((known) => {
-          if (page === 1) return found;
-          // A payment indexed since the last page moves the others along, so
-          // this page can start with rows that are listed already.
-          const ids = new Set(known.map((row) => row.ID));
-          return [...known, ...found.filter((row) => !ids.has(row.ID))];
-        });
+        // A payment indexed since the last page moves the others along, so this
+        // page can repeat some of them. mergeHistory lists each row once.
+        setRows((known) => (page === 1 ? found : [...known, ...found]));
       } catch (cause) {
         if (outdated()) return;
         const unavailable =
@@ -67,7 +63,9 @@ export function useExplorerHistory(network: string | null, account: string) {
     [account, cancel, network],
   );
 
-  useEffect(() => {
+  // Before the page is drawn: it must not show the rows of the account before,
+  // nor call a list empty that it has not asked for yet.
+  useLayoutEffect(() => {
     setRows([]);
     setLastPage(0);
     setHasMore(network !== null);

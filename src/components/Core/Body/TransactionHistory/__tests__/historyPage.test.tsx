@@ -594,7 +594,8 @@ describe("the card", () => {
     await loaded();
     expect(screen.queryByRole("button", { name: /Explorer/ })).toBeNull();
     fireEvent.click(link());
-    expect(screen.queryAllByRole("link")).toEqual([]);
+    // Nor an empty link, which a search by role does not find.
+    expect(root.querySelector("dd a")).toBeNull();
     expect(fields()).toEqual(SETTLED);
   });
 });

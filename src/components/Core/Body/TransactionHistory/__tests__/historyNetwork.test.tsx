@@ -15,6 +15,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import axios from "axios";
+import { createRoot } from "react-dom/client";
 import { deferred } from "@/test-utils/deferred";
 import TransactionHistory from "../TransactionHistory";
 
@@ -102,6 +103,61 @@ it("resets network pagination and prevents an old network response replacing new
   });
   expect(screen.queryByText(/obsolete-history/)).toBeNull();
   expect(shown()).toHaveLength(1);
+});
+
+it("lists nothing of the account before, and is silent about its request", async () => {
+  const late = deferred<unknown>();
+  post.mockResolvedValueOnce(answer(page("first")));
+  post.mockReturnValueOnce(late.promise);
+  const view = render(<TransactionHistory />);
+  fireEvent.click(await screen.findByRole("button", { name: "Load More" }));
+  expect(shown()).toHaveLength(20);
+
+  const next = deferred<unknown>();
+  post.mockReturnValueOnce(next.promise);
+  mockStore.qrlStore.activeAccount.accountAddress = "Q" + "2".repeat(128);
+  view.rerender(<TransactionHistory />);
+  expect(shown()).toHaveLength(0);
+  expect(request(2).signal?.aborted).toBe(true);
+  // A stopped request ends with an error.
+  await act(async () => {
+    late.reject(new Error("canceled"));
+    await late.promise.catch(() => undefined);
+  });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("status").textContent).toBe("Loading...");
+
+  await act(() => {
+    next.resolve(answer([row("second")]));
+    return next.promise;
+  });
+  expect(shown()).toHaveLength(1);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+// The helpers of these tests run all steps of React as one. A person sees what
+// stands on the page between them.
+it("never calls the list empty before it has asked", async () => {
+  post.mockReturnValueOnce(new Promise(() => undefined));
+  const view = document.body.appendChild(document.createElement("div"));
+  const seen: (string | null)[] = [];
+  new MutationObserver(() => seen.push(view.textContent)).observe(view, {
+    childList: true,
+    subtree: true,
+  });
+  const root = createRoot(view);
+  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", false);
+  try {
+    root.render(<TransactionHistory />);
+    await waitFor(() => {
+      expect(seen.join()).toContain("Loading...");
+    });
+  } finally {
+    root.unmount();
+    view.remove();
+    Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+  }
+  expect(seen.join()).not.toContain("No transactions found");
 });
 
 it("stops its request when the page is left", async () => {
