@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { isRecord, renderValue } from "@/utils/guards";
+import { renderValue } from "@/utils/guards";
 import { logger } from "@/utils/log";
 import { PageShell } from "@/components/Core/Layout/PageShell";
 import { accountSetupDescription } from "./AccountCreateImport/accountSetupDescription";
@@ -15,8 +15,7 @@ import { Card, CardContent, CardFooter } from "@/components/UI/Card";
 import { Button } from "@/components/UI/Button";
 import { ROUTES } from "@/router/router";
 import { ActiveAccountDisplay } from "./AccountCreateImport/ActiveAccountDisplay/ActiveAccountDisplay";
-import { Link, useLocation, useNavigate } from "react-router";
-import { TransactionHistoryPopup } from "../AccountList/ActiveAccount/TransactionHistoryPopup";
+import { Link } from "react-router";
 import { ReceivePopup } from "./ReceivePopup";
 import { isInNativeApp, requestQRScan } from "@/utils/nativeApp";
 import ConnectionBadge from "./ConnectionBadge/ConnectionBadge";
@@ -33,38 +32,15 @@ const TokenForm = withSuspense(
 
 const NftGallery = withSuspense(lazy(() => import("../Nfts/NftGallery")));
 
-/** The payment the Send page has just handed over, or null. */
-function handedOverHash(state: unknown): string | null {
-  return isRecord(state) && typeof state["sentHash"] === "string"
-    ? state["sentHash"]
-    : null;
-}
-
 const Home = observer(() => {
   const { t } = useTranslation(["home", "common"]);
   const { qrlStore, tokenStore } = useStore();
   const { qrlConnection, activeAccount, accountPending } = qrlStore;
-  const { isLoading, isConnected, blockchain } = qrlConnection;
+  const { isLoading, isConnected } = qrlConnection;
   const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const navigate = useNavigate();
-  const location: { state: unknown } = useLocation();
-  const arrived = handedOverHash(location.state);
-  const [sentHash, setSentHash] = useState(arrived);
-  const [txHistoryOpen, setTxHistoryOpen] = useState(arrived !== null);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [showTokensCard, setShowTokensCard] = useState<unknown>(true);
   const [showNftsCard, setShowNftsCard] = useState<unknown>(true);
-
-  // The history opens once for a payment. The browser keeps the state of a
-  // page, so without this a reload or Back would open it again.
-  useEffect(() => {
-    if (arrived === null) return;
-    Promise.resolve(
-      navigate(ROUTES.HOME, { replace: true, state: null }),
-    ).catch((error: unknown) => {
-      logger.error("Failed to clear the sent payment:", error);
-    });
-  }, [arrived, navigate]);
 
   // Load card-visibility prefs and refresh whenever Settings re-saves
   // (StorageUtil dispatches STORAGE_EVENT_WALLET_SETTINGS on write so
@@ -197,15 +173,14 @@ const Home = observer(() => {
                         </Button>
                       </Link>
                       <Button
+                        asChild
                         className="flex-1 px-3 sm:px-4"
-                        type="button"
                         variant="outline"
-                        onClick={() => {
-                          setTxHistoryOpen(true);
-                        }}
                       >
-                        <History className="mr-2 h-4 w-4" />
-                        {t("home:history")}
+                        <Link to={ROUTES.TRANSACTION_HISTORY}>
+                          <History className="mr-2 h-4 w-4" />
+                          {t("home:history")}
+                        </Link>
                       </Button>
                       <Button
                         className="flex-1 px-3 sm:px-4"
@@ -248,25 +223,13 @@ const Home = observer(() => {
         )}
       </PageShell>
       {activeAccount.accountAddress && (
-        <>
-          <TransactionHistoryPopup
-            accountAddress={activeAccount.accountAddress}
-            blockchain={blockchain}
-            isOpen={txHistoryOpen}
-            sentHash={sentHash}
-            onClose={() => {
-              setTxHistoryOpen(false);
-              setSentHash(null);
-            }}
-          />
-          <ReceivePopup
-            accountAddress={activeAccount.accountAddress}
-            isOpen={receiveOpen}
-            onClose={() => {
-              setReceiveOpen(false);
-            }}
-          />
-        </>
+        <ReceivePopup
+          accountAddress={activeAccount.accountAddress}
+          isOpen={receiveOpen}
+          onClose={() => {
+            setReceiveOpen(false);
+          }}
+        />
       )}
     </>
   );

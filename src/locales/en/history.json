@@ -22,8 +22,6 @@
   "pageTitle": "Transaction History",
   "search": "Search loaded transactions...",
   "hash": "Hash",
-  "block": "Block",
-  "nextBlock": "Waiting for the next one",
   "amountUnit": "Amount ({{unit}})",
   "amount": "Amount",
   "date": "Date",

@@ -212,14 +212,14 @@ const Transfer = observer(() => {
   const isEarlierPayment = txHash !== null && txHash === earlierHash;
   const sentHash = isEarlierPayment ? null : txHash;
 
-  // With its hash the payment is out. From here on the history on Home
-  // follows it, and the store goes on waiting for the block.
+  // With its hash the payment is out. From here on the history follows it,
+  // and the store goes on waiting for the block.
   useEffect(() => {
     if (sentHash === null) return;
     Promise.resolve(
-      navigate(ROUTES.HOME, { replace: true, state: { sentHash } }),
+      navigate(ROUTES.TRANSACTION_HISTORY, { replace: true }),
     ).catch((error: unknown) => {
-      reportError("Failed to open home:", error);
+      reportError("Failed to open the history:", error);
     });
   }, [navigate, sentHash]);
 

@@ -83,7 +83,6 @@
   "history:pending": "A transaction has not yet reached confirmed inclusion. Preserve this distinction from confirmed.",
   "history:dropped": "A transaction failed because it was dropped or replaced. Preserve both possible causes.",
   "history:storageError": "History persistence failed. Preserve the instruction to keep this page open until confirmation.",
-  "history:nextBlock": "Value of the row Block for a pending payment: it waits for the next block. Short, it shares one line with the label.",
   "accounts:balance": "The balance is already formatted by the wallet. Preserve Quanta and the value exactly; translate the whole label.",
   "accounts:limit": "Wallet count divided by the maximum wallet count, not a fraction of funds. Keep both values and parentheses.",
   "accounts:disconnectMobile": "Ends the paired phone relay session and removes that mobile account from this wallet. This action is distinct from switching accounts.",

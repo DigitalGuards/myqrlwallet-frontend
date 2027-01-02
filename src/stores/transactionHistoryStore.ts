@@ -230,6 +230,7 @@ export class TransactionHistoryStore {
       submittedAt: Date.now(),
       state: "pending",
       blockNumber: "",
+      blockHash: null,
       paidFees: null,
     });
     if (!parsed.success) return null;

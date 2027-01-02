@@ -22,8 +22,6 @@
   "pageTitle": "Historial de transacciones",
   "search": "Buscar transacciones cargadas...",
   "hash": "Hash",
-  "block": "Bloque",
-  "nextBlock": "Esperando el siguiente",
   "amountUnit": "Importe ({{unit}})",
   "amount": "Importe",
   "date": "Fecha",

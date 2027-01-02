@@ -8,6 +8,7 @@ export {
   SERVER_URL,
   getExplorerAddressUrl,
   getExplorerTxUrl,
+  getExplorerBlockUrl,
   getTokenDiscoveryApiUrl,
   getNFTDiscoveryApiUrl,
 } from './networks';
