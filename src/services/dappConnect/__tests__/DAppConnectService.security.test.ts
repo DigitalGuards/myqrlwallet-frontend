@@ -42,6 +42,7 @@ interface MockSocketInstance {
   probeAnswers: boolean;
   probeCalls: number;
   forceReconnectCalls: number;
+  reconnectNowCalls: number;
   relayUrl: string;
   /** Mirrors SocketClient.willReconnect; false models a relay that gave up. */
   canReconnect: boolean;
@@ -148,6 +149,7 @@ jest.mock("../SocketClient", () => {
     probeAnswers = true;
     probeCalls = 0;
     forceReconnectCalls = 0;
+    reconnectNowCalls = 0;
 
     probe(): Promise<boolean> {
       this.probeCalls++;
@@ -156,6 +158,10 @@ jest.mock("../SocketClient", () => {
 
     forceReconnect(): void {
       this.forceReconnectCalls++;
+    }
+
+    reconnectNow(): void {
+      this.reconnectNowCalls++;
     }
 
     willReconnect(): boolean {
@@ -292,6 +298,7 @@ import { SessionStore } from "../SessionStore";
 import {
   MessageType,
   type DAppSession,
+  type ListedSession,
   type PendingDAppRequest,
   SessionStatus,
 } from "../types";
@@ -365,7 +372,7 @@ interface Pairing {
 }
 
 interface ServiceHandlers {
-  activeSessions: DAppSession[];
+  activeSessions: ListedSession[];
   pending: PendingDAppRequest[];
   checkpointAtDispatch: number[];
   /** Channels the service told the UI to close its approvals for. */
@@ -437,6 +444,9 @@ async function makePairing(
     },
   };
 }
+
+/** A pairing without an approved account is not remembered: it ends after the grace. */
+const NO_ACCOUNT = { accountAuthorized: false, connectedAccount: "" };
 
 function firstSocket(): MockSocketInstance {
   const socket = mockSocketClientInstances[0];
@@ -2995,7 +3005,7 @@ describe("resume liveness and dApp-leave timers", () => {
     expect(socket.forceReconnectCalls).toBeLessThanOrEqual(1);
   });
 
-  it("leaves a socket that is already retrying to its own backoff", async () => {
+  it("does not wait for the next retry of a socket that is down", async () => {
     const pairing = await makePairing();
     const { service } = await reconnect(pairing.session);
     const socket = firstSocket();
@@ -3004,9 +3014,14 @@ describe("resume liveness and dApp-leave timers", () => {
 
     await resumeLater(service);
 
+    expect(socket.reconnectNowCalls).toBe(1);
     expect(socket.probeCalls).toBe(0);
     expect(socket.forceReconnectCalls).toBe(0);
     expect(mockSocketClientInstances).toHaveLength(1);
+
+    // Coming back again at once hurries nothing.
+    await service.reconnectAll();
+    expect(socket.reconnectNowCalls).toBe(1);
   });
 
   it("rebuilds a connection that can never come back and arms the timer from the join roster", async () => {
@@ -3047,7 +3062,10 @@ describe("resume liveness and dApp-leave timers", () => {
 
   it("re-arms at rejoin when the dApp is still absent, then reaps and closes the channel 90 s later", async () => {
     const pairing = await makePairing();
-    const { service, observed } = await reconnect(pairing.session);
+    const { service, observed } = await reconnect({
+      ...pairing.session,
+      ...NO_ACCOUNT,
+    });
     const socket = firstSocket();
     jest.useFakeTimers();
 
@@ -3081,3 +3099,759 @@ describe("resume liveness and dApp-leave timers", () => {
   });
 });
 
+describe("a dApp that stays away is remembered for a day", () => {
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+  const DAY = 24 * HOUR;
+
+  const leaves = (socket: MockSocketInstance): void => {
+    socket.handlers.onParticipantsChanged({
+      event: "leave",
+      clientType: "dapp",
+    });
+  };
+  const comesBack = (socket: MockSocketInstance): void => {
+    socket.handlers.onParticipantsChanged({ event: "join", clientType: "dapp" });
+  };
+  /** The goodbye is sealed with WebCrypto, which fake timers do not drive. */
+  const letItEnd = (): Promise<void> => jest.advanceTimersByTimeAsync(5_000);
+  const seenAt = (id: string): number | undefined =>
+    SessionStore.get(id)?.dappSeenAt;
+  const countdowns = (service: DAppConnectService): Map<string, unknown> =>
+    service["dappLeaveTimers"];
+  const asks = {
+    type: MessageType.JSONRPC,
+    jsonrpc: "2.0",
+    id: 7,
+    method: "qrl_sendTransaction",
+    params: [{ from: mockQrlAccount, to: mockQrlRecipient, value: "0x0" }],
+  };
+  /** A pairing whose dApp was last there `ago` milliseconds before now. */
+  const lastThere = (session: DAppSession, ago: number): DAppSession => ({
+    ...session,
+    createdAt: Date.now() - 3 * DAY,
+    dappSeenAt: Date.now() - ago,
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("keeps the pairing and stays silent, then ends it 24 h after the dApp was last there", async () => {
+    const { session } = await makePairing();
+    const { service, observed } = await reconnect(session);
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    socket.handlers.onReconnected(["dapp"]);
+    leaves(socket);
+
+    await jest.advanceTimersByTimeAsync(DAY - 1);
+
+    expect(SessionStore.get(session.id)).not.toBeNull();
+    expect(observed.disconnected).toEqual([]);
+    // In the channel, where the return shows, and without a word.
+    expect(service["connections"].has(session.id)).toBe(true);
+    expect(socket.disconnectCalls).toBe(0);
+    expect(socket.sent).toEqual([]);
+
+    await jest.advanceTimersByTimeAsync(MINUTE);
+    await letItEnd();
+
+    // The same ending as ever: close_channel tells a dApp that returns later.
+    expect(socket.closeCalls).toBe(1);
+    expect(observed.disconnected).toEqual([session.id]);
+    expect(SessionStore.get(session.id)).toBeNull();
+  });
+
+  it.each([
+    [
+      "the wallet last saw the dApp a day ago",
+      (session: DAppSession) => lastThere(session, DAY),
+    ],
+    [
+      "a version that did not note the dApp last used it a day ago",
+      (session: DAppSession) => ({
+        ...session,
+        createdAt: Date.now() - 3 * DAY,
+        lastActivity: Date.now() - DAY,
+      }),
+    ],
+  ])(
+    "ends a pairing at the wallet's start when %s, also with the dApp there and asking",
+    async (_when, old) => {
+      const pairing = await makePairing();
+      const id = pairing.session.id;
+      mockJoinResult.participants = ["dapp"];
+      mockJoinResult.bufferedMessages = [
+        {
+          id,
+          clientType: "dapp",
+          message: await pairing.dapp.encryptMessage(JSON.stringify(asks)),
+        },
+      ];
+
+      const { service, observed } = await reconnect(old(pairing.session));
+      await settle();
+
+      // One socket, which joins only to close the channel.
+      expect(mockSocketClientInstances).toHaveLength(1);
+      const socket = firstSocket();
+      expect(socket.joinCalls).toEqual([id]);
+      expect(socket.closeCalls).toBe(1);
+      expect(socket.sent).toEqual([]);
+      expect(observed.pending).toEqual([]);
+      expect(observed.disconnected).toEqual([id]);
+      expect(SessionStore.get(id)).toBeNull();
+      expect(service["ownership"].isHeld).toBe(false);
+    },
+  );
+
+  it("brings a pairing back at the wallet's start just before the day is over", async () => {
+    const { session } = await makePairing();
+    const { service } = await reconnect(lastThere(session, DAY - MINUTE));
+
+    expect(firstSocket().closeCalls).toBe(0);
+    expect(service["connections"].has(session.id)).toBe(true);
+  });
+
+  it("tries again to end an old pairing when the relay did not take the end, and never uses it meanwhile", async () => {
+    mockCloseHook = () => Promise.resolve(false);
+    const { session } = await makePairing();
+    jest.useFakeTimers();
+    const { service, observed } = await reconnect(lastThere(session, DAY));
+    expect(SessionStore.get(session.id)).not.toBeNull();
+    expect(observed.disconnected).toEqual([]);
+    expect(service["connections"].size).toBe(0);
+
+    mockCloseHook = null;
+    await jest.advanceTimersByTimeAsync(1_000);
+
+    expect(SessionStore.get(session.id)).toBeNull();
+    expect(observed.disconnected).toEqual([session.id]);
+  });
+
+  it("keeps a pairing whose dApp stays in the channel for days", async () => {
+    const { session } = await makePairing();
+    await reconnect(session);
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    socket.handlers.onReconnected(["dapp"]);
+
+    await jest.advanceTimersByTimeAsync(3 * DAY);
+    leaves(socket);
+    await jest.advanceTimersByTimeAsync(23 * HOUR);
+
+    expect(socket.closeCalls).toBe(0);
+    expect(SessionStore.get(session.id)).not.toBeNull();
+  });
+
+  it("forgets a dApp that is away a week after the pairing was made, however often it came", async () => {
+    const { session } = await makePairing();
+    const { observed } = await reconnect({
+      ...session,
+      createdAt: Date.now() - 7 * DAY + HOUR,
+    });
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    socket.handlers.onReconnected(["dapp"]);
+    leaves(socket);
+
+    await jest.advanceTimersByTimeAsync(HOUR - MINUTE);
+    expect(socket.closeCalls).toBe(0);
+    await jest.advanceTimersByTimeAsync(2 * MINUTE);
+    await letItEnd();
+
+    expect(socket.closeCalls).toBe(1);
+    expect(observed.disconnected).toEqual([session.id]);
+  });
+
+  it("does not cut off an open dApp after the week, but forgets it once it leaves", async () => {
+    const { session } = await makePairing();
+    await reconnect({ ...session, createdAt: Date.now() - 7 * DAY + HOUR });
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    socket.handlers.onReconnected(["dapp"]);
+
+    await jest.advanceTimersByTimeAsync(3 * HOUR);
+    expect(socket.closeCalls).toBe(0);
+    leaves(socket);
+    await jest.advanceTimersByTimeAsync(4 * MINUTE);
+    await letItEnd();
+
+    expect(socket.closeCalls).toBe(1);
+  });
+
+  it("does not take a dApp back after the day, before the clock has ended the pairing", async () => {
+    const pairing = await makePairing();
+    const { observed } = await reconnect(pairing.session);
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    socket.handlers.onReconnected(["dapp"]);
+    await jest.advanceTimersByTimeAsync(MINUTE / 2);
+    leaves(socket);
+    await jest.advanceTimersByTimeAsync(DAY);
+    expect(socket.closeCalls).toBe(0);
+
+    comesBack(socket);
+    await deliverEncrypted(pairing, socket, asks);
+    await letItEnd();
+
+    expect(socket.closeCalls).toBe(1);
+    expect(observed.pending).toEqual([]);
+    expect(SessionStore.get(pairing.session.id)).toBeNull();
+  });
+
+  it.each([
+    ["without an approved account", NO_ACCOUNT],
+    [
+      "with a dApp that never said who it is",
+      {
+        ...NO_ACCOUNT,
+        originatorInfoReceived: false,
+        dappInfo: { ...PENDING_DAPP_INFO },
+      },
+    ],
+  ])("ends a pairing %s after the 90 s as before", async (_what, without) => {
+    const { session } = await makePairing();
+    await reconnect({ ...session, ...without });
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    leaves(socket);
+
+    await jest.advanceTimersByTimeAsync(90_000);
+    await letItEnd();
+
+    expect(socket.closeCalls).toBe(1);
+    expect(SessionStore.get(session.id)).toBeNull();
+  });
+
+  it("sends nothing when the dApp comes back, and counts the day again from when it leaves", async () => {
+    const { session } = await makePairing();
+    const { service, observed } = await reconnect(session);
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    leaves(socket);
+    await jest.advanceTimersByTimeAsync(3 * HOUR);
+
+    comesBack(socket);
+    expect(observed.activeSessions[0]?.dappPresent).toBe(true);
+    expect(countdowns(service).size).toBe(0);
+    await jest.advanceTimersByTimeAsync(23 * HOUR);
+    leaves(socket);
+    await jest.advanceTimersByTimeAsync(23 * HOUR);
+
+    expect(SessionStore.get(session.id)).not.toBeNull();
+    expect(socket.sent).toEqual([]);
+  });
+
+  it("lets a signing request of a dApp that came back wait for somebody's answer", async () => {
+    const pairing = await makePairing();
+    const { observed } = await reconnect(pairing.session);
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    leaves(socket);
+    await jest.advanceTimersByTimeAsync(3 * HOUR);
+    comesBack(socket);
+
+    await deliverEncrypted(pairing, socket, asks);
+    jest.useRealTimers();
+    await waitFor(() => observed.pending.length === 1);
+    await settle();
+
+    expect(socket.sent).toEqual([]);
+  });
+
+  it("tells the page that the dApp left, and counts from its first goodbye", async () => {
+    const { session } = await makePairing();
+    const { observed } = await reconnect(session);
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    socket.handlers.onReconnected(["dapp"]);
+    await jest.advanceTimersByTimeAsync(MINUTE / 2);
+    const leftAt = Date.now();
+
+    leaves(socket);
+    expect(observed.activeSessions[0]).toMatchObject({
+      dappPresent: false,
+      dappSeenAt: leftAt,
+    });
+    await jest.advanceTimersByTimeAsync(MINUTE);
+    leaves(socket);
+
+    expect(observed.activeSessions[0]?.dappSeenAt).toBe(leftAt);
+  });
+
+  it("closes an approval nobody waits for after 10 minutes, and keeps the pairing", async () => {
+    const pairing = await makePairing();
+    const id = pairing.session.id;
+    const { service, observed } = await reconnect(pairing.session);
+    const socket = firstSocket();
+    service.setHandlers({
+      onSessionsChanged: () => undefined,
+      onPendingRequest: (request) => observed.pending.push(request),
+      onSessionConnected: () => undefined,
+      onSessionDisconnected: (sessionId) => {
+        observed.disconnected.push(sessionId);
+        observed.pending = [];
+      },
+      hasPendingApprovalsForChannel: () => observed.pending.length > 0,
+    });
+    await deliverEncrypted(pairing, socket, asks);
+    await waitFor(() => observed.pending.length === 1);
+    jest.useFakeTimers();
+    leaves(socket);
+
+    await jest.advanceTimersByTimeAsync(10 * MINUTE - 1);
+    expect(observed.pending).toHaveLength(1);
+    await jest.advanceTimersByTimeAsync(90_000);
+
+    expect(observed.pending).toEqual([]);
+    expect(observed.disconnected).toEqual([id]);
+    expect(SessionStore.get(id)).not.toBeNull();
+    // An answer that arrives now has no request left to answer.
+    service.approveRequest(id, 7, "0xabc");
+    await letItEnd();
+    expect(socket.sent).toEqual([]);
+  });
+
+  it("waits for five dApps at most: the one away the longest ends, one that is here never does", async () => {
+    const away = await Promise.all(
+      [6, 1, 5, 2, 4, 3].map(async (hours) => {
+        const { session } = await makePairing();
+        return lastThere(session, hours * HOUR);
+      }),
+    );
+    const here = lastThere((await makePairing()).session, 20 * HOUR);
+    for (const session of away) SessionStore.save(session);
+    await reconnect(here);
+    jest.useFakeTimers();
+    for (const socket of mockSocketClientInstances) {
+      socket.handlers.onReconnected(
+        socket.joinCalls.includes(here.id) ? ["dapp"] : [],
+      );
+    }
+
+    await jest.advanceTimersByTimeAsync(90_000);
+    await letItEnd();
+
+    const left = SessionStore.getAll().map((session) => session.id);
+    const longestAway = away[0]?.id;
+    expect(left).toHaveLength(6);
+    expect(left).toContain(here.id);
+    expect(left).not.toContain(longestAway);
+    expect(
+      mockSocketClientInstances
+        .filter((socket) => socket.closeCalls > 0)
+        .map((socket) => socket.joinCalls[0]),
+    ).toEqual([longestAway]);
+  });
+
+  it("starts the grace again after a stay in the background, where the countdown was stopped", async () => {
+    const { session } = await makePairing();
+    const { service } = await reconnect(session);
+    const socket = firstSocket();
+    leaves(socket);
+    service.clearAllDappLeaveTimeouts();
+    expect(countdowns(service).size).toBe(0);
+
+    // Back within the check interval, and back later with a live socket.
+    service["lastResumeCheckAt"].set(session.id, Date.now());
+    await service.reconnectAll();
+    expect(countdowns(service).has(session.id)).toBe(true);
+
+    service.clearAllDappLeaveTimeouts();
+    jest.spyOn(Date, "now").mockReturnValue(Date.now() + MINUTE);
+    await service.reconnectAll();
+    expect(socket.probeCalls).toBe(1);
+    expect(countdowns(service).has(session.id)).toBe(true);
+
+    // Nothing to count for a dApp that is there.
+    comesBack(socket);
+    jest.spyOn(Date, "now").mockReturnValue(Date.now() + 2 * MINUTE);
+    await service.reconnectAll();
+    expect(countdowns(service).size).toBe(0);
+  });
+
+  const rosters: [string, ("dapp" | "wallet")[] | null][] = [
+    ["is back", ["dapp"]],
+    ["is still away", []],
+    ["cannot be seen, for want of a roster", null],
+  ];
+  it.each(rosters)(
+    "ends it over the new connection when the device slept through the end and the dApp %s",
+    async (_what, roster) => {
+      const pairing = await makePairing();
+      const { observed } = await reconnect(pairing.session);
+      const socket = firstSocket();
+      jest.useFakeTimers();
+      leaves(socket);
+      await jest.advanceTimersByTimeAsync(2 * MINUTE);
+
+      // Timers stand still in a sleeping device, the clock does not.
+      jest.setSystemTime(Date.now() + 30 * HOUR);
+      await jest.advanceTimersByTimeAsync(MINUTE);
+      // The old connection can be dead by now without knowing it.
+      expect(socket.closeCalls).toBe(0);
+
+      socket.handlers.onDisconnected("ping timeout");
+      await deliverEncrypted(pairing, socket, asks);
+      socket.handlers.onReconnected(roster);
+      await letItEnd();
+
+      expect(socket.closeCalls).toBe(1);
+      expect(observed.pending).toEqual([]);
+      expect(SessionStore.get(pairing.session.id)).toBeNull();
+    },
+  );
+
+  it("tells a dApp whose message comes after the day that the pairing is over", async () => {
+    const pairing = await makePairing();
+    const { observed } = await reconnect(pairing.session);
+    const socket = firstSocket();
+    socket.handlers.onReconnected(["dapp"]);
+    // Between two that are both there, only a clock that was changed does this.
+    jest.spyOn(Date, "now").mockReturnValue(Date.now() + DAY);
+
+    await deliverEncrypted(pairing, socket, asks);
+    await waitFor(() => SessionStore.get(pairing.session.id) === null);
+
+    expect(socket.closeCalls).toBe(1);
+    expect(observed.pending).toEqual([]);
+  });
+
+  it("says nothing but goodbye in a channel it comes back to after the day", async () => {
+    const pairing = await makePairing();
+    const { service } = await reconnect(pairing.session);
+    const socket = firstSocket();
+    socket.connected = false;
+    jest.spyOn(Date, "now").mockReturnValue(Date.now() + DAY);
+    // Answered on screen in the moment before the connection is back.
+    approveTracked(service, pairing.session.id, 1, "0xhash");
+    await settle();
+
+    socket.connected = true;
+    socket.handlers.onReconnected(["dapp"]);
+    await waitFor(() => SessionStore.get(pairing.session.id) === null);
+
+    const said = await Promise.all(
+      socket.sent.map((sent) => decryptWalletFrame(pairing, sent)),
+    );
+    expect(said).toEqual([{ type: MessageType.TERMINATE }]);
+    // Not even tried.
+    await settle();
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it("does the same with a pairing made since the wallet started", async () => {
+    const connection = await makeConnectionUri();
+    mockJoinResult.channelPublicKey = connection.publicKey;
+    const service = new DAppConnectService();
+    services.push(service);
+    await service.handleConnectionURI(connection.uri);
+    const socket = firstSocket();
+    const sent = socket.sent.length;
+    jest.spyOn(Date, "now").mockReturnValue(Date.now() + DAY);
+
+    socket.handlers.onReconnected(["dapp"]);
+    await waitFor(() => socket.closeCalls === 1);
+
+    expect(socket.sent).toHaveLength(sent);
+  });
+
+  it("ends it at the second look after a sleep when the connection lived on", async () => {
+    const { session } = await makePairing();
+    await reconnect(session);
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    leaves(socket);
+    await jest.advanceTimersByTimeAsync(2 * MINUTE);
+
+    jest.setSystemTime(Date.now() + 30 * HOUR);
+    await jest.advanceTimersByTimeAsync(2 * MINUTE);
+    await letItEnd();
+
+    expect(socket.closeCalls).toBe(1);
+  });
+
+  const wakeUps: [string, (socket: MockSocketInstance) => void | Promise<void>][] = [
+    [
+      "the lost connection comes to light first",
+      (socket) => {
+        socket.handlers.onDisconnected("ping timeout");
+      },
+    ],
+    [
+      "the wallet's clock runs first",
+      async (socket) => {
+        socket.probeAnswers = false;
+        await jest.advanceTimersByTimeAsync(MINUTE);
+        socket.handlers.onDisconnected("ping timeout");
+      },
+    ],
+    [
+      "the dApp's goodbye was still on its way",
+      (socket) => {
+        leaves(socket);
+        socket.handlers.onDisconnected("ping timeout");
+      },
+    ],
+  ];
+  it.each(wakeUps)(
+    "counts from before a sleep the dApp was there for, when %s",
+    async (_what, wakesUp) => {
+      const { session } = await makePairing();
+      const id = session.id;
+      await reconnect(session);
+      const socket = firstSocket();
+      jest.useFakeTimers();
+      socket.handlers.onReconnected(["dapp"]);
+      await jest.advanceTimersByTimeAsync(2 * HOUR);
+      const asleepAt = Date.now();
+
+      jest.setSystemTime(asleepAt + 20 * HOUR);
+      await wakesUp(socket);
+      socket.handlers.onReconnected([]);
+
+      expect(seenAt(id)).toBe(asleepAt);
+      await jest.advanceTimersByTimeAsync(4 * HOUR - 2 * MINUTE);
+      expect(SessionStore.get(id)).not.toBeNull();
+      await jest.advanceTimersByTimeAsync(3 * MINUTE);
+      await letItEnd();
+      expect(SessionStore.get(id)).toBeNull();
+    },
+  );
+
+  it("still sees the dApp when only the clock jumped and the connection answers", async () => {
+    const { session } = await makePairing();
+    const { service } = await reconnect(session);
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    socket.handlers.onReconnected(["dapp"]);
+
+    jest.setSystemTime(Date.now() + HOUR);
+    await jest.advanceTimersByTimeAsync(2 * MINUTE);
+
+    expect(service.getActiveSessions()[0]?.dappPresent).toBe(true);
+    expect(Date.now() - (seenAt(session.id) ?? 0)).toBeLessThan(MINUTE);
+    expect(socket.forceReconnectCalls).toBe(0);
+  });
+
+  it.each([
+    ["opens a fresh connection when the old one does not answer", true, 1],
+    ["leaves one alone that is coming back by itself", false, 0],
+  ])("after a sleep %s", async (_what, joined, fresh) => {
+    const { session } = await makePairing();
+    const { service } = await reconnect(session);
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    socket.handlers.onReconnected(["dapp"]);
+
+    socket.probeAnswers = false;
+    socket.joined = joined;
+    jest.setSystemTime(Date.now() + HOUR);
+    await jest.advanceTimersByTimeAsync(MINUTE);
+
+    expect(socket.forceReconnectCalls).toBe(fresh);
+    expect(service.getActiveSessions()[0]?.dappPresent).toBe(false);
+  });
+
+  it.each<[string, (service: DAppConnectService, id: string) => Promise<void>]>([
+    [
+      "hears that the dApp left",
+      () => {
+        leaves(firstSocket());
+        return Promise.resolve();
+      },
+    ],
+    [
+      "has a new connection, without the dApp",
+      async (service, id) => {
+        service["connections"].delete(id);
+        mockJoinResult.participants = [];
+        await service.reconnectAll();
+      },
+    ],
+  ])("does not go by the old connection's answer when it %s meanwhile", async (_what, happens) => {
+    const { session } = await makePairing();
+    const { service } = await reconnect(session);
+    const socket = firstSocket();
+    socket.handlers.onReconnected(["dapp"]);
+    let answer: (alive: boolean) => void = () => undefined;
+    const client = service["connections"].get(session.id)?.socketClient;
+    if (!client) throw new Error("Expected a live connection");
+    jest.spyOn(client, "probe").mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    jest.spyOn(Date, "now").mockReturnValue(Date.now() + HOUR);
+    service["presenceTick"]();
+
+    await happens(service, session.id);
+    answer(true);
+    await settle();
+
+    expect(service.getActiveSessions()[0]?.dappPresent).toBe(false);
+    expect(countdowns(service).has(session.id)).toBe(true);
+  });
+
+  it("sees a dApp that is back right after a sleep, before the clock has run", async () => {
+    const { session } = await makePairing();
+    const { service } = await reconnect(session);
+    const socket = firstSocket();
+    jest.useFakeTimers();
+    socket.handlers.onReconnected(["dapp"]);
+    await jest.advanceTimersByTimeAsync(MINUTE);
+
+    jest.setSystemTime(Date.now() + HOUR);
+    socket.handlers.onDisconnected("ping timeout");
+    socket.handlers.onReconnected(["dapp"]);
+    await jest.advanceTimersByTimeAsync(5 * MINUTE);
+
+    expect(service.getActiveSessions()[0]?.dappPresent).toBe(true);
+    expect(seenAt(session.id)).toBe(Date.now());
+  });
+
+  it("notes that the dApp is there when it comes and every minute after that, and nothing else", async () => {
+    const { session } = await makePairing();
+    const id = session.id;
+    const before = Date.now() - 5 * HOUR;
+    const { service } = await reconnect({
+      ...lastThere(session, 5 * HOUR),
+      dappSeenAt: before,
+    });
+    const socket = firstSocket();
+    jest.useFakeTimers();
+
+    // The wallet came back, the dApp did not.
+    socket.handlers.onReconnected([]);
+    await jest.advanceTimersByTimeAsync(HOUR);
+    socket.handlers.onDisconnected("transport close");
+    socket.handlers.onReconnected([]);
+    await service["persistSession"](id);
+    expect(seenAt(id)).toBe(before);
+
+    for (const comes of [
+      () => {
+        socket.handlers.onReconnected(["dapp"]);
+      },
+      () => {
+        comesBack(socket);
+      },
+    ]) {
+      await jest.advanceTimersByTimeAsync(MINUTE / 2);
+      comes();
+      expect(seenAt(id)).toBe(Date.now());
+    }
+    for (let minute = 0; minute < 5; minute++) {
+      await jest.advanceTimersByTimeAsync(MINUTE);
+      expect(Date.now() - (seenAt(id) ?? 0)).toBeLessThan(MINUTE);
+    }
+
+    // The moment it leaves goes along with the next save, and stays.
+    const left = Date.now();
+    leaves(socket);
+    await jest.advanceTimersByTimeAsync(5 * MINUTE);
+    await service["persistSession"](id);
+    expect(seenAt(id)).toBe(left);
+  });
+
+  it("runs its clock only while a dApp is there or remembered", async () => {
+    const { session } = await makePairing();
+    const { service } = await reconnect(session);
+    const socket = firstSocket();
+    expect(service["presenceClock"]).toBeNull();
+    jest.useFakeTimers();
+
+    socket.handlers.onReconnected(["dapp"]);
+    expect(service["presenceClock"]).not.toBeNull();
+    socket.handlers.onDisconnected("transport close");
+    await jest.advanceTimersByTimeAsync(MINUTE);
+    expect(service["presenceClock"]).toBeNull();
+
+    socket.handlers.onReconnected([]);
+    await jest.advanceTimersByTimeAsync(90_000);
+    expect(service["presenceClock"]).not.toBeNull();
+    service.dispose();
+    expect(service["presenceClock"]).toBeNull();
+  });
+
+  it("keeps the pairing when the time cannot be written down", async () => {
+    const { session } = await makePairing();
+    const { service, observed } = await reconnect(session);
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    storage.failNextWrite = new Error("storage is full");
+    firstSocket().handlers.onReconnected(["dapp"]);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(observed.disconnected).toEqual([]);
+    expect(service.getActiveSessions()[0]?.dappPresent).toBe(true);
+    expect(SessionStore.get(session.id)).not.toBeNull();
+  });
+
+  it("forgets a dApp after the grace when the web wallet itself has no account any more", async () => {
+    const { session } = await makePairing();
+    await reconnect(session);
+    const socket = firstSocket();
+    mockedStore.qrlStore.activeAccount.accountAddress = "";
+    jest.useFakeTimers();
+    leaves(socket);
+
+    await jest.advanceTimersByTimeAsync(90_000);
+    await letItEnd();
+
+    expect(socket.closeCalls).toBe(1);
+    expect(SessionStore.get(session.id)).toBeNull();
+  });
+
+  it("reconnects the dApp seen last first", async () => {
+    const pairings = await Promise.all(
+      [3, 1, 2].map(async (hours) => {
+        const { session } = await makePairing();
+        return lastThere(session, hours * HOUR);
+      }),
+    );
+    const last = pairings[2];
+    if (!last) throw new Error("Expected three pairings");
+    for (const session of pairings) SessionStore.save(session);
+
+    await reconnect(last);
+
+    expect(
+      mockSocketClientInstances.map((socket) => socket.joinCalls[0]),
+    ).toEqual([pairings[1]?.id, pairings[2]?.id, pairings[0]?.id]);
+  });
+
+  it("lists whether the dApp is in the channel, and when it was last there", async () => {
+    const { session } = await makePairing();
+    const before = Date.now() - 20 * HOUR;
+    SessionStore.save({
+      ...lastThere(session, 20 * HOUR),
+      dappSeenAt: before,
+    });
+    const service = new DAppConnectService();
+    services.push(service);
+    const listed = (): [boolean, number] | null => {
+      const [only] = service.getActiveSessions();
+      return only ? [only.dappPresent, only.dappSeenAt] : null;
+    };
+
+    // A wallet that just started, before it has reached the relay.
+    expect(listed()).toEqual([false, before]);
+    await service.reconnectAll();
+    const socket = firstSocket();
+    socket.handlers.onReconnected([]);
+    expect(listed()).toEqual([false, before]);
+
+    jest.useFakeTimers();
+    socket.handlers.onReconnected(["dapp"]);
+    await jest.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(listed()).toEqual([true, Date.now()]);
+
+    // The wallet lost its own connection and sees nobody.
+    socket.connected = false;
+    expect(listed()?.[0]).toBe(false);
+  });
+});

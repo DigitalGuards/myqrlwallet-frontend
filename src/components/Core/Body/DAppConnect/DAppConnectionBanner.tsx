@@ -1,6 +1,6 @@
 import { isPendingDAppInfo } from "@/services/dappConnect/dappMetadata";
 /**
- * DApp Connection Banner - Shows active dApp connections status.
+ * DApp Connection Banner - Shows the status of the dApps that are here.
  * Displays as a persistent indicator at the top of the wallet.
  */
 
@@ -98,9 +98,9 @@ function BannerRow({ children }: { children: ReactNode }) {
 const DAppConnectionBanner = observer(() => {
   const { t } = useTranslation("settings");
   const { dappConnectStore } = useStore();
-  const { activeSessions } = dappConnectStore;
+  const { presentSessions } = dappConnectStore;
 
-  if (activeSessions.length === 0) return null;
+  if (presentSessions.length === 0) return null;
 
   return (
     <div className="space-y-1 px-4 pb-2">
@@ -112,7 +112,7 @@ const DAppConnectionBanner = observer(() => {
           }
         }
       `}</style>
-      {activeSessions.map((session) => (
+      {presentSessions.map((session) => (
         <BannerRow key={session.id}>
           <div className="flex items-center gap-2 group-data-[wrap=true]/banner:min-w-0 group-data-[wrap=true]/banner:flex-wrap group-data-[wrap=true]/banner:gap-y-1">
             <DAppPulsingDot status={session.status} />

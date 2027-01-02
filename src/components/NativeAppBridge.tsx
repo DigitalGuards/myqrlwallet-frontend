@@ -540,6 +540,7 @@ const NativeAppBridge: React.FC = () => {
         // starts its arming window again here.
         case "APP_UNLOCKED": {
           rearmApprovalWindow();
+          store.dappConnectStore.onNativeUnlocked();
           break;
         }
 

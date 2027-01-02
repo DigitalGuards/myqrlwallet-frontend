@@ -104,7 +104,9 @@ const mockStore = {
   },
   dappConnectStore: {
     sessionCount: 2,
-    activeSessions: [
+    activeSessions: [{}],
+    rememberedSessions: [],
+    presentSessions: [
       SessionStatus.CONNECTED,
       SessionStatus.RECONNECTING,
       SessionStatus.CONNECTING,

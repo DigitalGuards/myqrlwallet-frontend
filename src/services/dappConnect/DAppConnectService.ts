@@ -32,6 +32,7 @@ import {
   type RelayRoster,
 } from "./SocketClient";
 import { IS_EMBEDDED_BUILD } from "@/utils/embeddedRuntime";
+import { isDesktop } from "@/desktop/bridge";
 import { EMBEDDED_RELAY_URLS } from "@/config/embeddedBuild";
 import { isArray, isRecord } from "@/utils/guards";
 import { RequestHandler } from "./RequestHandler";
@@ -45,6 +46,13 @@ import {
   isQrlAccount,
 } from "./accountBinding";
 import { SessionStore } from "./SessionStore";
+import { openWalletTabs, type TabRequest } from "./walletTabs";
+import {
+  DAPP_REJOIN_GRACE_MS,
+  MAX_REMEMBERED_DAPPS,
+  dappLastSeenAt,
+  isMemoryOver,
+} from "./dappPresence";
 import {
   connectDiagnostic,
   requestClass,
@@ -59,6 +67,7 @@ import {
   type DAppInfo,
   type DAppSession,
   type DeliveryState,
+  type ListedSession,
   type PendingDAppRequest,
   type RedeliveryAck,
   type RelayMessage,
@@ -91,14 +100,23 @@ function dlog(msg: string): void {
 }
 
 export const DEFAULT_RELAY_URL = "https://qrlwallet.com";
-// Grace period before a dApp that left the relay channel is torn down. On a
-// same-device deep-link round trip the dApp's browser tab is suspended while
-// the wallet is foregrounded, so its relay socket drops; the relay buffer
-// (5 min) and channel (30 min) easily outlive that, and the SDK re-joins the
-// same channel on resume. 30s was shorter than a real browser-to-wallet-and-
-// back round trip and tore down recoverable sessions; 90s comfortably covers
-// it without leaving a genuinely-gone dApp "active" for long.
-const DAPP_REJOIN_GRACE_MS = 90000;
+/** How long the relay holds a dApp message, so how old a listed one can be. */
+const RELAY_BUFFER_MS = 5 * 60 * 1000;
+/** How often the wallet notes which dApps are here, and ends the ones away for too long. */
+const PRESENCE_TICK_MS = 60_000;
+/** More than a throttled tab explains. */
+const SLEPT_MS = 3 * PRESENCE_TICK_MS;
+/**
+ * A sleeping device stops the clock that should have moved this time on, its
+ * sockets die, and the wallet learns of both when it wakes. What was true
+ * before the sleep must not read as now, or a dApp that left meanwhile would
+ * be remembered for too long.
+ */
+const sleptSince = (time: number): boolean => Date.now() - time > SLEPT_MS;
+/** How long a tab waits for another one to let go of the pairings. */
+const TAB_RELEASE_WAIT_MS = 3_000;
+/** The other tab gets less: what it lets go of too late, nobody would hold. */
+const TAB_RELEASE_TIME_MS = TAB_RELEASE_WAIT_MS - 500;
 // A foreground flap (Face ID prompt, notification shade) fires reconnectAll
 // repeatedly; a session checked this recently is not checked again.
 const RESUME_CHECK_MIN_INTERVAL_MS = 10000;
@@ -127,6 +145,14 @@ const OFFLINE_OUTBOX_LIMIT = 16;
 
 /** Slowest cadence at which coming online or returning to the tab may retry. */
 const WAKE_RETRY_MIN_INTERVAL_MS = 30_000;
+
+/**
+ * The next tries for stored pairings that did not come back, each counted from
+ * the one before. The relay refuses a second wallet socket while it holds that
+ * of the page that was here before: for a moment when it was closed, and for
+ * up to 45 seconds when it vanished without a word.
+ */
+const RESTORE_RETRY_MS = [1_000, 5_000, 45_000];
 const TERMINATE_SEND_TIMEOUT_MS = 800;
 import { profileStorageKey } from '@/config/runtimeProfile';
 
@@ -365,7 +391,10 @@ class SessionOwnership {
   private releaseLock: (() => void) | null = null;
   private acquiring: Promise<boolean> | null = null;
 
-  async acquire(channelId: string): Promise<boolean> {
+  /** With `waitMs` another tab gets that long to release the lock. */
+  async acquire(channelId: string, waitMs = 0): Promise<boolean> {
+    // A look under way answers at once, so it cannot stand in for the wait.
+    if (waitMs > 0) await this.acquiring;
     if (this.channels.has(channelId)) return true;
     if (this.releaseLock) {
       this.channels.add(channelId);
@@ -377,7 +406,7 @@ class SessionOwnership {
       return false;
     }
 
-    this.acquiring ??= this.acquireGlobalLock().finally(() => {
+    this.acquiring ??= this.acquireGlobalLock(waitMs).finally(() => {
       this.acquiring = null;
     });
     const acquired = await this.acquiring;
@@ -389,7 +418,12 @@ class SessionOwnership {
     return this.channels.has(channelId);
   }
 
-  private async acquireGlobalLock(): Promise<boolean> {
+  /** This tab holds the lock, for whichever channel. */
+  get isHeld(): boolean {
+    return this.releaseLock !== null;
+  }
+
+  private async acquireGlobalLock(waitMs: number): Promise<boolean> {
     if (this.releaseLock) return true;
 
     let resolveAcquired: (acquired: boolean) => void = () => undefined;
@@ -402,12 +436,15 @@ class SessionOwnership {
     });
     let callbackRan = false;
     const didCallbackRun = (): boolean => callbackRan;
+    const waitOver = waitMs > 0 ? AbortSignal.timeout(waitMs) : null;
 
     try {
       void navigator.locks
         .request(
           SESSION_LOCK_NAME,
-          { mode: "exclusive", ifAvailable: true },
+          waitOver
+            ? { mode: "exclusive", signal: waitOver }
+            : { mode: "exclusive", ifAvailable: true },
           (lock) => {
             callbackRan = true;
             if (!lock) {
@@ -421,6 +458,7 @@ class SessionOwnership {
         )
         .catch((err: unknown) => {
           if (!didCallbackRun()) resolveAcquired(false);
+          if (waitOver?.aborted) return;
           logger.error(
             "[DAppConnect] Failed to acquire session ownership lock:",
             err,
@@ -439,6 +477,11 @@ class SessionOwnership {
 
   release(channelId: string): void {
     if (!this.channels.delete(channelId) || this.channels.size > 0) return;
+    this.releaseAll();
+  }
+
+  releaseAll(): void {
+    this.channels.clear();
     const release = this.releaseLock;
     this.releaseLock = null;
     release?.();
@@ -564,6 +607,14 @@ interface ActiveConnection {
   // chain. Null until the handshake completes, and on a restored record
   // written before the wallet kept it.
   chainId: string | null;
+  /**
+   * Where the dApp is. `here`: in the channel. `left`: away, its grace running.
+   * `remembered`: away for longer, kept for its return. Null while the wallet
+   * does not know: before the relay has said, and after its own socket dropped.
+   */
+  dappPlace: "here" | "left" | "remembered" | null;
+  /** When the dApp was last in the channel. See DAppSession.dappSeenAt. */
+  dappSeenAt: number;
 }
 
 type ServiceEventHandler = {
@@ -599,6 +650,9 @@ export class DAppConnectService {
   private connections = new Map<string, ActiveConnection>();
   private readonly ownership = new SessionOwnership();
   private dappLeaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Runs while a dApp is here or remembered. See presenceTick. */
+  private presenceClock: ReturnType<typeof setInterval> | null = null;
+  private presenceTickAt = 0;
   private lastResumeCheckAt = new Map<string, number>();
   // Channels with an in-flight teardown, so concurrent disconnectSession()
   // calls for the same channel collapse to one run (the per-call guard alone
@@ -622,6 +676,8 @@ export class DAppConnectService {
     Map<string, PendingRestrictedRequestState>
   >();
   private reconnectInFlight: Promise<void> | null = null;
+  private restoreRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private restoreRetries = 0;
   /** The first-validation wait runs once per page load. */
   private accountStateWaitDone = false;
   /**
@@ -641,18 +697,29 @@ export class DAppConnectService {
   private readonly unsubscribeWalletEpoch: () => void;
   private readonly unbindWakeRetry: () => void;
   private lastWakeRetryAt = 0;
+  private readonly otherTabs = openWalletTabs((request) => {
+    this.answerOtherTab(request);
+  });
+  private readonly unwatchStore: () => void;
 
   constructor() {
     this.unsubscribeWalletEpoch = subscribeWalletEpoch((epoch) => {
       this.handleWalletEpochAdvance(epoch);
     });
     this.unbindWakeRetry = this.bindWakeRetry();
+    this.unwatchStore = SessionStore.watchOtherTabs(() => {
+      this.handlers?.onSessionsChanged();
+    });
   }
 
   /** Release only the cross-tab listener; callers should disconnect first. */
   dispose(): void {
     this.unsubscribeWalletEpoch();
     this.unbindWakeRetry();
+    this.unwatchStore();
+    this.otherTabs?.close();
+    this.stopPresenceClock();
+    this.stopRestoreRetry();
   }
 
   /**
@@ -661,8 +728,9 @@ export class DAppConnectService {
    * A session kept after the relay refused reconnection otherwise waits for a
    * reload, which on desktop and on a pinned browser tab can be days. Coming
    * back online and returning to the tab are the two moments that refusal is
-   * most likely over. Rate limited, and skipped while every stored session is
-   * already live, so a tab switch costs nothing in the normal case.
+   * most likely over. A socket that is down waits for its next attempt no
+   * longer then either. Rate limited, and skipped while every stored session
+   * is already live, so a tab switch costs nothing in the normal case.
    */
   private bindWakeRetry(): () => void {
     if (typeof window === "undefined" || typeof document === "undefined") {
@@ -670,14 +738,17 @@ export class DAppConnectService {
     }
     const retry = (): void => {
       if (document.visibilityState === "hidden") return;
-      const offline = SessionStore.getAll().some(
-        (session) => !this.connections.has(session.id),
-      );
+      const offline = SessionStore.getAll().some((session) => {
+        const conn = this.connections.get(session.id);
+        return conn === undefined || !conn.socketClient.isConnected();
+      });
       if (!offline) return;
       const now = Date.now();
       if (now - this.lastWakeRetryAt < WAKE_RETRY_MIN_INTERVAL_MS) return;
       this.lastWakeRetryAt = now;
-      void this.reconnectAll().catch((err: unknown) =>
+      // The tab that had the pairings still holds the lock for a moment when
+      // it is its closing that brought this one to the front.
+      void this.reconnectAll(TAB_RELEASE_WAIT_MS).catch((err: unknown) =>
         {
           logger.error("[DAppConnect] wake retry failed:", err);
         },
@@ -779,6 +850,7 @@ export class DAppConnectService {
       dlog(`URI parse failed: ${msg}`);
       return { success: false, error: msg };
     }
+    let tookOver = false;
     try {
       if (!this.isEpochCurrent(operationEpoch)) {
         return {
@@ -799,11 +871,14 @@ export class DAppConnectService {
     }
 
     if (!(await this.ownership.acquire(channelId))) {
-      return {
-        success: false,
-        error:
-          "This QRL Connect session is active in another wallet tab, or this browser cannot safely lock it",
-      };
+      tookOver = await this.takeOver(channelId);
+      if (!tookOver) {
+        return {
+          success: false,
+          error:
+            "This QRL Connect session is active in another wallet tab, or this browser cannot safely lock it",
+        };
+      }
     }
     if (!this.isEpochCurrent(operationEpoch)) {
       this.ownership.release(channelId);
@@ -867,15 +942,7 @@ export class DAppConnectService {
       },
       onDisconnected: (reason) => {
         dlog(`Socket disconnected: ${reason}`);
-        // A countdown only means something while this wallet can see the
-        // dApp. The rejoin roster re-arms it; one left running would fire on
-        // resume before that roster arrives and reap a live pairing.
-        this.clearDappLeaveTimeout(channelId);
-        this.updateLiveSessionStatus(
-          channelId,
-          socketClient,
-          SessionStatus.RECONNECTING,
-        );
+        this.handleSocketDropped(channelId, socketClient);
       },
       onReconnectAbandoned: () => {
         this.handleReconnectAbandoned(channelId);
@@ -888,7 +955,7 @@ export class DAppConnectService {
         const conn = this.connections.get(channelId);
         if (!conn || conn.socketClient !== socketClient || !conn.cryptoUsable)
           return;
-        this.applyJoinRoster(channelId, participants);
+        if (!this.applyJoinRoster(channelId, participants)) return;
         if (conn.keyExchange.areKeysExchanged()) {
           this.updateLiveSessionStatus(
             channelId,
@@ -933,6 +1000,9 @@ export class DAppConnectService {
       originatedViaDeepLink: origin === "deeplink",
       walletEpoch: operationEpoch,
       chainId: null,
+      dappPlace: null,
+      // A code is scanned while its dApp is showing it.
+      dappSeenAt: Date.now(),
     };
     this.connections.set(channelId, connection);
     this.handlers?.onSessionsChanged();
@@ -1045,6 +1115,8 @@ export class DAppConnectService {
     }
     } finally {
       zeroize(parsed.cap);
+      // The other tab's pairings came along, and nobody else waits for them now.
+      if (tookOver) void this.reconnectAll();
     }
   }
 
@@ -1196,6 +1268,7 @@ export class DAppConnectService {
                 last: conn.delivery.last,
               },
             }),
+        dappSeenAt: conn.dappSeenAt,
       };
       if (
         !this.isCurrentConnection(channelId, conn) ||
@@ -1233,13 +1306,25 @@ export class DAppConnectService {
     const conn = this.connections.get(channelId);
     if (!conn || !conn.cryptoUsable || !this.isEpochCurrent(conn.walletEpoch))
       return;
+    if (isMemoryOver(conn.dappSeenAt)) {
+      // Too late for this pairing. The list of a rejoin comes before the
+      // roster, which ends it.
+      if (!fromList) this.endStaleSession(channelId);
+      return;
+    }
     // A live frame shows the dApp is present. A frame listed by a redelivery
     // join is old by definition and says nothing about presence: the roster
     // that came with the same answer is the truth.
     const redelivered = fromList && readDeliveryStamp(data) !== null;
     // A frame the wallet will only consume says nothing about presence either.
-    if (!redelivered && !isConsumeOnlyFrame(data, channelId)) {
-      this.clearDappLeaveTimeout(channelId);
+    if (redelivered) {
+      // It does show that the dApp was there while the relay still held it.
+      conn.dappSeenAt = Math.max(
+        conn.dappSeenAt,
+        Date.now() - RELAY_BUFFER_MS,
+      );
+    } else if (!isConsumeOnlyFrame(data, channelId)) {
+      this.noteDappHere(conn);
     }
     if (
       !fromList &&
@@ -2050,7 +2135,8 @@ export class DAppConnectService {
   /**
    * Tell the native app a pairing is gone so its dApp connections screen
    * stops listing it. Every path that removes a stored session has to call
-   * this; the native list has no other way to learn about it.
+   * this: the list of pairings, which the app gets as well (DAPP_PAIRINGS),
+   * does not say who ended one.
    */
   private notifyNativeDisconnected(channelId: string, explicit: boolean): void {
     if (isInNativeApp()) {
@@ -2070,6 +2156,7 @@ export class DAppConnectService {
       dlog(
         `Cannot disconnect ${channelId}; another wallet tab owns QRL Connect`,
       );
+      if (explicit) this.otherTabs?.ask({ type: "disconnect", channelId });
       return false;
     }
     const active = this.connections.get(channelId);
@@ -2371,18 +2458,50 @@ export class DAppConnectService {
     return teardown.success;
   }
 
-  getActiveSessions(): DAppSession[] {
-    return SessionStore.getAll();
+  /** Every stored pairing, whether its dApp is there or not. */
+  getActiveSessions(): ListedSession[] {
+    return SessionStore.getAll().map((session) => {
+      const conn = this.connections.get(session.id);
+      return {
+        ...session,
+        dappSeenAt: conn?.dappSeenAt ?? dappLastSeenAt(session),
+        dappPresent: conn !== undefined && this.seesDapp(conn),
+      };
+    });
   }
 
   /**
-   * Reconnect all stored sessions (called on app launch / foreground).
+   * Reconnect all stored sessions (called on app launch / foreground). Another
+   * tab that holds them gets `waitMs` to let go.
    */
-  reconnectAll(): Promise<void> {
-    this.reconnectInFlight ??= this.reconnectStoredSessions().finally(() => {
-      this.reconnectInFlight = null;
-    });
+  reconnectAll(waitMs = 0): Promise<void> {
+    this.stopRestoreRetry();
+    this.restoreRetries = 0;
+    return this.restoreSessions(waitMs);
+  }
+
+  private restoreSessions(waitMs = 0): Promise<void> {
+    this.reconnectInFlight ??= this.reconnectStoredSessions(waitMs).finally(
+      () => {
+        this.reconnectInFlight = null;
+      },
+    );
     return this.reconnectInFlight;
+  }
+
+  private scheduleRestoreRetry(): void {
+    const delay = RESTORE_RETRY_MS[this.restoreRetries];
+    if (delay === undefined || this.restoreRetryTimer !== null) return;
+    this.restoreRetries += 1;
+    this.restoreRetryTimer = setTimeout(() => {
+      this.restoreRetryTimer = null;
+      void this.restoreSessions();
+    }, delay);
+  }
+
+  private stopRestoreRetry(): void {
+    if (this.restoreRetryTimer !== null) clearTimeout(this.restoreRetryTimer);
+    this.restoreRetryTimer = null;
   }
 
   /**
@@ -2412,7 +2531,7 @@ export class DAppConnectService {
     }
   }
 
-  private async reconnectStoredSessions(): Promise<void> {
+  private async reconnectStoredSessions(waitMs: number): Promise<void> {
     dlog(`reconnectAll called`);
     // Before the epoch is captured and before the maintenance lock is taken: a
     // logout or identity change during the wait ends in no reconnect for the
@@ -2420,21 +2539,27 @@ export class DAppConnectService {
     await this.awaitFirstAccountState();
     const operationEpoch = this.walletEpoch;
     if (!this.isEpochCurrent(operationEpoch)) return;
-    if (!(await this.ownership.acquire(STORE_MAINTENANCE_CHANNEL))) {
+    if (!(await this.ownership.acquire(STORE_MAINTENANCE_CHANNEL, waitMs))) {
       dlog(
         "Skipping session migration/reconnect; another wallet tab owns QRL Connect",
       );
+      // The relay was not asked, so the next return to this tab may try at once.
+      this.lastWakeRetryAt = 0;
       this.handlers?.onSessionsChanged();
       return;
     }
 
+    let incomplete = false;
     try {
       this.assertEpochCurrent(operationEpoch);
       // Physical deletion happens only while this tab holds the global lock.
       // This removes pre-PQP3 raw-key records even when there are no v4 sessions,
       // while getAll() remains a safe, side-effect-free UI read.
       SessionStore.prune(operationEpoch);
-      const sessions = SessionStore.getAll();
+      // One after the other, so the dApp most likely to be waiting goes first.
+      const sessions = SessionStore.getAll().sort(
+        (a, b) => dappLastSeenAt(b) - dappLastSeenAt(a),
+      );
       const storedIds = new Set(sessions.map((session) => session.id));
       for (const channelId of this.lastResumeCheckAt.keys()) {
         if (!storedIds.has(channelId)) this.lastResumeCheckAt.delete(channelId);
@@ -2467,6 +2592,13 @@ export class DAppConnectService {
 
         try {
           this.assertEpochCurrent(operationEpoch);
+          if (isMemoryOver(dappLastSeenAt(session))) {
+            // Joins the channel only to close it, and reads nothing there.
+            if (!(await this.disconnectSession(session.id, true, "stale"))) {
+              incomplete = true;
+            }
+            continue;
+          }
           const restored = await KeyExchange.sessionFromPersisted(
             session.keyExchange,
           );
@@ -2496,12 +2628,7 @@ export class DAppConnectService {
                 dlog(`Reconnected to relay for ${session.dappInfo.name}`);
               },
             onDisconnected: () => {
-              this.clearDappLeaveTimeout(session.id);
-              this.updateLiveSessionStatus(
-                session.id,
-                socketClient,
-                SessionStatus.RECONNECTING,
-              );
+              this.handleSocketDropped(session.id, socketClient);
             },
             onReconnectAbandoned: () => {
               this.handleReconnectAbandoned(session.id);
@@ -2510,7 +2637,7 @@ export class DAppConnectService {
               this.handleReconnectAbandoned(session.id);
             },
             onReconnected: (participants) => {
-              this.applyJoinRoster(session.id, participants);
+              if (!this.applyJoinRoster(session.id, participants)) return;
               if (keyExchange.areKeysExchanged()) {
                 this.updateLiveSessionStatus(
                   session.id,
@@ -2555,6 +2682,8 @@ export class DAppConnectService {
             originatedViaDeepLink: false,
             walletEpoch: operationEpoch,
             chainId: session.chainId ?? null,
+            dappPlace: null,
+            dappSeenAt: dappLastSeenAt(session),
           });
 
           // Same as the fresh-scan path: connect() resolves only after the
@@ -2609,6 +2738,7 @@ export class DAppConnectService {
             session.id,
             err,
           );
+          incomplete = true;
           // The connection was added to this.connections before the join; if the
           // join failed (e.g. transient network), tear it down so a later
           // reconnectAll can retry. Left in place it would be skipped on every
@@ -2641,6 +2771,7 @@ export class DAppConnectService {
       logger.error("[DAppConnect] Failed to prune persisted sessions:", err);
     } finally {
       this.ownership.release(STORE_MAINTENANCE_CHANNEL);
+      if (incomplete) this.scheduleRestoreRetry();
       this.handlers?.onSessionsChanged();
     }
   }
@@ -2666,13 +2797,17 @@ export class DAppConnectService {
       lastCheck !== undefined &&
       now - lastCheck < RESUME_CHECK_MIN_INTERVAL_MS
     ) {
+      this.rearmDappLeaveTimeout(conn);
       return true;
     }
     this.lastResumeCheckAt.set(channelId, now);
 
     const client = conn.socketClient;
     if (client.isConnected() && client.isJoined()) {
-      if (await client.probe()) return true;
+      if (await client.probe()) {
+        this.rearmDappLeaveTimeout(conn);
+        return true;
+      }
       this.assertEpochCurrent(operationEpoch);
       if (this.connections.get(channelId) !== conn) return true;
       dlog(`Probe failed for ${channelId}; forcing a fresh transport`);
@@ -2681,8 +2816,9 @@ export class DAppConnectService {
       return true;
     }
     if (client.willReconnect() && !client.isConnected()) {
-      // socket.io is already retrying with its own backoff.
+      // It is retrying, but somebody is looking at the wallet now.
       this.clearDappLeaveTimeout(channelId);
+      client.reconnectNow();
       return true;
     }
     if (client.isConnected()) {
@@ -2706,19 +2842,203 @@ export class DAppConnectService {
    * Re-derive the dApp-leave timer from the relay's roster after a join. An
    * absent dApp gets the normal grace (contract 4.5); a present one needs no
    * timer. A relay that sent no roster leaves the timers as they are.
+   * False when the two have not met for so long that the pairing ends.
    */
   private applyJoinRoster(
     channelId: string,
     participants: RelayRoster | null | undefined,
-  ): void {
-    if (!participants) return;
-    if (participants.includes("dapp")) {
-      this.clearDappLeaveTimeout(channelId);
-      return;
+  ): boolean {
+    const conn = this.connections.get(channelId);
+    if (!conn) return false;
+    if (isMemoryOver(conn.dappSeenAt)) {
+      this.endStaleSession(channelId);
+      return false;
     }
-    if (!this.dappLeaveTimers.has(channelId)) {
+    if (participants?.includes("dapp")) {
+      this.noteDappHere(conn);
+      this.saveDappSeen(conn);
+    } else if (participants && !this.dappLeaveTimers.has(channelId)) {
       this.scheduleDappLeaveTimeout(channelId);
     }
+    return true;
+  }
+
+  /** The dApp is in the channel, so no countdown runs for it. */
+  private noteDappHere(conn: ActiveConnection): void {
+    this.clearDappLeaveTimeout(conn.channelId);
+    if (conn.dappPlace === "here") return;
+    conn.dappPlace = "here";
+    conn.dappSeenAt = Date.now();
+    this.startPresenceClock();
+    this.handlers?.onSessionsChanged();
+  }
+
+  private startPresenceClock(): void {
+    if (this.presenceClock !== null) return;
+    this.presenceTickAt = Date.now();
+    this.presenceClock = setInterval(() => {
+      this.presenceTick();
+    }, PRESENCE_TICK_MS);
+  }
+
+  private stopPresenceClock(): void {
+    if (this.presenceClock !== null) clearInterval(this.presenceClock);
+    this.presenceClock = null;
+  }
+
+  private presenceTick(): void {
+    // A socket that died in a sleep can still look alive, and an ending over it
+    // would fail. The first tick after one ends nothing; the rejoin does.
+    const justWoke = sleptSince(this.presenceTickAt);
+    this.presenceTickAt = Date.now();
+    const conns = [...this.connections.values()];
+    const here = conns.filter((conn) => conn.dappPlace === "here");
+    const remembered = conns.filter((conn) => conn.dappPlace === "remembered");
+    for (const conn of here) {
+      if (sleptSince(conn.dappSeenAt)) {
+        conn.dappPlace = null;
+        void this.findDappAgain(conn);
+      } else this.saveDappSeen(conn);
+    }
+    for (const conn of remembered) {
+      const over =
+        isMemoryOver(conn.dappSeenAt) ||
+        // Made a week ago: the store has dropped it.
+        SessionStore.get(conn.channelId) === null;
+      if (!justWoke && over) this.endStaleSession(conn.channelId);
+    }
+    if (here.length + remembered.length === 0) this.stopPresenceClock();
+  }
+
+  /**
+   * The dApp was there when the clock stood still for a while. After a sleep
+   * the socket is dead. After slowed timers, or a clock that was set, it is
+   * not, and it has brought every leave there was. So a socket that answers
+   * means that the dApp is still there; any other makes room for a fresh one,
+   * whose rejoin brings the roster.
+   */
+  private async findDappAgain(conn: ActiveConnection): Promise<void> {
+    const answers = await conn.socketClient.probe();
+    // The relay's own news came first, or this connection was replaced.
+    if (
+      conn.dappPlace !== null ||
+      this.connections.get(conn.channelId) !== conn
+    ) {
+      return;
+    }
+    if (answers) this.noteDappHere(conn);
+    else if (conn.socketClient.isJoined()) conn.socketClient.forceReconnect();
+  }
+
+  /** The dApp is in the channel as far as this wallet can tell right now. */
+  private seesDapp(conn: ActiveConnection): boolean {
+    return conn.dappPlace === "here" && conn.socketClient.isJoined();
+  }
+
+  /**
+   * The dApp is there now: write that down. Without it the wallet only forgets
+   * a dApp earlier, so a failed write ends nothing.
+   */
+  private saveDappSeen(conn: ActiveConnection): void {
+    conn.dappSeenAt = Date.now();
+    if (
+      !this.isCurrentConnection(conn.channelId, conn) ||
+      !this.isEpochCurrent(conn.walletEpoch)
+    ) {
+      return;
+    }
+    try {
+      SessionStore.updateDappSeen(
+        conn.channelId,
+        conn.dappSeenAt,
+        conn.walletEpoch,
+      );
+    } catch (err) {
+      logger.warn("[DAppConnect] Could not note that the dApp is there:", err);
+    }
+  }
+
+  /**
+   * This wallet's own socket dropped. A countdown only means something while
+   * the wallet can see the dApp. The rejoin roster re-arms it; one left running
+   * would fire on resume before that roster arrives and reap a live pairing.
+   */
+  private handleSocketDropped(
+    channelId: string,
+    socketClient: SocketClient,
+  ): void {
+    this.clearDappLeaveTimeout(channelId);
+    const conn = this.connections.get(channelId);
+    if (conn?.socketClient === socketClient) conn.dappPlace = null;
+    this.updateLiveSessionStatus(
+      channelId,
+      socketClient,
+      SessionStatus.RECONNECTING,
+    );
+  }
+
+  /** Ask the tab that holds the pairings to let go of them, and wait for that. */
+  private async takeOver(channelId: string): Promise<boolean> {
+    if (this.otherTabs === null) return false;
+    this.otherTabs.ask({
+      type: "release",
+      until: Date.now() + TAB_RELEASE_TIME_MS,
+    });
+    return this.ownership.acquire(channelId, TAB_RELEASE_WAIT_MS);
+  }
+
+  private answerOtherTab(request: TabRequest): void {
+    // Only the tab with the lock can do either.
+    if (!this.ownership.isHeld) return;
+    if (request.type === "disconnect") {
+      void this.disconnectSession(request.channelId);
+    } else void this.releaseToOtherTab(request.until);
+  }
+
+  /** Something here would be lost or cut short if another tab took over now. */
+  private isInUse(): boolean {
+    return (
+      this.reconnectInFlight !== null ||
+      this.finalizing.size > 0 ||
+      [...this.connections.values()].some(
+        (conn) =>
+          (conn.dappPlace !== "left" && conn.dappPlace !== "remembered") ||
+          conn.offlineOutbox.length > 0 ||
+          conn.pendingRetransmit !== null ||
+          this.handlers?.hasPendingApprovalsForChannel?.(conn.channelId),
+      )
+    );
+  }
+
+  /**
+   * Another tab is about to pair and waits for the lock until `until`. Unless a
+   * dApp is in use here, let go of every connection: that tab restores them
+   * from the store, where the counters have to be final before the lock is free.
+   */
+  private async releaseToOtherTab(until: number): Promise<void> {
+    if (this.isInUse()) return;
+    const underWay = (): Promise<void>[] =>
+      [...this.connections.values()].flatMap((conn) => [
+        conn.messageQueue,
+        conn.outboundQueue,
+        conn.persistenceQueue,
+      ]);
+    const finished = underWay();
+    await Promise.allSettled(finished);
+    // More came in meanwhile: the counters are not final.
+    if (underWay().some((queue) => !finished.includes(queue))) return;
+    // A suspended tab can get here long after the other one gave up.
+    if (this.isInUse() || Date.now() > until) return;
+    for (const conn of this.connections.values()) {
+      conn.cryptoUsable = false;
+      this.clearDappLeaveTimeout(conn.channelId);
+      this.decryptFailures.delete(conn.channelId);
+      this.pendingRestrictedMethods.delete(conn.channelId);
+      conn.socketClient.disconnect();
+    }
+    this.connections.clear();
+    this.ownership.releaseAll();
+    this.handlers?.onSessionsChanged();
   }
 
   async disconnectAll(): Promise<void> {
@@ -2872,7 +3192,7 @@ export class DAppConnectService {
 
     if (data.event === "join" && data.clientType === "dapp") {
       connectDiagnostic("dapp_back", channelId);
-      this.clearDappLeaveTimeout(channelId);
+      if (!this.applyJoinRoster(channelId, [data.clientType])) return;
       // If the handshake is still open, the (re)joining dApp may have
       // missed our SYNACK; re-send it (idempotent on the dApp side).
       this.resendPendingSynAck(channelId);
@@ -2886,6 +3206,9 @@ export class DAppConnectService {
       const conn = this.connections.get(channelId);
       if (!conn) return;
       connectDiagnostic("dapp_left", channelId);
+      if (conn.dappPlace === "here" && !sleptSince(conn.dappSeenAt)) {
+        conn.dappSeenAt = Date.now();
+      }
       if (!conn.keyExchange.areKeysExchanged() && data.event === "leave") {
         // The dApp DELIBERATELY left (leave_channel) before the handshake
         // completed. There is no established session to grace-hold, and an
@@ -2902,6 +3225,7 @@ export class DAppConnectService {
       // SYNACK, and the handshake converges. The grace timer still bounds a
       // late-buffered-ACK ghost if the dApp never returns.
       this.scheduleDappLeaveTimeout(channelId);
+      this.handlers?.onSessionsChanged();
     }
   }
 
@@ -2934,9 +3258,12 @@ export class DAppConnectService {
     graceStartedAt = Date.now(),
   ): void {
     this.clearDappLeaveTimeout(channelId);
+    const away = this.connections.get(channelId);
+    if (away) away.dappPlace = "left";
     const timeout = setTimeout(() => {
       this.dappLeaveTimers.delete(channelId);
-      if (!this.connections.has(channelId)) return;
+      const conn = this.connections.get(channelId);
+      if (!conn) return;
       // Don't reap a session whose approval modal the user is still looking
       // at: FaceID + reading a request routinely outlasts one grace period,
       // and the eventual response is relay-buffered for the absent dApp
@@ -2951,15 +3278,74 @@ export class DAppConnectService {
         this.scheduleDappLeaveTimeout(channelId, graceStartedAt);
         return;
       }
-      dlog(`dApp absent for ${DAPP_REJOIN_GRACE_MS}ms; disconnecting`);
-      // Explicit, so teardown closes the relay channel: a dApp that returns
-      // after this reap is told the channel is terminated and shows
-      // Disconnected, never "unreachable, session kept". Fire-and-forget: this
-      // is a setTimeout callback, nothing to await into.
-      void this.disconnectSession(channelId, true, "stale");
+      if (!this.rememberDapp(conn)) this.endStaleSession(channelId);
     }, DAPP_REJOIN_GRACE_MS);
     this.dappLeaveTimers.set(channelId, timeout);
     dlog(`Scheduled stale-session timeout for channel ${channelId}`);
+  }
+
+  /**
+   * End a pairing whose dApp stayed away. Explicit, so teardown closes the
+   * relay channel: a dApp that returns after this is told the channel is
+   * terminated and shows Disconnected, never "unreachable, session kept".
+   * Fire-and-forget: the callers are timers, nothing to await into.
+   */
+  private endStaleSession(channelId: string): void {
+    dlog(`dApp stayed away from ${channelId}; disconnecting`);
+    void this.disconnectSession(channelId, true, "stale");
+  }
+
+  /**
+   * The grace is over and the dApp is still away. Keep a pairing with an
+   * approved account until its memory is over (see isMemoryOver). The socket
+   * stays in the channel, because that is the only place where its return
+   * shows; nothing is sent there meanwhile.
+   * False when the pairing has to end.
+   */
+  private rememberDapp(conn: ActiveConnection): boolean {
+    if (conn.authorizedAccount === null) return false;
+    // The web wallet drops its accounts after some hours without a visit. The
+    // dApps they were shown to go with them. On the desktop no account only
+    // means that the signer is locked.
+    if (!IS_EMBEDDED_BUILD && !isDesktop && activeWalletAccount() === null) {
+      return false;
+    }
+
+    const { channelId } = conn;
+    conn.dappPlace = "remembered";
+    this.startPresenceClock();
+    if (this.handlers?.hasPendingApprovalsForChannel?.(channelId)) {
+      // The dApp gave up on it minutes ago. Approving now would act for
+      // nobody, so it must not wait on screen for a day.
+      this.pendingRestrictedMethods.delete(channelId);
+      this.handlers.onSessionDisconnected(channelId);
+    }
+    this.endSurplusRemembered();
+    return true;
+  }
+
+  /** Keep the number of remembered pairings small; the longest away goes first. */
+  private endSurplusRemembered(): void {
+    const remembered = [...this.connections.values()]
+      .filter((conn) => conn.dappPlace === "remembered")
+      .sort((a, b) => b.dappSeenAt - a.dappSeenAt);
+    for (const conn of remembered.slice(MAX_REMEMBERED_DAPPS)) {
+      this.endStaleSession(conn.channelId);
+    }
+  }
+
+  /**
+   * A resume over a live socket brings no roster, and the background stopped
+   * the countdown. Start the grace again for a dApp that had just left.
+   */
+  private rearmDappLeaveTimeout(conn: ActiveConnection): void {
+    if (
+      conn.dappPlace === "left" &&
+      conn.socketClient.isJoined() &&
+      !this.dappLeaveTimers.has(conn.channelId)
+    ) {
+      this.scheduleDappLeaveTimeout(conn.channelId);
+    }
   }
 
   /**

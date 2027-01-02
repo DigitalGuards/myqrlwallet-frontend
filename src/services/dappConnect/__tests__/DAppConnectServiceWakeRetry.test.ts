@@ -152,13 +152,6 @@ describe("wake retry", () => {
     expect(reconnectAll).toHaveBeenCalledTimes(1);
   });
 
-  it("stays quiet while every stored session is live", () => {
-    jest.spyOn(service["connections"], "has").mockImplementation((id) => id === CHANNEL);
-
-    wake("online");
-    expect(reconnectAll).not.toHaveBeenCalled();
-  });
-
   it("stops listening once disposed", () => {
     service.dispose();
     wake("online");

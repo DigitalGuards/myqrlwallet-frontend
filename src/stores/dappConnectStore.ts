@@ -8,8 +8,9 @@ import {
   dappConnectService,
   DAppConnectService,
 } from "@/services/dappConnect/DAppConnectService";
+import { DAPP_REJOIN_GRACE_MS } from "@/services/dappConnect/dappPresence";
 import type {
-  DAppSession,
+  ListedSession,
   PendingDAppRequest,
 } from "@/services/dappConnect/types";
 import {
@@ -19,6 +20,7 @@ import {
 import type { AccountStateSource } from "@/services/dappConnect/DAppConnectService";
 import { isDesktop, desktopSigner } from "@/desktop/bridge";
 import { logger } from "@/utils/log";
+import { sendDAppPairings } from "@/utils/nativeApp";
 
 export type TxProgressState =
   | "idle"
@@ -37,7 +39,13 @@ export type TxProgressState =
 export type DesktopConnectSource = "deeplink" | "paste" | "link";
 
 class DAppConnectStore {
-  activeSessions: DAppSession[] = [];
+  /** Every stored pairing, whether its dApp is here or away. */
+  activeSessions: ListedSession[] = [];
+  /** When `activeSessions` was read: what "here" and "away" are measured against. */
+  private sessionsReadAt = 0;
+  private lapseTimer: ReturnType<typeof setTimeout> | null = null;
+  /** What the phone app's own list was told last. Null until the app listens. */
+  private toldNative: string | null = null;
   pendingRequests: PendingDAppRequest[] = [];
   /** The currently displayed approval request (shown in modal) */
   currentApproval: PendingDAppRequest | null = null;
@@ -70,7 +78,10 @@ class DAppConnectStore {
   desktopConnectReview = {};
 
   constructor(accountState?: AccountStateSource) {
-    makeAutoObservable(this);
+    makeAutoObservable<DAppConnectStore, "lapseTimer" | "toldNative">(this, {
+      lapseTimer: false,
+      toldNative: false,
+    });
     // Handed in because the root store is still being constructed here, so its
     // singleton cannot be read. Without it the first reconnect does not wait.
     if (accountState) dappConnectService.setAccountStateSource(accountState);
@@ -78,9 +89,7 @@ class DAppConnectStore {
     // Wire up service callbacks
     dappConnectService.setHandlers({
       onSessionsChanged: () => {
-        runInAction(() => {
-          this.activeSessions = dappConnectService.getActiveSessions();
-        });
+        this.refreshSessions();
       },
       onPendingRequest: (request) => {
         runInAction(() => {
@@ -137,8 +146,64 @@ class DAppConnectStore {
     // Load existing sessions and always run reconnect maintenance. Even when
     // no v4 session is resumable, the service must acquire its origin-wide
     // lock and physically prune legacy v2 raw-key records.
-    this.activeSessions = dappConnectService.getActiveSessions();
+    this.refreshSessions();
     void dappConnectService.reconnectAll();
+  }
+
+  /**
+   * Read the stored pairings, and read them again when the next dApp that left
+   * stops counting as here: no event marks that moment.
+   */
+  private refreshSessions(): void {
+    this.activeSessions = dappConnectService.getActiveSessions();
+    this.sessionsReadAt = Date.now();
+    this.tellNative();
+    if (this.lapseTimer !== null) clearTimeout(this.lapseTimer);
+    this.lapseTimer = null;
+    const lapses = this.presentSessions
+      .filter((session) => !session.dappPresent)
+      .map((s) => s.dappSeenAt + DAPP_REJOIN_GRACE_MS - this.sessionsReadAt);
+    if (lapses.length === 0) return;
+    this.lapseTimer = setTimeout(
+      () => {
+        this.refreshSessions();
+      },
+      // A clock that was set back must not turn into an endless timeout.
+      Math.min(...lapses, DAPP_REJOIN_GRACE_MS),
+    );
+  }
+
+  /**
+   * The phone app is unlocked. It takes messages from here on, and its own list
+   * of dApps follows this one. It may have missed what it was told before.
+   */
+  onNativeUnlocked(): void {
+    this.toldNative = "";
+    this.refreshSessions();
+  }
+
+  /**
+   * The app hears at once that a dApp left and counts its 90 seconds itself: by
+   * then this page may stand still or be closed.
+   */
+  private tellNative(): void {
+    if (this.toldNative === null) return;
+    const pairings = this.activeSessions.map((session) => ({
+      channelId: session.id,
+      awaySince: session.dappPresent ? null : session.dappSeenAt,
+    }));
+    const told = JSON.stringify(pairings);
+    if (told === this.toldNative) return;
+    this.toldNative = told;
+    sendDAppPairings(pairings);
+  }
+
+  /** In the channel, or gone for less than a page reload or a look at the wallet takes. */
+  private isHere(session: ListedSession): boolean {
+    return (
+      session.dappPresent ||
+      this.sessionsReadAt - session.dappSeenAt < DAPP_REJOIN_GRACE_MS
+    );
   }
 
   /** Handle a qrlconnect:// URI */
@@ -351,8 +416,9 @@ class DAppConnectStore {
     void dappConnectService.disconnectSession(channelId);
   }
 
-  /** Disconnect all sessions */
+  /** Every pairing: the stored ones without a connection too, and the ones not stored yet. */
   disconnectAll(): void {
+    for (const { id } of this.activeSessions) this.disconnectSession(id);
     void dappConnectService.disconnectAll();
   }
 
@@ -361,9 +427,21 @@ class DAppConnectStore {
     await dappConnectService.reconnectAll();
   }
 
-  /** Number of active sessions */
+  /** The pairings whose dApp is here. */
+  get presentSessions(): ListedSession[] {
+    return this.activeSessions.filter((session) => this.isHere(session));
+  }
+
+  /** The pairings kept for a dApp that is away, the one seen last first. */
+  get rememberedSessions(): ListedSession[] {
+    return this.activeSessions
+      .filter((session) => !this.isHere(session))
+      .sort((a, b) => b.dappSeenAt - a.dappSeenAt);
+  }
+
+  /** Number of dApps connected now. */
   get sessionCount(): number {
-    return this.activeSessions.length;
+    return this.presentSessions.length;
   }
 
   /** Whether there are any pending approvals */
