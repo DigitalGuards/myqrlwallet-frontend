@@ -10,8 +10,8 @@ import { Loader, XCircle } from "lucide-react";
 
 /**
  * What happens to a payment until the network has it. With a hash it is out,
- * whatever comes of it, and the history on Home takes over: that state shows
- * only for the moment until Home stands.
+ * whatever comes of it, and the history takes over: that state shows only for
+ * the moment until its page stands.
  */
 export function SendStatus({
   status,
